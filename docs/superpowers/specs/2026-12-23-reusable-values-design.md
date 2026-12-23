@@ -1,6 +1,6 @@
 # Reusable Values: design
 
-**Status:** draft, awaiting review
+**Status:** approved
 
 Written 2026-12-23. This is the design of the general plugin. Anything specific to one site belongs
 in that site's own small plugin (see **Site plugins**).
@@ -125,9 +125,20 @@ The edit screen lists the published, draft, private and scheduled content that c
 shortcode, and the values that include it. It searches when the screen is opened. A value found in
 use can't be deleted.
 
+### Deleting a value
+
+Delete always opens a confirmation popup. It shows the value's label, name and current value, says
+that its history is kept and that it can be brought back from there, and repeats the limits of the
+usage search below. The buttons are **Delete value** and **Cancel**; Cancel has the focus, and
+Escape cancels. The server repeats the in-use and required-value checks when the deletion arrives.
+
+For a value that is in use or required, Delete is disabled and the reason is shown beside it.
+
+### Limits of the usage search
+
 The search covers post content and excerpts of every public content type, and text widgets. It
 can't see shortcodes stored elsewhere, such as theme settings or encoded page-builder fields. The
-screen says so, and the delete confirmation repeats it.
+edit screen says so, and so does the delete popup.
 
 ### Reading from code
 
@@ -166,11 +177,29 @@ Each entry records:
 | Source and item | Reusable Values, product or coupon, and which one |
 | Field changed | Such as value, label, limits, regular price or discount amount |
 | Old and new value | The full text of both |
-| Action | Created, edited, deleted, restored, imported, or found by catch-up check |
+| Change type | One of the fixed types below |
 | User | The user's ID, and their display name as text so it survives account deletion |
 | Time | UTC, shown in the site's time zone |
 | Reason | Optional, typed by the person saving |
-| Route | Admin page, REST API, command line, scheduled task or code |
+| Route | How the request arrived: admin page, REST API, command line, scheduled task or code |
+
+Change types are stored as fixed codes and shown as plain labels:
+
+| Code | Recorded when |
+|---|---|
+| `Create` | Someone adds a value |
+| `Edit` | Someone changes a value, its label, description or limits |
+| `Delete` | Someone deletes a value |
+| `RestoreVersion` | An earlier value is restored from the history, including after a deletion |
+| `RestoreBackup` | A value is added or changed by restoring a backup file |
+| `Register` | A plugin's code creates a required value with its default |
+| `CodeUpdate` | A plugin's code changes a value |
+| `WooCommerce` | A product or coupon change is seen as it is saved |
+| `WooCommerceCatchUp` | A product or coupon change is found by the catch-up check |
+| `WooCommerceBaseline` | A product's or coupon's starting values are recorded for the first time |
+
+Restoring a backup file adds one `RestoreBackup` entry for each value it changes, all sharing the
+same restore number and naming the file, so one restore can be viewed as a group.
 
 Each value also stores its own created time, created-by user, modified time and modified-by user.
 
@@ -183,7 +212,7 @@ Each value also stores its own created time, created-by user, modified time and 
   It never removes later entries.
 - A save that changes nothing records nothing.
 - A change made by code with no logged-in user shows "System", with the route.
-- The history can be filtered by item, source, user and date, and downloaded as CSV. Cells that a
+- The history can be filtered by item, source, change type, user and date, and downloaded as CSV. Cells that a
   spreadsheet could run as a formula are neutralized.
 
 ## WooCommerce
@@ -229,7 +258,7 @@ Changes made without WooCommerce's normal save, such as a direct database edit, 
 Opening the Reusable Values page therefore compares current values with the last recorded ones, in
 batches of 200 so that a large shop doesn't slow the page.
 
-An entry found this way says "Found by catch-up check", with the user unknown and the time it was
+An entry found this way has the change type `WooCommerceCatchUp`, with the user unknown and the time it was
 found. It also shows when the previous check finished. It never guesses who made the change. Only one
 check runs at a time, so two people opening the page together can't record the same change twice.
 
@@ -249,7 +278,7 @@ The first check records starting values, so the history begins when the plugin i
   can't be, with reasons. Nothing changes until the person confirms. All chosen changes succeed
   together or none do.
   - Values that aren't in the file are left alone.
-  - Each restored value is recorded as imported, with the file's name.
+  - Each restored value is recorded with the change type `RestoreBackup` and the file's name.
   - The history and WooCommerce values in the file are for reference. They are never imported.
 
 The file contains staff names and coupon details, so the page says to store it privately. It leaves
@@ -347,7 +376,7 @@ This plugin contains no site's name, values or rules.
   - a placeholder price saved and replaced in one request records only the real change
   - a direct database price edit is found by the catch-up check
   - WooCommerce saves still succeed when the history can't be written
-- **Browser tests** for blocked invalid input, the help link, and use by keyboard.
+- **Browser tests** for blocked invalid input, the delete popup (including Cancel and Escape), the help link, and use by keyboard.
 - **Security tests** for permissions, form tokens, escaping, and coupon codes never appearing in
   public output or in backups.
 
