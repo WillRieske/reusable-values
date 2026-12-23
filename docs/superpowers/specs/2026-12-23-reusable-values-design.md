@@ -122,8 +122,8 @@ save is refused and the form shows the newer value.
 ### Where a value is used
 
 The edit screen lists the published, draft, private and scheduled content that contains the value's
-shortcode, and the values that include it. It searches when the screen is opened. A value found in
-use can't be deleted.
+shortcode, and the values that include it. The search starts when the screen is opened and fills in when it finishes, so a large site
+doesn't delay editing. Delete stays disabled until then. A value found in use can't be deleted.
 
 ### Deleting a value
 
@@ -139,6 +139,16 @@ For a value that is in use or required, Delete is disabled and the reason is sho
 The search covers post content and excerpts of every public content type, and text widgets. It
 can't see shortcodes stored elsewhere, such as theme settings or encoded page-builder fields. The
 edit screen says so, and so does the delete popup.
+
+### Where the shortcode works
+
+It works in classic and block-editor text, headings, lists, tables and links, WPBakery text blocks
+and raw HTML, product descriptions and short descriptions, and current text and block widgets.
+
+It doesn't work in WPBakery heading and button fields, page titles, menu labels, written excerpts
+or old-style text widgets. In a WPBakery heading field the square brackets also damage the heading.
+The help says to put the text in a text block instead. The plugin doesn't switch shortcodes on in
+these places, because that would run every plugin's shortcodes there.
 
 ### Reading from code
 
@@ -221,8 +231,14 @@ This section appears only when WooCommerce is active.
 
 ### What it shows
 
-- **Products and variations:** regular price, sale price, and sale start and end dates.
-- **Coupons:** discount type, amount and expiration date.
+- **Products and variations:** current price, regular price, sale price, sale start and end dates,
+  and status.
+- **Coupons:** discount type, amount, expiration date and status.
+
+The current price is recorded separately because a scheduled sale changes only that: when the sale
+starts or ends, the regular price, sale price and dates all stay the same. A variable product has
+no price of its own, so its variations are recorded instead. Status shows when an item is
+published, unpublished, trashed, restored or deleted.
 
 Values are read live from WooCommerce, never from a copy. Each row links to WooCommerce's edit
 screen. There is no edit or restore here: the history shows the old value, and staff change it in
@@ -239,8 +255,9 @@ Only published products and coupons are shown. Anything else follows the unknown
 
 ### Recording changes
 
-1. WooCommerce announces each product or coupon save. The plugin notes the item, the user and the
-   route.
+1. WooCommerce announces each product or coupon save, and WordPress announces trashing, restoring
+   and deleting. The plugin notes the item, the user and the route. For a deletion it notes the
+   last values first, because they are gone by the end of the request.
 2. At the end of the request it reads the item's stored values and compares them with the last ones
    in the history.
 3. It records one entry for each field that differs.
@@ -380,19 +397,26 @@ This plugin contains no site's name, values or rules.
 - **Security tests** for permissions, form tokens, escaping, and coupon codes never appearing in
   public output or in backups.
 
-## Assumptions to test before planning
+## Tested assumptions
 
-Read from source on 2026-12-23, but not yet run:
+Run on 2026-12-23 against a throwaway copy of a real site: WordPress 7.1.2, WooCommerce 11.1,
+PHP 8.4, MariaDB 10.11. Each save ran in its own process, with a recorder that worked as described
+under **Recording changes**.
 
-1. WooCommerce 11.1's product and coupon save announcements fire for the admin screens, quick edit,
-   the REST API and scheduled sales, and the end-of-request read sees the final values.
-2. Variation prices edited from the parent product's screen are announced for each variation.
+| Assumption | Result |
+|---|---|
+| Product saves are announced | Yes: the edit screen's save, quick edit, and REST single and batch updates |
+| Variation saves are announced for each variation | Yes: the variations panel, bulk price change and REST |
+| Coupon saves are announced | Yes: the edit screen's save and REST |
+| Reading at the end of the request sees only final values | Yes: a placeholder price of 999,999,999,999,999 replaced in the same request was never seen |
+| Scheduled sales are announced | Yes, but only the current price changes. The design now records it. |
+| Direct database-style edits are not announced | Confirmed, so the catch-up check is needed |
+| Trashing and deleting | Not announced as a WooCommerce save. The design now uses WordPress's own announcements. |
+| Shortcodes work in page builders, widgets and products | Mostly: see **Where the shortcode works** |
+| The usage search is fast enough | About 1 second for 5,000 posts of 20 KB, and 5 to 6 seconds for 20,000. The design now loads the list after the screen opens. |
 
-Not yet checked at all:
-
-3. Shortcodes work in WPBakery text blocks, block-editor paragraphs, WooCommerce short descriptions
-   and text widgets. Page-builder button and link fields may store them encoded.
-4. The usage search is fast enough on a site with several thousand posts.
+The admin saves called WooCommerce's own save functions rather than clicking through a browser. The
+browser tests cover that.
 
 ## Project
 
