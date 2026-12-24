@@ -95,6 +95,18 @@ final class WooCommerceSource implements Source {
 	}
 
 	/**
+	 * Gives the fields of an item that no longer exists: every field empty, and the status `deleted`.
+	 *
+	 * @param string $source `product`, `variation` or `coupon`.
+	 * @return array<string,?string>
+	 */
+	public static function goneFields( string $source ): array {
+		$fields           = array_fill_keys( self::fields( $source ), null );
+		$fields['status'] = Recorder::GONE;
+		return $fields;
+	}
+
+	/**
 	 * Gives the history source of a post type, or null for any other type.
 	 *
 	 * @param string $postType The post type.
@@ -399,8 +411,11 @@ final class WooCommerceSource implements Source {
 	 * @param string $stored The stored text.
 	 */
 	private function timestamp( string $stored ): string {
-		if ( '' === $stored || is_numeric( $stored ) || '0000-00-00 00:00:00' === $stored ) {
-			return '0000-00-00 00:00:00' === $stored ? '' : $stored;
+		if ( '0000-00-00 00:00:00' === $stored ) {
+			return '';
+		}
+		if ( '' === $stored || is_numeric( $stored ) ) {
+			return $stored;
 		}
 		try {
 			return (string) wc_string_to_datetime( $stored )->getTimestamp();

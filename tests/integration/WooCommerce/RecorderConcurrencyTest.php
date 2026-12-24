@@ -127,7 +127,7 @@ final class RecorderConcurrencyTest extends WooCommerceTestCase {
 
 		// Assert.
 		$this->assertGreaterThan( 2.5, (float) $result['finish_took'] );
-		$this->assertLessThan( 4.5, (float) $result['finish_took'] );
+		$this->assertLessThan( 4.0, (float) $result['finish_took'] );
 		$this->assertContains(
 			array(
 				'event'      => 'recorder_skipped',

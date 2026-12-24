@@ -680,7 +680,206 @@ final class RecorderTest extends WooCommerceTestCase {
 		$this->assertSame( array( 'transaction_open' ), $reasons, 'Db::locked() logs the cause once.' );
 	}
 
+	/**
+	 * When a before-save hook cannot even look at the object, the save should go on and the reason should be logged with the hook's name.
+	 *
+	 * Method under test: {@see Recorder::register()}
+	 *
+	 * @param non-empty-string $hook The hook the recorder listens to.
+	 * @param string           $kind `product` or `coupon`.
+	 */
+	#[DataProvider( 'provide_before_save_hooks' )]
+	public function test_a_before_save_hook_that_fails_does_not_stop_the_save( string $hook, string $kind ): void {
+		// Arrange. An object whose changes cannot be read, as if a filter or a later change threw there.
+		$object = 'coupon' === $kind
+			? new class() extends \WC_Coupon {
+				/**
+				 * Always fails.
+				 *
+				 * @return never
+				 * @throws \RuntimeException Always.
+				 */
+				public function get_changes() {
+					throw new \RuntimeException( 'Broken for the test.' );
+				}
+			}
+			: new class() extends \WC_Product_Simple {
+				/**
+				 * Always fails.
+				 *
+				 * @return never
+				 * @throws \RuntimeException Always.
+				 */
+				public function get_changes() {
+					throw new \RuntimeException( 'Broken for the test.' );
+				}
+			};
+
+		// Act.
+		$lines = $this->capturedLog(
+			static function () use ( $hook, $object ): void {
+				do_action( $hook, $object ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- A WooCommerce hook.
+			}
+		);
+
+		// Assert.
+		$this->assertContains(
+			array(
+				'event'   => 'recorder_skipped',
+				'reason'  => 'error',
+				'where'   => $hook,
+				'message' => 'Broken for the test.',
+			),
+			$lines
+		);
+	}
+
+	/**
+	 * Gives the before-save hooks the recorder listens to and the kind of object each gets.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function provide_before_save_hooks(): array {
+		return array(
+			'a product' => array( 'woocommerce_before_product_object_save', 'product' ),
+			'a coupon'  => array( 'woocommerce_before_data_object_save', 'coupon' ),
+		);
+	}
+
+	/**
+	 * When reading the saved post fails in an after-save hook, the save should succeed and the reason should be logged with the hook's name.
+	 *
+	 * Method under test: {@see Recorder::register()}
+	 */
+	public function test_an_after_save_hook_that_fails_does_not_stop_the_save(): void {
+		// Arrange.
+		$user = $this->asManager();
+		$id   = $this->makeProduct();
+
+		// Act.
+		$this->act( 'product-code', 'none', $user, array( (string) $id, '20' ), array( 'BREAK' => 'throw_after_save' ) );
+
+		// Assert.
+		$this->assertSame( '20', $this->storedMeta( $id, '_regular_price' ) );
+		$this->assertContains(
+			array(
+				'event'   => 'recorder_skipped',
+				'reason'  => 'error',
+				'where'   => 'woocommerce_after_product_object_save',
+				'message' => 'Broken for the test.',
+			),
+			$this->logged()
+		);
+	}
+
+	/**
+	 * When recording one item fails with an error that is not the database's, the others should still be recorded and the log should name the item as text.
+	 *
+	 * Method under test: {@see Recorder::finish()}
+	 */
+	public function test_an_unexpected_error_for_one_item_does_not_lose_the_others(): void {
+		// Arrange.
+		$user = $this->asManager();
+		$ids  = array( $this->makeProduct(), $this->makeProduct(), $this->makeProduct() );
+
+		// Act. The first item saved is the one whose recording fails.
+		$this->act( 'many', 'none', $user, array_merge( array( '20' ), array_map( 'strval', $ids ) ), array( 'BREAK' => 'throw_first_record' ) );
+
+		// Assert.
+		$this->assertContains(
+			array(
+				'event'   => 'recorder_skipped',
+				'reason'  => 'error',
+				'where'   => 'finish',
+				'item'    => 'product:' . $ids[0],
+				'message' => 'Broken for the test.',
+			),
+			$this->logged()
+		);
+		$this->assertSame( array( '10' ), array_map( static fn( HistoryEntry $entry ): ?string => $entry->newValue, $this->fieldEntries( 'product', $ids[0], 'regular_price' ) ), 'The failed item has its baseline only.' );
+		foreach ( array( $ids[1], $ids[2] ) as $id ) {
+			$entries = $this->fieldEntries( 'product', $id, 'regular_price' );
+			$this->assertSame( '20', end( $entries )->newValue ?? null, "Product {$id} was recorded." );
+		}
+	}
+
+	/**
+	 * When noting that a save began fails, the log should name the item as text, as the line from the end of the request does.
+	 *
+	 * Method under test: {@see Recorder::register()}
+	 */
+	public function test_an_error_when_a_save_begins_names_the_item_as_text(): void {
+		// Arrange.
+		$user = $this->asManager();
+		$id   = $this->makeProduct();
+
+		// Act.
+		$this->act( 'product-code', 'none', $user, array( (string) $id, '20' ), array( 'BREAK' => 'throw_in_begin' ) );
+
+		// Assert.
+		$this->assertSame( '20', $this->storedMeta( $id, '_regular_price' ) );
+		$this->assertContains(
+			array(
+				'event'   => 'recorder_skipped',
+				'reason'  => 'error',
+				'where'   => 'begin',
+				'item'    => 'product:' . $id,
+				'message' => 'Broken for the test.',
+			),
+			$this->logged()
+		);
+	}
+
+	/**
+	 * When other code leaves a transaction open as the request ends, the recorder should not commit it and the log should give the reason.
+	 *
+	 * Method under test: {@see Recorder::finish()}
+	 */
+	public function test_a_transaction_left_open_at_the_end_is_not_committed(): void {
+		// Arrange.
+		$user = $this->asManager();
+		$id   = $this->makeProduct();
+
+		// Act.
+		$this->act( 'product-code', 'none', $user, array( (string) $id, '20' ), array( 'BREAK' => 'open_transaction' ) );
+
+		// Assert.
+		$this->assertSame( '20', $this->storedMeta( $id, '_regular_price' ) );
+		$refused = array_values( array_filter( $this->logged(), static fn( array $line ): bool => 'lock_failed' === ( $line['event'] ?? '' ) ) );
+		$this->assertCount( 1, $refused );
+		$this->assertSame( 'transaction_open', $refused[0]['reason'] );
+		$this->assertSame( array( 'product:' . $id ), $refused[0]['items'] );
+		$this->assertSame( array( '10' ), array_map( static fn( HistoryEntry $entry ): ?string => $entry->newValue, $this->fieldEntries( 'product', $id, 'regular_price' ) ), 'Only the baseline was written.' );
+	}
+
 	// endregion failures
+
+	/**
+	 * Runs some code and gives the plugin's log lines it wrote, as lists of fields.
+	 *
+	 * @param callable():void $work The code.
+	 * @return list<array<string,mixed>>
+	 */
+	private function capturedLog( callable $work ): array {
+		$file     = (string) tempnam( sys_get_temp_dir(), 'rvlog' );
+		$previous = (string) ini_get( 'error_log' );
+		ini_set( 'error_log', $file ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Put back below.
+		try {
+			$work();
+		} finally {
+			ini_set( 'error_log', $previous ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Put back.
+		}
+		$lines = array();
+		foreach ( explode( "\n", (string) file_get_contents( $file ) ) as $line ) {
+			$at = strpos( $line, 'reusable_values {' );
+			if ( false !== $at ) {
+				$lines[] = (array) json_decode( substr( $line, $at + strlen( 'reusable_values ' ) ), true );
+			}
+		}
+		unlink( $file );
+
+		return $lines;
+	}
 
 	/**
 	 * Lists the logged lines of one event that name a product.

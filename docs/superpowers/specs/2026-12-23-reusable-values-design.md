@@ -381,7 +381,8 @@ and the catch-up check records the change later. That includes waiting for a loc
 
 - Before the save, the plugin tries once for each item and waits at most one second. If it can't get
   the lock, it keeps the old values in memory and records them at the end of the request.
-- At the end of the request it waits at most three seconds.
+- At the end of the request it waits about three seconds in all, and less than four. InnoDB waits in
+  whole seconds, so a wait that starts with a part of a second of the budget left is rounded up.
 - It then puts back the database connection's own waiting time, because WooCommerce uses the same
   connection.
 

@@ -17,7 +17,10 @@
  *
  * Environment: LOG_FILE (where the plugin's log lines go), BREAK=history_insert (makes inserts into the
  * history fail), BREAK=missing_table (drops the history table first), BREAK=slow_history (makes each insert
- * into the history take 100 ms once the request is ending), plus START_FILE and PAUSE_BEFORE_FINISH from
+ * into the history take 100 ms once the request is ending), BREAK=throw_in_begin (makes the note that a save began
+ * throw), BREAK=throw_first_record (makes the first insert at the end of the request throw), BREAK=throw_after_save
+ * (makes the read of the saved post throw while the recorder's after-save hook runs), BREAK=open_transaction (opens a
+ * transaction as the request ends), plus START_FILE and PAUSE_BEFORE_FINISH from
  * `_common.php`. At the end it prints `acted_after`, `lock_wait`, `announced`, `ended_after` (when the request's
  * own work ended) and `finish_took` (how long the recorder took) lines.
  *
@@ -61,6 +64,70 @@ if ( 'slow_history' === getenv( 'BREAK' ) ) {
 			}
 			return $query;
 		}
+	);
+}
+
+if ( 'throw_in_begin' === getenv( 'BREAK' ) ) {
+	// The note that a save began is the first write to the items table, and runs inside the item's lock.
+	add_filter(
+		'query',
+		static function ( $query ) use ( $wpdb ) {
+			if ( 0 === strpos( ltrim( (string) $query ), 'UPDATE `' . $wpdb->prefix . 'reusable_values_items`' ) ) {
+				throw new RuntimeException( 'Broken for the test.' );
+			}
+			return $query;
+		}
+	);
+}
+
+if ( 'throw_first_record' === getenv( 'BREAK' ) ) {
+	// The first insert into the history once the request is ending fails with an error that is not the database's. Later inserts work.
+	$reusable_values_thrown = false;
+	add_filter(
+		'query',
+		static function ( $query ) use ( $wpdb, &$reusable_values_thrown ) {
+			if ( ! $reusable_values_thrown && did_action( 'shutdown' ) > 0 && 0 === strpos( ltrim( (string) $query ), 'INSERT INTO `' . $wpdb->prefix . 'reusable_values_history`' ) ) {
+				$reusable_values_thrown = true;
+				throw new RuntimeException( 'Broken for the test.' );
+			}
+			return $query;
+		}
+	);
+}
+
+if ( 'throw_after_save' === getenv( 'BREAK' ) ) {
+	// Between the product's save and the recorder's after-save hook, the post leaves the cache and reading it fails, as a broken filter would.
+	add_action(
+		'woocommerce_after_product_object_save',
+		static function ( $product ) use ( $wpdb ): void {
+			clean_post_cache( $product->get_id() );
+			$thrower = static function ( $query ) use ( $wpdb ) {
+				if ( false !== strpos( (string) $query, 'FROM ' . $wpdb->posts . ' ' ) ) {
+					throw new RuntimeException( 'Broken for the test.' );
+				}
+				return $query;
+			};
+			add_filter( 'query', $thrower );
+			add_action(
+				'woocommerce_after_product_object_save',
+				static function () use ( $thrower ): void {
+					remove_filter( 'query', $thrower );
+				},
+				99
+			);
+		},
+		1
+	);
+}
+
+if ( 'open_transaction' === getenv( 'BREAK' ) ) {
+	// Code that opens a transaction and never ends it, as the request ends.
+	add_action(
+		'shutdown',
+		static function () use ( $wpdb ): void {
+			$wpdb->query( 'START TRANSACTION' );
+		},
+		1
 	);
 }
 

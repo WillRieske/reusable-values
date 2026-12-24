@@ -40,7 +40,7 @@ final class Recorder {
 	public const GONE = 'deleted';
 
 	/**
-	 * How long, in seconds, the end of a request waits for locks in all. Time spent recording does not count.
+	 * How long, in seconds, the end of a request waits for locks: about three seconds in all, and less than four. Time spent recording does not count.
 	 */
 	private const BUDGET = 3;
 
@@ -114,40 +114,65 @@ final class Recorder {
 		add_action(
 			'woocommerce_before_data_object_save',
 			function ( mixed $saved ): void {
-				if ( $saved instanceof \WC_Coupon && $this->hasRecordedChange( $saved, self::COUPON_KEYS ) ) {
-					$this->begin( $saved->get_id() );
-				}
+				$this->guarded(
+					'woocommerce_before_data_object_save',
+					function () use ( $saved ): void {
+						if ( $saved instanceof \WC_Coupon && $this->hasRecordedChange( $saved, self::COUPON_KEYS ) ) {
+							$this->begin( $saved->get_id() );
+						}
+					}
+				);
 			}
 		);
 		add_action(
 			'woocommerce_before_product_object_save',
 			function ( mixed $product ): void {
-				if ( $product instanceof \WC_Product && $this->hasRecordedChange( $product, self::PRODUCT_KEYS ) ) {
-					$this->begin( $product->get_id() );
-				}
+				$this->guarded(
+					'woocommerce_before_product_object_save',
+					function () use ( $product ): void {
+						if ( $product instanceof \WC_Product && $this->hasRecordedChange( $product, self::PRODUCT_KEYS ) ) {
+							$this->begin( $product->get_id() );
+						}
+					}
+				);
 			}
 		);
 		// The WordPress hooks stay unconditional.
 		add_action(
 			'pre_post_update',
 			function ( mixed $id ): void {
-				$this->begin( (int) $id );
+				$this->guarded(
+					'pre_post_update',
+					function () use ( $id ): void {
+						$this->begin( (int) $id );
+					}
+				);
 			}
 		);
 		foreach ( array( 'wp_trash_post', 'untrash_post', 'before_delete_post' ) as $hook ) {
 			add_action(
 				$hook,
-				function ( mixed $id ): void {
-					$this->begin( (int) $id );
+				function ( mixed $id ) use ( $hook ): void {
+					$this->guarded(
+						$hook,
+						function () use ( $id ): void {
+							$this->begin( (int) $id );
+						}
+					);
 				}
 			);
 		}
 		add_action(
 			'transition_post_status',
 			function ( mixed $newStatus, mixed $old, mixed $post ): void {
-				if ( $post instanceof \WP_Post ) {
-					$this->begin( $post->ID, is_string( $old ) ? $old : null );
-				}
+				$this->guarded(
+					'transition_post_status',
+					function () use ( $old, $post ): void {
+						if ( $post instanceof \WP_Post ) {
+							$this->begin( $post->ID, is_string( $old ) ? $old : null );
+						}
+					}
+				);
 			},
 			1,
 			3
@@ -155,24 +180,58 @@ final class Recorder {
 		add_action(
 			'woocommerce_after_product_object_save',
 			function ( mixed $product ): void {
-				if ( $product instanceof \WC_Product ) {
-					$this->noteIfBegun( $product->get_id() );
-				}
+				$this->guarded(
+					'woocommerce_after_product_object_save',
+					function () use ( $product ): void {
+						if ( $product instanceof \WC_Product ) {
+							$this->noteIfBegun( $product->get_id() );
+						}
+					}
+				);
 			}
 		);
 		add_action(
 			'woocommerce_after_data_object_save',
 			function ( mixed $saved ): void {
-				if ( $saved instanceof \WC_Coupon ) {
-					$this->noteIfBegun( $saved->get_id() );
-				}
+				$this->guarded(
+					'woocommerce_after_data_object_save',
+					function () use ( $saved ): void {
+						if ( $saved instanceof \WC_Coupon ) {
+							$this->noteIfBegun( $saved->get_id() );
+						}
+					}
+				);
 			}
 		);
 		add_action( 'shutdown', array( $this, 'finish' ), 5 );
 	}
 
 	/**
-	 * Records every item this request saved. It waits for locks for three seconds in all, however long the recording takes, and what it cannot reach is left to the catch-up check.
+	 * Runs the work of a hook so that nothing it throws reaches WooCommerce: a failure is logged with the hook's name.
+	 *
+	 * @param string          $where The hook.
+	 * @param callable():void $work  What the hook does.
+	 */
+	private function guarded( string $where, callable $work ): void {
+		try {
+			$work();
+		} catch ( \Throwable $e ) {
+			Log::event(
+				'recorder_skipped',
+				array(
+					'reason'  => 'error',
+					'where'   => $where,
+					'message' => $e->getMessage(),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Records every item this request saved. Waiting for locks takes about three seconds in all, and less than four, however long the recording takes. What it cannot reach is left to the catch-up check.
+	 *
+	 * InnoDB waits in whole seconds, so each wait is rounded up: a wait that starts with 0.9 seconds of the budget left can take one second.
+	 * An item that fails with an unexpected error is logged and the others go on.
 	 */
 	public function finish(): void {
 		try {
@@ -197,15 +256,27 @@ final class Recorder {
 				++$tried;
 				$asked   = microtime( true );
 				$working = null;
-				// A null result needs no line here: Db::locked() logged the cause and names the item.
-				$this->db->locked(
-					array( $note[0] ),
-					function () use ( $note, &$working ): bool {
-						$working = microtime( true );
-						return $this->record( $note[0], $note[1], $note[2] );
-					},
-					max( 1, (int) ceil( self::BUDGET - $waited ) )
-				);
+				try {
+					// A null result needs no line here: Db::locked() logged the cause and names the item.
+					$this->db->locked(
+						array( $note[0] ),
+						function () use ( $note, &$working ): bool {
+							$working = microtime( true );
+							return $this->record( $note[0], $note[1], $note[2] );
+						},
+						max( 1, (int) ceil( self::BUDGET - $waited ) )
+					);
+				} catch ( \Throwable $e ) {
+					Log::event(
+						'recorder_skipped',
+						array(
+							'reason'  => 'error',
+							'where'   => 'finish',
+							'item'    => (string) $note[0],
+							'message' => $e->getMessage(),
+						)
+					);
+				}
 				// Only time spent waiting for the lock counts. The work itself, and the few milliseconds of taking a free lock, do not.
 				$wait = ( $working ?? microtime( true ) ) - $asked;
 				if ( $wait >= self::FREE_LOCK ) {
@@ -279,6 +350,7 @@ final class Recorder {
 	 * @param string|null $oldStatus The status the post is leaving, when a status change is what began the save.
 	 */
 	private function begin( int $id, ?string $oldStatus = null ): void {
+		$key = null;
 		try {
 			$key = $this->keyFor( $id );
 			if ( null === $key ) {
@@ -328,7 +400,7 @@ final class Recorder {
 				array(
 					'reason'  => 'error',
 					'where'   => 'begin',
-					'item'    => $id,
+					'item'    => (string) ( $key ?? $id ),
 					'message' => $e->getMessage(),
 				)
 			);
@@ -374,9 +446,7 @@ final class Recorder {
 	 * @return array<string,?string>
 	 */
 	private function gone( ItemKey $key ): array {
-		$fields           = array_fill_keys( WooCommerceSource::fields( $key->source ), null );
-		$fields['status'] = self::GONE;
-		return $fields;
+		return WooCommerceSource::goneFields( $key->source );
 	}
 
 	/**
