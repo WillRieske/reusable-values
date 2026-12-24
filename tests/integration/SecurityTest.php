@@ -161,7 +161,6 @@ final class SecurityTest extends AdminTestCase {
 			$this->assertSame( 403, $response['code'], "{$who} sent {$kind} {$name}, and the site did not refuse it." );
 			$this->assertSame( $before, $this->snapshot(), "{$who} sent {$kind} {$name}, and something changed." );
 			$this->assertStringNotContainsString( self::SECRET, $response['body'], "{$who} sent {$kind} {$name}, and data appeared in the answer." );
-			$this->assertStringNotContainsString( 'SECRET-CODE', $response['body'] );
 		}
 	}
 
@@ -201,6 +200,108 @@ final class SecurityTest extends AdminTestCase {
 			'reusable_values_catch_up' => $this->assertStringContainsString( '"next"', $response['body'] ),
 			default           => null,
 		};
+	}
+
+	/**
+	 * When an editor sends the dismiss link to a page that WordPress lets editors open, dismiss should refuse to act on it, with a valid token.
+	 *
+	 * WordPress's own menu check stops an editor at the plugin's page, so only a page every editor may open tests the plugin's own permission check.
+	 *
+	 * Method under test: {@see Notices::dismiss()}
+	 */
+	public function test_the_dismiss_link_does_nothing_for_an_editor_on_a_page_editors_may_open(): void {
+		// Arrange.
+		$this->makeFixtures();
+		$this->warmUp();
+		$before = $this->snapshot();
+		$path   = static fn( string $token ): string => '/wp-admin/index.php?' . http_build_query(
+			array(
+				'rv_dismiss' => '5',
+				'_wpnonce'   => $token,
+			)
+		);
+
+		// Act.
+		$editor  = $this->http( 'GET', $path( $this->tokenFor( 'editor', 'reusable-values-dismiss' ) ), 'editor' );
+		$after   = $this->snapshot();
+		$manager = $this->http( 'GET', $path( $this->tokenFor( 'manager', 'reusable-values-dismiss' ) ), 'manager' );
+
+		// Assert. The manager's request proves that the same link, sent to the same page, does act when the permission is there.
+		$this->assertSame( 200, $editor['code'], 'The editor was sent on, so the link was acted on.' );
+		$this->assertSame( $before, $after, 'The editor\'s link changed something.' );
+		$this->assertSame( 302, $manager['code'] );
+		$this->assertNotSame( $before, $this->snapshot(), 'The manager\'s link changed nothing, so the test link does not work.' );
+	}
+
+	/**
+	 * When an editor's request reaches the plugin's page handler, handle should refuse every posted action and the CSV download with a valid token.
+	 *
+	 * WordPress's menu check stops an editor before the handler runs, so this calls the handler itself to test the plugin's own permission check.
+	 *
+	 * Method under test: {@see \ReusableValues\Admin\Page::handle()}
+	 *
+	 * @param string $kind `form` or `link`.
+	 * @param string $name The action.
+	 */
+	#[DataProvider( 'pageRequests' )]
+	public function test_the_page_handler_refuses_an_editor_with_a_valid_token( string $kind, string $name ): void {
+		// Arrange.
+		$this->makeFixtures();
+		$this->warmUp();
+		$before = $this->snapshot();
+		$get    = array(
+			'page' => 'reusable-values',
+			'tab'  => 'history',
+		);
+		$post   = array();
+		if ( 'link' === $kind ) {
+			$get['rv_csv']   = '1';
+			$get['_wpnonce'] = $this->tokenFor( 'editor', HistoryTab::CSV_NONCE );
+		} else {
+			$request    = $this->formRequest( $name );
+			$get['tab'] = $request['tab'];
+			$post       = $request['fields'] + array( ValuesTab::nonceField( $name ) => $this->tokenFor( 'editor', 'reusable-values-' . $name ) );
+			foreach ( array_keys( $post ) as $key ) {
+				if ( str_ends_with( (string) $key, '[]' ) ) {
+					$post[ substr( (string) $key, 0, -2 ) ] = array( $post[ $key ] );
+					unset( $post[ $key ] );
+				}
+			}
+		}
+		$_COOKIE[ (string) constant( 'LOGGED_IN_COOKIE' ) ] = $this->sessions['editor'][ (string) constant( 'LOGGED_IN_COOKIE' ) ];
+		wp_set_current_user( $this->people['editor'] );
+		$_GET                      = wp_slash( $get );
+		$_POST                     = wp_slash( $post );
+		$_REQUEST                  = array_merge( $_GET, $_POST );
+		$_SERVER['REQUEST_METHOD'] = array() === $post ? 'GET' : 'POST';
+		$died                      = false;
+
+		// Act.
+		ob_start();
+		try {
+			Plugin::page()->handle();
+		} catch ( \ReusableValues\Tests\Integration\Admin\DieException ) {
+			$died = true;
+		} finally {
+			$printed = (string) ob_get_clean();
+		}
+
+		// Assert.
+		$this->assertTrue( $died, "The page handler did not refuse an editor's {$kind} {$name}." );
+		$this->assertSame( $before, $this->snapshot(), "An editor's {$kind} {$name} changed something." );
+		$this->assertStringNotContainsString( self::SECRET, $printed );
+	}
+
+	/**
+	 * Gives the posted actions of the tabs and the CSV download, which the page handler guards.
+	 *
+	 * @return array<string,array{0:string,1:string}> Case name to kind and name.
+	 */
+	public static function pageRequests(): array {
+		return array_filter(
+			self::guardedRequests(),
+			static fn( array $row ): bool => 'form' === $row[0] || 'csv' === $row[1]
+		);
 	}
 
 	/**
@@ -458,12 +559,29 @@ final class SecurityTest extends AdminTestCase {
 			return $this->http( 'GET', '/wp-admin/admin.php?' . http_build_query( $with( $query, '_wpnonce', $use( 'reusable-values-dismiss' ) ) ), $role );
 		}
 
+		$request = $this->formRequest( $name );
+
+		return $this->http(
+			'POST',
+			'/wp-admin/admin.php?page=reusable-values&tab=' . $request['tab'],
+			$role,
+			$with( $request['fields'], ValuesTab::nonceField( $name ), $use( 'reusable-values-' . $name ) ),
+			$request['file']
+		);
+	}
+
+	/**
+	 * Gives the tab, the posted fields (without the token) and the file of a posted action's request.
+	 *
+	 * @param string $name The action.
+	 * @return array{tab:string,fields:array<string,string>,file:?array{field:string,name:string,text:string}}
+	 */
+	private function formRequest( string $name ): array {
 		$tab = match ( $name ) {
 			'restore', 'bring-back'                                   => 'history',
 			'backup-download', 'backup-upload', 'backup-confirm'      => 'backup',
 			default                                                   => 'values',
 		};
-		$field  = ValuesTab::nonceField( $name );
 		$fields = array( Page::ACTION_FIELD => $name );
 		$file   = null;
 		switch ( $name ) {
@@ -523,12 +641,10 @@ final class SecurityTest extends AdminTestCase {
 				$this->fail( "No request is defined for the action {$name}. Add it to SecurityTest::send()." );
 		}
 
-		return $this->http(
-			'POST',
-			'/wp-admin/admin.php?page=reusable-values&tab=' . $tab,
-			$role,
-			$with( $fields, $field, $use( 'reusable-values-' . $name ) ),
-			$file
+		return array(
+			'tab'    => $tab,
+			'fields' => $fields,
+			'file'   => $file,
 		);
 	}
 
@@ -796,9 +912,17 @@ final class SecurityTest extends AdminTestCase {
 		$pages = array();
 
 		// Act.
-		foreach ( array( 'notice', 'edit', 's', 'name', 'item', 'user', 'from', 'source' ) as $argument ) {
+		$arguments = array();
+		foreach ( array( 'notice', 'edit', 's', 'name', 'type' ) as $argument ) {
+			$arguments[] = array( 'values', $argument );
+		}
+		foreach ( HistoryTab::ARGUMENTS as $argument ) {
+			$arguments[] = array( 'history', $argument );
+		}
+		$arguments[] = array( 'backup', 'notice' );
+		foreach ( $arguments as list( $tab, $argument ) ) {
 			$query = array(
-				'tab'     => in_array( $argument, array( 'item', 'user', 'from', 'source' ), true ) ? 'history' : 'values',
+				'tab'     => $tab,
 				$argument => self::HOSTILE,
 			);
 			if ( 'name' === $argument ) {
@@ -809,6 +933,29 @@ final class SecurityTest extends AdminTestCase {
 
 		// Assert.
 		$this->assertSafe( $pages );
+	}
+
+	/**
+	 * When the search argument holds hostile text, render should not print it unescaped on the Store tab.
+	 *
+	 * Method under test: {@see \ReusableValues\Admin\WooCommerceTab::render()}
+	 */
+	#[Group( 'woocommerce' )]
+	public function test_a_hostile_search_is_not_printed_unescaped_on_the_store_tab(): void {
+		// Arrange.
+		$this->createValue( 'alpha', Type::ShortText, 'text', 'Alpha' );
+
+		// Act.
+		$page = $this->open(
+			array(
+				'tab' => 'woocommerce',
+				's'   => self::HOSTILE,
+			)
+		);
+
+		// Assert. The page holds the Store tab's search form. WordPress strips the tags from the text, and the quote that is left is escaped.
+		$this->assertStringContainsString( 'id="rv-store-search" name="s" value="&quot;&gt;"', $page );
+		$this->assertSafe( array( $page ) );
 	}
 
 	/**
@@ -997,7 +1144,7 @@ final class SecurityTest extends AdminTestCase {
 				'post_type'    => 'page',
 				'post_status'  => 'publish',
 				'post_title'   => 'Offers',
-				'post_content' => '<p>[reusable_coupon_discount id="' . $id . '"]</p>',
+				'post_content' => '<div id="rv-proof">[reusable_coupon_discount id="' . $id . '"]</div>',
 			)
 		);
 
@@ -1030,9 +1177,9 @@ final class SecurityTest extends AdminTestCase {
 		// The Store tab labels a coupon with its code on purpose, for staff only (design: "Coupon rows are labeled with the coupon's code, which only staff can see here"), so it is not checked below.
 
 		// Assert. The checks first prove that each answer holds what it should, so an empty answer cannot pass.
-		$this->assertStringContainsString( '15', $shortcode );
+		$this->assertSame( '15%', $shortcode );
 		$this->assertSame( 200, $public['code'], 'The public page answered ' . $public['code'] . ' and sent the visitor to ' . ( $public['headers']['location'] ?? 'nowhere' ) );
-		$this->assertStringContainsString( '15', $public['body'] );
+		$this->assertMatchesRegularExpression( '~<div id="rv-proof">\s*(<p>)?15%\s*(</p>)?\s*</div>~', $public['body'], 'The public page did not show the shortcode\'s output where the test page holds it.' );
 		$this->assertStringContainsString( 'reusable-values-backup', $backup['body'] );
 		$this->assertStringContainsString( 'Raised the discount', $csv['body'] );
 		$this->assertStringContainsString( 'Raised the discount', $export );

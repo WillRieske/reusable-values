@@ -405,8 +405,8 @@ test.describe( 'The help link and the copy button', () => {
 		await expect( page.locator( '#contextual-help-link' ) ).toHaveAttribute( 'aria-expanded', 'true' );
 		await expect( page.locator( '#tab-panel-reusable-values-what-this-page-does' ) ).toBeVisible();
 		await expect( page.locator( '#tab-panel-reusable-values-what-this-page-does' ) ).toContainText( 'Reusable Values keeps text and numbers' );
-		// WordPress moves the focus to the opened help panel when it has finished opening.
-		await expect.poll( () => page.evaluate( () => document.getElementById( 'contextual-help-wrap' ).contains( document.activeElement ) ) ).toBe( true );
+		// WordPress moves the focus to the panel when it has finished opening. The plugin then moves it on to the first section link.
+		await expect( page.locator( '#tab-link-reusable-values-what-this-page-does a' ) ).toBeFocused();
 	} );
 
 	/**

@@ -541,11 +541,21 @@
 		link.addEventListener( 'click', function ( event ) {
 			var toggle = byId( 'contextual-help-link' );
 			var first = document.querySelector( '#tab-link-reusable-values-what-this-page-does a' );
+			var watcher;
 			event.preventDefault();
 			if ( toggle && 'true' !== toggle.getAttribute( 'aria-expanded' ) ) {
+				// WordPress moves the focus to the panel when it has finished opening and only then marks the link expanded, so the focus moves on at that mark.
+				watcher = new MutationObserver( function () {
+					if ( 'true' === toggle.getAttribute( 'aria-expanded' ) ) {
+						watcher.disconnect();
+						if ( first ) {
+							first.focus();
+						}
+					}
+				} );
+				watcher.observe( toggle, { attributes: true, attributeFilter: [ 'aria-expanded' ] } );
 				toggle.click();
-			}
-			if ( first ) {
+			} else if ( first ) {
 				first.focus();
 			}
 		} );

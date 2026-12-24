@@ -54,6 +54,13 @@ final class HistoryTab implements Tab {
 	public const CSV_NONCE = 'reusable-values-history-csv';
 
 	/**
+	 * The address arguments the tab reads, which the tests send hostile text in.
+	 *
+	 * @var list<string>
+	 */
+	public const ARGUMENTS = array( 'source', 'item', 'type', 'user', 'from', 'to', 'group', 'before', 'offer', 'entry' );
+
+	/**
 	 * Gives the sources of history.
 	 *
 	 * @var \Closure():Sources
@@ -437,7 +444,7 @@ final class HistoryTab implements Tab {
 	 */
 	private function requestArgs(): array {
 		$args = array();
-		foreach ( array( 'source', 'item', 'type', 'user', 'from', 'to', 'group', 'before', 'offer', 'entry' ) as $key ) {
+		foreach ( self::ARGUMENTS as $key ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- These only choose what to show, and the CSV link's token is checked before the file is made.
 			if ( isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ) {
 				$args[ $key ] = trim( sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- As above.
