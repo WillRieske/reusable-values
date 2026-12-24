@@ -120,6 +120,22 @@ final class ValueSourceTest extends IntegrationTestCase {
 		$this->assertNull( $this->source->item( new ItemKey( 'product', '2' ) ) );
 	}
 
+	/**
+	 * When the titles of values are asked for, titles should give the labels of the values that exist, and leave out missing values and other sources.
+	 *
+	 * Method under test: {@see ValueSource::titles()}
+	 */
+	public function test_titles_give_the_labels_of_existing_values(): void {
+		// Arrange.
+		$keys = array( ItemKey::value( 'phone' ), ItemKey::value( 'nothing' ), new ItemKey( 'product', 'phone' ) );
+
+		// Act.
+		$titles = $this->source->titles( $keys );
+
+		// Assert.
+		$this->assertSame( array( 'value:phone' => 'Phone' ), $titles );
+	}
+
 	// endregion listing
 
 	// region read

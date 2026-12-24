@@ -49,6 +49,13 @@ final class EntryView {
 	private array $labels = array();
 
 	/**
+	 * Which items were found by {@see self::preload()}, keyed by "source:item", so that a list does not check each item on its own.
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $found = array();
+
+	/**
 	 * Creates the view.
 	 *
 	 * @param callable():Sources $sources Gives the sources. It is a function because they are built after the plugin starts.
@@ -132,22 +139,57 @@ final class EntryView {
 	 * @param string $item   The item: a value's name, or a post's ID as text.
 	 */
 	public function itemLabel( string $source, string $item ): string {
-		$key = new ItemKey( $source, $item );
-		$id  = (string) $key;
+		$id = $source . ':' . $item;
 		if ( isset( $this->labels[ $id ] ) ) {
 			return $this->labels[ $id ];
 		}
+		$title = 'value' === $source || 'coupon' === $source ? '' : $this->owner( $source )?->item( new ItemKey( $source, $item ) )->label ?? '';
+
+		return $this->remember( $source, $item, $title );
+	}
+
+	/**
+	 * Looks up the names of many items with one query for each source, so that a long list does not ask for each item on its own. Later calls of {@see self::itemLabel()} for these items use the answer.
+	 *
+	 * @param list<ItemKey> $keys The items.
+	 */
+	public function preload( array $keys ): void {
+		$bySource = array();
+		foreach ( $keys as $key ) {
+			if ( ! isset( $this->found[ (string) $key ] ) ) {
+				$bySource[ $key->source ][] = $key;
+			}
+		}
+		foreach ( $bySource as $source => $list ) {
+			$owner  = $this->owner( (string) $source );
+			$titles = null === $owner ? array() : $owner->titles( $list );
+			foreach ( $list as $key ) {
+				$this->found[ (string) $key ] = isset( $titles[ (string) $key ] );
+				if ( 'coupon' !== $key->source ) { // A coupon's code is a secret, so its name never shows.
+					$this->remember( $key->source, $key->item, $titles[ (string) $key ] ?? '' );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Builds the name of an item from its title and keeps it.
+	 *
+	 * @param string $source The item's history source.
+	 * @param string $item   The item.
+	 * @param string $title  The item's title, or an empty text when it has none.
+	 */
+	private function remember( string $source, string $item, string $title ): string {
 		if ( 'value' === $source ) {
 			$label = $item;
 		} else {
 			/* translators: 1: the kind of item, such as Product or Coupon, 2: its number. */
 			$label = sprintf( __( '%1$s %2$s', 'reusable-values' ), self::sourceLabel( $source ), $item );
-			$title = 'coupon' === $source ? '' : $this->owner( $source )?->item( $key )->label ?? '';
 			if ( '' !== trim( $title ) ) {
 				$label = $title . ' (' . $item . ')';
 			}
 		}
-		$this->labels[ $id ] = $label;
+		$this->labels[ $source . ':' . $item ] = $label;
 
 		return $label;
 	}
@@ -164,7 +206,9 @@ final class EntryView {
 		}
 		$key = new ItemKey( $entry->source, $entry->item );
 
-		return null === $source->item( $key ) ? null : $source->editUrl( $key );
+		$exists = $this->found[ (string) $key ] ?? ( null !== $source->item( $key ) );
+
+		return $exists ? $source->editUrl( $key ) : null;
 	}
 
 	/**
@@ -255,6 +299,15 @@ final class EntryView {
 	}
 
 	/**
+	 * Tells whether the entry is a value's own `value` entry that holds a value, the only kind that can offer a restore.
+	 *
+	 * @param HistoryEntry $entry The entry.
+	 */
+	public static function holdsValue( HistoryEntry $entry ): bool {
+		return 'value' === $entry->source && 'value' === $entry->field && null !== $entry->newValue;
+	}
+
+	/**
 	 * Tells what the entry may offer: `restore` for a value that exists, `bring-back` for one that was deleted, or null for nothing.
 	 *
 	 * An entry offers one only when it is a value's own `value` entry that holds a value. A restore also needs a value that differs from the stored one.
@@ -263,7 +316,7 @@ final class EntryView {
 	 * @param StoredValue|null $current The value as stored now, or null when it does not exist.
 	 */
 	public static function offer( HistoryEntry $entry, ?StoredValue $current ): ?string {
-		if ( 'value' !== $entry->source || 'value' !== $entry->field || null === $entry->newValue ) {
+		if ( ! self::holdsValue( $entry ) ) {
 			return null;
 		}
 		if ( null === $current ) {

@@ -157,6 +157,16 @@ final class SourcesTest extends IntegrationTestCase {
 			}
 
 			/**
+			 * Gives no titles.
+			 *
+			 * @param list<ItemKey> $keys Unused.
+			 * @return array<string,string>
+			 */
+			public function titles( array $keys ): array {
+				return array();
+			}
+
+			/**
 			 * Reads nothing.
 			 *
 			 * @param list<ItemKey> $keys Unused.

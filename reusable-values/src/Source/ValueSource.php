@@ -60,6 +60,23 @@ final class ValueSource implements Source {
 	}
 
 	/**
+	 * Gives the labels of the values that exist.
+	 *
+	 * @param list<ItemKey> $keys The items.
+	 * @return array<string,string> The labels keyed by "value:name".
+	 */
+	public function titles( array $keys ): array {
+		$all = $this->store->all();
+		$out = array();
+		foreach ( $keys as $key ) {
+			if ( 'value' === $key->source && isset( $all[ $key->item ] ) ) {
+				$out[ (string) $key ] = $all[ $key->item ]->label;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Gives the existing items with an ID above $afterId, in ID order.
 	 *
 	 * @param int    $afterId Only items after this ID; 0 starts from the beginning.

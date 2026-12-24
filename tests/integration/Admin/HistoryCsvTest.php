@@ -262,6 +262,36 @@ final class HistoryCsvTest extends AdminTestCase {
 		$this->assertSame( 1, $this->finished );
 	}
 
+	/**
+	 * When the history cannot be read after the file has begun, the tab should end the file with a line that says it is incomplete.
+	 *
+	 * Method under test: {@see HistoryTab::handle()}
+	 */
+	public function test_a_failed_read_ends_the_file_with_a_notice(): void {
+		// Arrange.
+		global $wpdb;
+		$table = $wpdb->prefix . 'reusable_values_history';
+		$moved = $table . '_moved';
+		$this->entry( 'value', 'phone', 'label', 'a', 'b' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The test takes the table away for a moment.
+		$wpdb->query( "RENAME TABLE `{$table}` TO `{$moved}`" );
+
+		// Act.
+		try {
+			$out = $this->download( array() );
+		} finally {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table goes back.
+			$wpdb->query( "RENAME TABLE `{$moved}` TO `{$table}`" );
+		}
+
+		// Assert.
+		$rows = $this->rowsOf( substr( $out, 3 ) );
+		$this->assertCount( 2, $rows );
+		$this->assertSame( HistoryCsv::columns(), $rows[0] );
+		$this->assertSame( array( 'The file is incomplete: the history could not be read.' ), $rows[1] );
+		$this->assertSame( 1, $this->finished );
+	}
+
 	// endregion handle
 
 	/**

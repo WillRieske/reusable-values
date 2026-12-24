@@ -172,6 +172,41 @@ final class WooCommerceSource implements Source {
 	}
 
 	/**
+	 * Gives the titles of many products, variations and coupons, with one query for each 200 items.
+	 *
+	 * @param list<ItemKey> $keys The items.
+	 * @return array<string,string> The titles keyed by "source:item".
+	 */
+	public function titles( array $keys ): array {
+		$out = array();
+		foreach ( array_chunk( $keys, self::CHUNK ) as $chunk ) {
+			$wanted = array(); // Post ID => the keys that name it, which can differ in source.
+			foreach ( $chunk as $key ) {
+				if ( isset( self::POST_TYPES[ $key->source ] ) && 1 === preg_match( '/^[1-9][0-9]*$/', $key->item ) ) {
+					$wanted[ (int) $key->item ][] = $key;
+				}
+			}
+			if ( array() === $wanted ) {
+				continue;
+			}
+			$ids  = array_keys( $wanted );
+			$rows = $this->db->rows(
+				'SELECT ID AS id, post_type AS type, post_title AS title FROM %i WHERE ID IN ( ' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ' )',
+				$this->wpdb->posts,
+				...$ids
+			);
+			foreach ( $rows as $row ) {
+				foreach ( $wanted[ (int) $row['id'] ] ?? array() as $key ) {
+					if ( ( self::POST_TYPES[ $key->source ] ?? '' ) === $row['type'] ) {
+						$out[ (string) $key ] = (string) $row['title'];
+					}
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Gives the stored values of the items, never from a cache. A missing item is left out.
 	 *
 	 * @param list<ItemKey> $keys The items.

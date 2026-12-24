@@ -11,6 +11,7 @@ namespace ReusableValues\Tests\Integration\Admin;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use ReusableValues\Admin\EntryView;
 use ReusableValues\Admin\HistoryTab;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Route;
@@ -360,6 +361,65 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the page has rows of products and of a value's other fields, the tab should read a stored value only for the entries that can offer a restore.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_only_value_entries_read_the_stored_value(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$this->changeValue( 'phone', '555 0200' );
+		$this->entry( 'product', '123', 'regular_price', '10', '12' );
+		$this->entry( 'variation', '124', 'regular_price', '10', '12' );
+		$this->entry( 'coupon', '125', 'amount', '10', '12' );
+		$this->entry( 'value', 'phone', 'label', 'a', 'b' );
+		$reads = 0;
+		$count = static function ( string $query ) use ( &$reads ): string {
+			Plugin::store()->forget(); // The page may have the values in memory by now; without them each find() is a query.
+			if ( str_contains( $query, 'WHERE name = ' ) ) {
+				// Only the reads the table's own rows ask for count; the page reads values for other reasons too.
+				foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- Tells who asked.
+					if ( 'currentFor' === $frame['function'] ) {
+						++$reads;
+						break;
+					}
+				}
+			}
+			return $query;
+		};
+		add_filter( 'query', $count );
+
+		// Act.
+		try {
+			$this->open( array( 'tab' => 'history' ) );
+		} finally {
+			remove_filter( 'query', $count );
+		}
+
+		// Assert.
+		$entries = $this->historyReader()->page( new HistoryQuery( array( 'value', 'product', 'variation', 'coupon' ) ), 50 );
+		$holders = array_filter( $entries, static fn( $entry ) => EntryView::holdsValue( $entry ) );
+		$this->assertSame( count( $holders ), $reads );
+	}
+
+	/**
+	 * When an old or new value is a long text, the tab should show all of it.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_a_long_value_shows_in_full(): void {
+		// Arrange.
+		$long = str_repeat( 'abcdefghij', 30 ) . 'END';
+		$id   = $this->entry( 'value', 'phone', 'description', 'short', $long );
+
+		// Act.
+		$html = $this->open( array( 'tab' => 'history' ) );
+
+		// Assert.
+		$this->assertSame( $long, $this->textAt( $this->xpath( $html ), '//tr[@data-entry="' . $id . '"]/td[5]' ) );
+	}
+
+	/**
 	 * When entries have change types, routes and people, the tab should show their plain labels.
 	 *
 	 * Method under test: {@see HistoryTab::render()}
@@ -527,6 +587,45 @@ final class HistoryTabTest extends AdminTestCase {
 		$this->assertStringContainsString( 'Widget', $html );
 		$this->assertStringContainsString( 'Coupon ' . $coupon_id, $html );
 		$this->assertStringNotContainsString( 'SECRETCODE', $html );
+	}
+
+	/**
+	 * When the item filter and the table name many products, the tab should read their titles in one query and not one query for each product.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	#[Group( 'woocommerce' )]
+	public function test_the_titles_of_many_products_cost_one_query(): void {
+		// Arrange.
+		$names = array( 'Alpha', 'Bravo', 'Charlie', 'Delta' );
+		$ids   = array();
+		foreach ( $names as $name ) {
+			$ids[] = $this->makeProduct( $name ); // Each product empties the history, so the entries come after.
+		}
+		foreach ( $ids as $id ) {
+			$this->entry( 'product', (string) $id, 'regular_price', '10', '12' );
+		}
+		$singles = 0;
+		$count   = static function ( string $query ) use ( &$singles ): string {
+			if ( str_contains( $query, 'post_title AS title' ) && str_contains( $query, 'WHERE ID = ' ) ) {
+				++$singles;
+			}
+			return $query;
+		};
+		add_filter( 'query', $count );
+
+		// Act.
+		try {
+			$html = $this->open( array( 'tab' => 'history' ) );
+		} finally {
+			remove_filter( 'query', $count );
+		}
+
+		// Assert.
+		$this->assertSame( 0, $singles );
+		foreach ( $names as $name ) {
+			$this->assertStringContainsString( 'Product: ' . $name . ' (', $html );
+		}
 	}
 
 	/**

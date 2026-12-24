@@ -108,6 +108,15 @@ final class HistoryCsv {
 	}
 
 	/**
+	 * Prints a last line that says the file is not whole, for an export whose read failed after the file had begun.
+	 *
+	 * @param callable(string):void $emit Gets each piece of the file.
+	 */
+	public function writeIncomplete( callable $emit ): void {
+		$emit( self::line( array( CsvCell::safe( __( 'The file is incomplete: the history could not be read.', 'reusable-values' ) ) ) ) );
+	}
+
+	/**
 	 * Gives the cells of one entry, each made safe.
 	 *
 	 * @param HistoryEntry $entry The entry.

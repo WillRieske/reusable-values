@@ -275,7 +275,7 @@ final class HistoryTab implements Tab {
 			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
 			$entry = null;
 		}
-		$offered = null === $entry ? null : EntryView::offer( $entry, $this->store->find( $entry->item ) );
+		$offered = null === $entry ? null : EntryView::offer( $entry, $this->currentFor( $entry ) );
 		if ( null === $entry || $offered !== $action ) {
 			// The entry is gone, or the value changed since the form was made, so the offer no longer holds.
 			$this->refused = array(
@@ -342,6 +342,8 @@ final class HistoryTab implements Tab {
 			}
 		} catch ( DbError $e ) {
 			Log::event( 'history_csv_failed', array( 'message' => $e->getMessage() ) );
+			// The headers are gone, so the file ends with a line that says it is not whole.
+			$this->csv->writeIncomplete( $emit );
 		}
 		if ( false !== $out ) {
 			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- The response itself, not a file.
@@ -463,7 +465,7 @@ final class HistoryTab implements Tab {
 		} catch ( DbError ) {
 			$entry = null;
 		}
-		$offered = null === $entry ? null : EntryView::offer( $entry, $this->store->find( $entry->item ) );
+		$offered = null === $entry ? null : EntryView::offer( $entry, $this->currentFor( $entry ) );
 		if ( null === $entry || $offered !== $args['offer'] ) {
 			return array(
 				'offer'   => $args['offer'],
@@ -666,6 +668,7 @@ final class HistoryTab implements Tab {
 		if ( null !== $found && in_array( $found->source, $scope, true ) ) {
 			array_unshift( $keys, $found );
 		}
+		$this->view->preload( $keys );
 		foreach ( $keys as $key ) {
 			$out[ $key->source . ':' . $key->item ] = EntryView::sourceLabel( $key->source ) . ': ' . $this->view->itemLabel( $key->source, $key->item );
 		}
@@ -765,6 +768,7 @@ final class HistoryTab implements Tab {
 			printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 		}
 		echo '</tr></thead><tbody>';
+		$this->view->preload( array_map( static fn( HistoryEntry $entry ): ItemKey => new ItemKey( $entry->source, $entry->item ), $entries ) );
 		foreach ( $entries as $entry ) {
 			$this->printRow( $entry );
 		}
@@ -815,7 +819,7 @@ final class HistoryTab implements Tab {
 		printf( '<td>%1$s<br><span class="description">%2$s</span></td>', esc_html( $this->view->userLabel( $entry ) ), esc_html( EntryView::routeLabel( $entry->route ) ) );
 		printf( '<td class="rv-reason">%s</td>', esc_html( $this->view->reason( $entry ) ) );
 		echo '<td>';
-		$offer = EntryView::offer( $entry, $this->store->find( $entry->item ) );
+		$offer = EntryView::offer( $entry, $this->currentFor( $entry ) );
 		if ( null !== $offer ) {
 			printf(
 				'<a class="button rv-offer" href="%1$s">%2$s</a>',
@@ -837,6 +841,15 @@ final class HistoryTab implements Tab {
 			return '<em class="rv-none">' . esc_html( $shown ) . '</em>';
 		}
 
-		return esc_html( mb_strlen( $shown, 'UTF-8' ) > 200 ? mb_substr( $shown, 0, 200, 'UTF-8' ) . '…' : $shown );
+		return esc_html( $shown );
+	}
+
+	/**
+	 * Gives the value as stored now for an entry that can offer a restore, and null for every other entry, which needs no read.
+	 *
+	 * @param HistoryEntry $entry The entry.
+	 */
+	private function currentFor( HistoryEntry $entry ): ?StoredValue {
+		return EntryView::holdsValue( $entry ) ? $this->store->find( $entry->item ) : null;
 	}
 }

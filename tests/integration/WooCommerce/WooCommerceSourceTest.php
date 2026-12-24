@@ -493,5 +493,36 @@ final class WooCommerceSourceTest extends WooCommerceTestCase {
 		$this->assertNull( $this->source->editUrl( new ItemKey( 'product', '999999' ) ) );
 	}
 
+	// region titles
+
+	/**
+	 * When products, variations and coupons are asked for together, titles should give each one's title with one call, and leave out missing items, items of another source and bad IDs.
+	 *
+	 * Method under test: {@see WooCommerceSource::titles()}
+	 */
+	public function test_titles_give_the_titles_of_existing_items_at_once(): void {
+		// Arrange.
+		$product = $this->makeProduct();
+		$ids     = $this->makeVariable();
+		$keys    = array(
+			new ItemKey( 'product', (string) $product ),
+			new ItemKey( 'variation', (string) $ids['variation'] ),
+			new ItemKey( 'product', (string) $ids['variation'] ), // A variation is not a product.
+			new ItemKey( 'product', '999999' ),
+			new ItemKey( 'product', 'abc' ),
+			new ItemKey( 'value', 'phone' ),
+		);
+
+		// Act.
+		$titles = $this->source->titles( $keys );
+
+		// Assert.
+		$this->assertSame( array( 'product:' . $product, 'variation:' . $ids['variation'] ), array_keys( $titles ) );
+		$this->assertSame( get_the_title( $product ), $titles[ 'product:' . $product ] );
+		$this->assertSame( get_the_title( $ids['variation'] ), $titles[ 'variation:' . $ids['variation'] ] );
+	}
+
+	// endregion titles
+
 	// endregion display
 }

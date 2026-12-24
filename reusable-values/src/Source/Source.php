@@ -53,6 +53,16 @@ interface Source {
 	public function item( ItemKey $key ): ?Item;
 
 	/**
+	 * Gives the names of many items at once, so that a list of items costs one query and not one for each item.
+	 *
+	 * An item that does not exist, and an item of another source, is left out.
+	 *
+	 * @param list<ItemKey> $keys The items.
+	 * @return array<string,string> The names keyed by "source:item".
+	 */
+	public function titles( array $keys ): array;
+
+	/**
 	 * Gives the stored values of the items, never from a cache.
 	 *
 	 * A null marks a field the item does not have. An item that does not exist is left out.
