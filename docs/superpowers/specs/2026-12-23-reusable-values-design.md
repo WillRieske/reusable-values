@@ -81,7 +81,8 @@ values, connections to other shortcode or audit-log plugins, and scheduled jobs.
 - A blank value is refused for every type.
 - Name and type are fixed once the value is created. To change either, create a new value.
 - Limits can be edited, but not to bounds the current value breaks. A limits change is recorded in
-  the history like any other. Limits on a required value are set by its code and can't be edited.
+  the history like any other. A required value's limits, label and description are set by its code
+  and can't be edited on the page.
 - Names use lowercase letters, digits and hyphens, start with a letter, and are at most 64
   characters. A deleted value's name can be used again only for the same type, so its history keeps
   one meaning.
@@ -174,8 +175,12 @@ $percent = reusable_values_get( 'discount-percent' );
   WordPress's `init`. Registering at any other time fails with a developer warning.
 - If the value doesn't exist, the next admin page or command-line request creates it with its
   default and records that. A visitor's request never writes. Until then, reads return the default.
-- Registering never overwrites a stored value. The value is a required value while the registering
-  plugin is active.
+- Registering never overwrites a stored value, even if the code's default changes. The value is a
+  required value while the registering plugin is active.
+- **If the code's limits, label or description change,** the code wins. Reads and saves use the new
+  limits at once. The next admin page or command-line request updates the stored copy and records
+  each change as `RegistrationUpdate`. If the new limits rule out the stored value, reads return the
+  default, as described below.
 - If a value with that name exists with another type, registration fails with an admin notice, and
   reads return the default.
 - `reusable_values_get()` returns the right PHP type: an integer for a whole number, a two-item
@@ -216,6 +221,7 @@ Change types are stored as fixed codes and shown as plain labels:
 | `RestoreVersion` | An earlier value is restored from the history, including after a deletion |
 | `RestoreBackup` | A value is added or changed by restoring a backup file |
 | `Register` | A plugin's code creates a required value with its default |
+| `RegistrationUpdate` | A plugin's code changes a required value's limits, label or description |
 | `WooCommerce` | A product or coupon change is seen as it is saved |
 | `WooCommerceCatchUp` | A product or coupon change is found by the catch-up check |
 | `WooCommerceBaseline` | A product's or coupon's starting values are recorded for the first time |
@@ -234,8 +240,9 @@ Each value also stores its own created time, created-by user, modified time and 
   It never removes later entries.
 - A save that changes nothing records nothing.
 - Other plugins can register and read values but can't change them. Version 1 has no function for it.
-- An entry with no logged-in user, such as a value registered from the command line, shows "System",
-  with the route.
+- `Register` and `RegistrationUpdate` entries show "System" as the user, not the person whose page
+  load happened to trigger them. So does any other entry with no logged-in user. The route is shown
+  too.
 - The history can be filtered by item, source, change type, user and date, and downloaded as CSV. Cells that a
   spreadsheet could run as a formula are neutralized.
 
@@ -418,6 +425,8 @@ This plugin contains no site's name, values or rules.
   - a required value is created by an admin request, never by a visitor's
   - `reusable_values_changed` runs once per request, after the changes are saved
   - a stored value outside newly tightened limits gives the default and the notice
+  - changed limits, label and description in code update the stored copy once, record it as "System",
+    and leave the value alone
   - the usage search tells apart names that start the same
   - a value used only in a synced pattern, a template part or a block widget can't be deleted
   - restore, delete and bring back
