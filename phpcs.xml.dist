@@ -69,7 +69,9 @@
 		<exclude-pattern>reusable-values/src/Core/*</exclude-pattern>
 		<exclude-pattern>tests/*</exclude-pattern>
 	</rule>
+	<!-- The core prints nothing, and its exception messages are for developers. -->
 	<rule ref="WordPress.Security.EscapeOutput">
+		<exclude-pattern>reusable-values/src/Core/*</exclude-pattern>
 		<exclude-pattern>tests/*</exclude-pattern>
 	</rule>
 	<!-- All SQL goes through Db, and the test case empties tables directly. -->

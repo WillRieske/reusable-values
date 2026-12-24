@@ -1,0 +1,20 @@
+[
+	{"name":"a","valid":true},
+	{"name":"prep-hours","valid":true},
+	{"name":"abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","valid":true},
+	{"name":"a1","valid":true},
+	{"name":"a-","valid":true},
+	{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","valid":true},
+	{"name":"","valid":false},
+	{"name":"1a","valid":false},
+	{"name":"Prep","valid":false},
+	{"name":"a_b","valid":false},
+	{"name":"a\n","valid":false},
+	{"name":"abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","valid":false},
+	{"name":"-a","valid":false},
+	{"name":"a b","valid":false},
+	{"name":"a.b","valid":false},
+	{"name":"éa","valid":false},
+	{"name":"a ","valid":false},
+	{"name":" a","valid":false}
+]
