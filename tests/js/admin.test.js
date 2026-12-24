@@ -5,7 +5,7 @@
 
 const test = require( 'node:test' );
 const assert = require( 'node:assert/strict' );
-const { fillTemplate, limitsFrom, deleteState, usageItems } = require( '../../reusable-values/assets/admin.js' );
+const { fillTemplate, limitsFrom, deleteState, usageItems, flashLabel } = require( '../../reusable-values/assets/admin.js' );
 
 test.describe( 'fillTemplate', () => {
 	test( 'When a message has placeholders, fillTemplate should fill them from the numbers', () => {
@@ -100,5 +100,48 @@ test.describe( 'usageItems', () => {
 
 		// Assert.
 		assert.equal( items[ 0 ].text, '<b>Bold</b>' );
+	} );
+} );
+
+test.describe( 'flashLabel', () => {
+	test( 'When it is called twice before the first restore, flashLabel should end with the original text', () => {
+		// Arrange.
+		const label = { nodeValue: 'Copy shortcode' };
+		const timers = new Map();
+		let next = 1;
+		const later = ( fn ) => {
+			timers.set( next, fn );
+			return next++;
+		};
+		const cancel = ( id ) => timers.delete( id );
+
+		// Act.
+		flashLabel( label, 'Copied', later, cancel );
+		flashLabel( label, 'Copied', later, cancel );
+		for ( const fn of [ ...timers.values() ] ) {
+			fn();
+		}
+
+		// Assert.
+		assert.equal( label.nodeValue, 'Copy shortcode' );
+		assert.equal( timers.size, 1, 'The first timer was cancelled.' );
+	} );
+
+	test( 'When it is called once, flashLabel should show the text and then restore the original', () => {
+		// Arrange.
+		const label = { nodeValue: 'Copy shortcode' };
+		let pending = null;
+
+		// Act.
+		flashLabel( label, 'Copied', ( fn ) => {
+			pending = fn;
+			return 1;
+		}, () => {} );
+		const during = label.nodeValue;
+		pending();
+
+		// Assert.
+		assert.equal( during, 'Copied' );
+		assert.equal( label.nodeValue, 'Copy shortcode' );
 	} );
 } );

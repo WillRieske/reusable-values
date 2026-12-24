@@ -342,7 +342,8 @@ final class ValueForm {
 		$type  = $current->typeOrNull();
 		$stale = array();
 		if ( trim( $typed['value'] ) !== trim( $now['value'] ) || trim( $typed['value_to'] ) !== trim( $now['value_to'] ) ) {
-			$stale['value'] = null === $type ? $current->value : ValueRenderer::plain( $type, $current->value );
+			// Formatted text is shown as stored, so a change of markup alone can be seen and copied.
+			$stale['value'] = null === $type || Type::FormattedText === $type ? $current->value : ValueRenderer::plain( $type, $current->value );
 		}
 		if ( ! $required ) {
 			foreach ( array( 'min', 'max', 'max_length' ) as $key ) {

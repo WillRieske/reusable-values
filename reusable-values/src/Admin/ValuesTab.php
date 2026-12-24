@@ -96,6 +96,15 @@ final class ValuesTab implements Tab {
 	}
 
 	/**
+	 * Gives the name of the field that carries the token for an action.
+	 *
+	 * @param string $action The action: add, edit or delete.
+	 */
+	public static function nonceField( string $action ): string {
+		return 'delete' === $action ? 'rv_delete_nonce' : '_wpnonce';
+	}
+
+	/**
 	 * Handles a posted add, edit or delete. Anything else is a request to look at the page, and changes nothing.
 	 *
 	 * A refusal is kept for {@see self::render()}. A success redirects with a notice key.
@@ -109,7 +118,8 @@ final class ValuesTab implements Tab {
 		if ( ! Access::canManage() ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do this.', 'reusable-values' ), '', array( 'response' => 403 ) );
 		}
-		check_admin_referer( 'reusable-values-' . $action );
+		// The edit page holds two forms, so the delete window's token has its own name and the page has no repeated id.
+		check_admin_referer( 'reusable-values-' . $action, self::nonceField( $action ) );
 
 		// Every field is read by name. The store validates them, so nothing is sanitized here.
 		$typed   = ValueForm::typedFromPost( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- The token was checked just above.
@@ -297,15 +307,13 @@ final class ValuesTab implements Tab {
 	 * @param string $find The search text, or an empty text for every value.
 	 */
 	private function printList( string $find ): void {
-		$values = array();
-		foreach ( $this->store->all() as $name => $stored ) {
-			$values[ strval( $name ) ] = $stored;
-		}
-		foreach ( array_keys( $values ) as $name ) {
-			$this->reader->stored( $name );
+		// The names come from the rows: PHP turns a digit-only array key into an integer.
+		$values = array_values( $this->store->all() );
+		foreach ( $values as $stored ) {
+			$this->reader->stored( $stored->name );
 		}
 		if ( '' !== $find ) {
-			$values = array_filter( $values, fn( StoredValue $stored ): bool => $this->matches( $stored, $find ) );
+			$values = array_values( array_filter( $values, fn( StoredValue $stored ): bool => $this->matches( $stored, $find ) ) );
 		}
 
 		echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" class="search-form rv-search">';
@@ -325,14 +333,14 @@ final class ValuesTab implements Tab {
 			return;
 		}
 
-		$entries = $this->history->latestEntryOf( array_map( ItemKey::value( ... ), array_keys( $values ) ) );
+		$entries = $this->history->latestEntryOf( array_map( fn( StoredValue $stored ): ItemKey => ItemKey::value( $stored->name ), $values ) );
 		echo '<table class="wp-list-table widefat fixed striped rv-values"><caption class="screen-reader-text">' . esc_html__( 'Reusable values', 'reusable-values' ) . '</caption><thead><tr>';
 		foreach ( array( __( 'Label', 'reusable-values' ), __( 'Value', 'reusable-values' ), __( 'Type', 'reusable-values' ), __( 'Last changed', 'reusable-values' ), __( 'Copy shortcode', 'reusable-values' ) ) as $heading ) {
 			printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 		}
 		echo '</tr></thead><tbody>';
-		foreach ( $values as $name => $stored ) {
-			$this->printRow( $stored, $entries[ 'value:' . $name ] ?? null );
+		foreach ( $values as $stored ) {
+			$this->printRow( $stored, $entries[ 'value:' . $stored->name ] ?? null );
 		}
 		echo '</tbody></table>';
 	}
@@ -468,7 +476,7 @@ final class ValuesTab implements Tab {
 		}
 
 		printf( '<dialog id="rv-delete-dialog" aria-labelledby="rv-delete-title" aria-describedby="rv-delete-text"><form method="post" action="%s">', esc_url( Page::url( array( 'edit' => $stored->name ) ) ) );
-		wp_nonce_field( 'reusable-values-delete', '_wpnonce', false );
+		wp_nonce_field( 'reusable-values-delete', self::nonceField( 'delete' ), false );
 		printf( '<input type="hidden" name="rv_action" value="delete"><input type="hidden" name="rv_name" value="%1$s"><input type="hidden" name="rv_version" value="%2$d">', esc_attr( $stored->name ), (int) $version );
 		printf( '<h2 id="rv-delete-title">%s</h2><div id="rv-delete-text">', esc_html__( 'Delete this value?', 'reusable-values' ) );
 		printf(

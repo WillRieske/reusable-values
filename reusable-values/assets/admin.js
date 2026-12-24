@@ -111,8 +111,34 @@
 		} );
 	}
 
+	/**
+	 * Shows a text in a label for a moment, then puts the original text back.
+	 *
+	 * The original is kept from the first call, and a pending restore is cancelled, so two quick calls
+	 * never leave the temporary text behind.
+	 *
+	 * @param {{nodeValue: string}} label  The text node to change. It keeps its own state.
+	 * @param {string}              text   The temporary text.
+	 * @param {Function}            later  Starts a timer like setTimeout and gives its id.
+	 * @param {Function}            cancel Stops a timer like clearTimeout.
+	 */
+	function flashLabel( label, text, later, cancel ) {
+		if ( undefined === label.rvOriginal ) {
+			label.rvOriginal = label.nodeValue;
+		}
+		if ( undefined !== label.rvTimer ) {
+			cancel( label.rvTimer );
+		}
+		label.nodeValue = text;
+		label.rvTimer = later( function () {
+			label.nodeValue = label.rvOriginal;
+			label.rvOriginal = undefined;
+			label.rvTimer = undefined;
+		}, 2000 );
+	}
+
 	if ( 'undefined' === typeof document ) {
-		module.exports = { fillTemplate: fillTemplate, messageFor: messageFor, limitsFrom: limitsFrom, deleteState: deleteState, usageItems: usageItems };
+		module.exports = { fillTemplate: fillTemplate, messageFor: messageFor, limitsFrom: limitsFrom, deleteState: deleteState, usageItems: usageItems, flashLabel: flashLabel };
 		return;
 	}
 

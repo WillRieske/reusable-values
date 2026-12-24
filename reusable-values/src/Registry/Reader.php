@@ -109,6 +109,30 @@ final class Reader {
 	}
 
 	/**
+	 * Finds every unusable value, stored or registered, without logging anything and without keeping what it finds.
+	 *
+	 * The notices on every admin page use this, so that a standing problem does not fill the log on each request.
+	 *
+	 * @return array<string,string> Name to problem code: damaged, missing or type_mismatch.
+	 */
+	public function findProblems(): array {
+		$rows     = $this->store->all();
+		$names    = array_unique( array_map( 'strval', array_merge( array_keys( $rows ), array_keys( $this->registry->all() ) ) ) );
+		$problems = array();
+		foreach ( $names as $name ) {
+			$registration = $this->registry->get( $name );
+			$row          = $rows[ $name ] ?? null;
+			$problem      = null === $row
+				? ( null !== $registration && $this->wasRemoved( $name ) ? 'missing' : null )
+				: $this->problemOf( $row, $registration );
+			if ( null !== $problem ) {
+				$problems[ $name ] = $problem;
+			}
+		}
+		return $problems;
+	}
+
+	/**
 	 * Names what is wrong with a stored row, or null when it is usable.
 	 *
 	 * @param StoredValue       $row          The row.

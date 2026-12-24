@@ -122,9 +122,9 @@ final class ValuesTabTest extends AdminTestCase {
 	public function test_a_token_made_for_another_action_is_refused(): void {
 		// Arrange.
 		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
-		$post               = $this->form( 'delete', array( 'rv_name' => 'phone' ) );
-		$post['_wpnonce']   = wp_create_nonce( 'reusable-values-add' );
-		$post['rv_version'] = (string) $this->history->latestId( ItemKey::value( 'phone' ) );
+		$post                                      = $this->form( 'delete', array( 'rv_name' => 'phone' ) );
+		$post[ ValuesTab::nonceField( 'delete' ) ] = wp_create_nonce( 'reusable-values-add' );
+		$post['rv_version']                        = (string) $this->history->latestId( ItemKey::value( 'phone' ) );
 
 		// Act & Assert.
 		$this->expectException( DieException::class );
@@ -142,7 +142,7 @@ final class ValuesTabTest extends AdminTestCase {
 	public function test_a_delete_or_edit_with_a_bad_token_changes_nothing( string $action ): void {
 		// Arrange.
 		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
-		$post             = $this->form(
+		$post                                     = $this->form(
 			$action,
 			array(
 				'rv_name'        => 'phone',
@@ -153,7 +153,7 @@ final class ValuesTabTest extends AdminTestCase {
 				'rv_description' => 'A description.',
 			)
 		);
-		$post['_wpnonce'] = 'badtoken123';
+		$post[ ValuesTab::nonceField( $action ) ] = 'badtoken123';
 
 		// Act & Assert.
 		try {
@@ -162,6 +162,72 @@ final class ValuesTabTest extends AdminTestCase {
 		} catch ( DieException ) {
 			$this->assertSame( '555 0100', Plugin::store()->find( 'phone' )?->value );
 		}
+	}
+
+	/**
+	 * When the edit page is shown, its form and its delete window should carry differently named tokens, and no id should repeat.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_the_edit_page_has_no_repeated_id_for_its_tokens(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+
+		// Act.
+		$html = $this->open( array( 'edit' => 'phone' ) );
+		$path = $this->xpath( $html );
+
+		// Assert.
+		$this->assertSame( 1, $this->countAt( $path, '//input[@name="_wpnonce"]' ) );
+		$this->assertSame( 1, $this->countAt( $path, '//input[@name="rv_delete_nonce"]' ) );
+		$this->assertSame( 1, preg_match_all( '/id="_wpnonce"/', $html ), 'The id of the form\'s token appears once.' );
+		$this->assertSame( 1, $this->countAt( $path, '//dialog[@id="rv-delete-dialog"]//input[@name="rv_delete_nonce"]' ) );
+	}
+
+	/**
+	 * When a delete is posted with the token in the field the edit form uses, handle should stop the request.
+	 *
+	 * Method under test: {@see ValuesTab::handle()}
+	 */
+	public function test_a_delete_needs_the_delete_token_field(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$post             = $this->form(
+			'delete',
+			array(
+				'rv_name'    => 'phone',
+				'rv_version' => (string) $this->history->latestId( ItemKey::value( 'phone' ) ),
+			)
+		);
+		$post['_wpnonce'] = $post[ ValuesTab::nonceField( 'delete' ) ];
+		unset( $post[ ValuesTab::nonceField( 'delete' ) ] );
+
+		// Act & Assert.
+		try {
+			$this->open( array( 'edit' => 'phone' ), $post );
+			$this->fail( 'The request was not stopped.' );
+		} catch ( DieException ) {
+			$this->assertNotNull( Plugin::store()->find( 'phone' ) );
+		}
+	}
+
+	/**
+	 * When a row with a digit-only name is in the table, the list should still show it.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_the_list_survives_a_digit_only_name_written_directly(): void {
+		// Arrange.
+		global $wpdb;
+		$this->createValue( 'year', Type::ShortText, 'Twenty', 'Year' );
+		$wpdb->update( $wpdb->prefix . 'reusable_values', array( 'name' => '2024' ), array( 'name' => 'year' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		Plugin::store()->forget();
+
+		// Act.
+		$path = $this->xpath( $this->open( array() ) );
+
+		// Assert.
+		$this->assertSame( 1, $this->countAt( $path, '//tr[@data-name="2024"]' ) );
 	}
 
 	// endregion handle: permission and token
@@ -713,6 +779,43 @@ final class ValuesTabTest extends AdminTestCase {
 		$this->assertSame( 0, $this->countAt( $path, '//*[@data-stored-for="label"]' ) );
 		$this->assertSame( (string) $latest, $this->attributeAt( $path, '//input[@name="rv_version"]', 'value' ), 'The form carries the new version.' );
 		$this->assertStringContainsString( Messages::text( 'changed_since' ), (string) $this->textAt( $path, '//*[@id="rv-error-summary"]' ) );
+	}
+
+	/**
+	 * When someone else changed the markup of a formatted value, the form should show the stored text with its tags, escaped.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_a_conflict_on_formatted_text_shows_the_stored_markup(): void {
+		// Arrange.
+		$this->createValue( 'intro', Type::FormattedText, '<p>Hello</p>', 'Intro', array( 'max_length' => 500 ) );
+		$opened  = (int) $this->history->latestId( ItemKey::value( 'intro' ) );
+		$current = Plugin::store()->find( 'intro' );
+		$this->assertNotNull( $current );
+		$outcome = Plugin::store()->update(
+			new \ReusableValues\Store\Draft( 'intro', Type::FormattedText, '<p>Hello <strong>there</strong></p>', $current->limitsOrNull() ?? \ReusableValues\Core\Limits::fromArray( Type::FormattedText, array() ), $current->label, $current->description ),
+			$current->version,
+			\ReusableValues\Store\Actor::system( \ReusableValues\Core\Route::Admin )
+		);
+		$this->assertTrue( $outcome->changed );
+		$post = $this->form(
+			'edit',
+			array(
+				'rv_name'        => 'intro',
+				'rv_type'        => 'formatted-text',
+				'rv_version'     => (string) $opened,
+				'rv_value'       => '<p>Hello world</p>',
+				'rv_max_length'  => '500',
+				'rv_label'       => 'Intro',
+				'rv_description' => 'A description.',
+			)
+		);
+
+		// Act.
+		$path = $this->xpath( $this->open( array( 'edit' => 'intro' ), $post ) );
+
+		// Assert.
+		$this->assertStringContainsString( '<p>Hello <strong>there</strong></p>', (string) $this->textAt( $path, '//*[@data-stored-for="value"]//code' ) );
 	}
 
 	/**

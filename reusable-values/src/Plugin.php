@@ -182,14 +182,9 @@ final class Plugin {
 		( new PriceShortcode() )->register();
 		( new CouponShortcode() )->register();
 
-		$reader  = self::$reader;
-		$problem = static function () use ( $reader, $registry ): array {
-			// A problem is found when a value is read, so every value is read once before the notice is made.
-			foreach ( array_unique( array_map( 'strval', array_merge( array_keys( self::store()->all() ), array_keys( $registry->all() ) ) ) ) as $name ) {
-				$reader->stored( $name );
-			}
-			return $reader->problems();
-		};
+		$reader = self::$reader;
+		// The notices look for problems without logging them, so a standing problem adds nothing to the log on each page.
+		$problem = static fn(): array => $reader->findProblems();
 
 		$tab        = new ValuesTab( self::$store, $registry, $reader, $history, self::$usage, new ValueForm( self::$store, $registry ), $detector );
 		self::$page = new Page( $tab );

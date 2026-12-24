@@ -394,6 +394,57 @@ final class ReaderTest extends IntegrationTestCase {
 
 	// endregion stored
 
+	// region findProblems
+
+	/**
+	 * When a value is damaged, another is of the wrong type and a third was removed directly, findProblems should name all three and log nothing.
+	 *
+	 * Method under test: {@see Reader::findProblems()}
+	 */
+	public function test_find_problems_names_each_problem_and_logs_nothing(): void {
+		// Arrange.
+		global $wpdb;
+		$this->save( 'damaged-one', Type::WholeNumber, '12' );
+		$wpdb->update( $wpdb->prefix . 'reusable_values', array( 'value' => 'twelve' ), array( 'name' => 'damaged-one' ) );
+		$this->save( 'wrong-type', Type::ShortText, 'ten' );
+		$this->save( 'gone', Type::WholeNumber, '20' );
+		$wpdb->delete( $wpdb->prefix . 'reusable_values', array( 'name' => 'gone' ) );
+		$this->store->forget();
+		$this->registerInInit( $this->registry, 'wrong-type', $this->settings() );
+		$this->registerInInit( $this->registry, 'gone', $this->settings() );
+
+		// Act.
+		$lines    = array();
+		$problems = $this->capturingLog( fn() => $this->reader->findProblems(), $lines );
+
+		// Assert.
+		$this->assertSame(
+			array(
+				'damaged-one' => 'damaged',
+				'wrong-type'  => 'type_mismatch',
+				'gone'        => 'missing',
+			),
+			$problems
+		);
+		$this->assertSame( array(), $lines, 'Nothing is logged.' );
+		$this->assertSame( array(), $this->reader->problems(), 'Nothing is kept either.' );
+	}
+
+	/**
+	 * When every value is usable, findProblems should give an empty list.
+	 *
+	 * Method under test: {@see Reader::findProblems()}
+	 */
+	public function test_find_problems_is_empty_when_all_is_well(): void {
+		// Arrange.
+		$this->save( 'prep-hours', Type::WholeNumber, '12' );
+
+		// Act & Assert.
+		$this->assertSame( array(), $this->reader->findProblems() );
+	}
+
+	// endregion findProblems
+
 	/**
 	 * Saves a value through the store.
 	 *

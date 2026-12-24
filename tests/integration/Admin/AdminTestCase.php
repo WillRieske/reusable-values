@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace ReusableValues\Tests\Integration\Admin;
 
+use ReusableValues\Admin\ValuesTab;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Route;
 use ReusableValues\Core\Type;
@@ -125,8 +126,8 @@ abstract class AdminTestCase extends IntegrationTestCase {
 	protected function form( string $action, array $fields ): array {
 		return array_merge(
 			array(
-				'rv_action' => $action,
-				'_wpnonce'  => wp_create_nonce( 'reusable-values-' . $action ),
+				'rv_action'                      => $action,
+				ValuesTab::nonceField( $action ) => wp_create_nonce( 'reusable-values-' . $action ),
 			),
 			$fields
 		);

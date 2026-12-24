@@ -85,7 +85,7 @@ final class MessagesTest extends TestCase {
 	// region text
 
 	/**
-	 * When a code is given, the message should be a non-empty sentence.
+	 * When a code is given, the message should be its own non-empty sentence, not the fallback for an unknown code.
 	 *
 	 * Method under test: {@see Messages::text()}
 	 *
@@ -94,10 +94,12 @@ final class MessagesTest extends TestCase {
 	#[DataProvider( 'provide_codes' )]
 	public function test_every_code_has_a_message( string $code ): void {
 		// Arrange & Act.
-		$text = Messages::text( $code, array() );
+		$text     = Messages::text( $code, array() );
+		$fallback = Messages::text( 'no_such_code', array() );
 
 		// Assert.
 		$this->assertNotSame( '', trim( $text ) );
+		$this->assertNotSame( $fallback, $text, 'The code has no sentence of its own.' );
 	}
 
 	/**
