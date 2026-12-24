@@ -24,6 +24,9 @@ use ReusableValues\Store\Db;
 use ReusableValues\Store\History;
 use ReusableValues\Store\Schema;
 use ReusableValues\Store\ValueStore;
+use ReusableValues\WooCommerce\CatchUp;
+use ReusableValues\WooCommerce\CouponShortcode;
+use ReusableValues\WooCommerce\PriceShortcode;
 use ReusableValues\WooCommerce\Recorder;
 use ReusableValues\WooCommerce\WooCommerceSource;
 
@@ -66,6 +69,13 @@ final class Plugin {
 	private static ?Sources $sources = null;
 
 	/**
+	 * The catch-up check, built on `plugins_loaded` when the store software is active.
+	 *
+	 * @var CatchUp|null
+	 */
+	private static ?CatchUp $catchUp = null;
+
+	/**
 	 * Gives the value store.
 	 *
 	 * @throws \LogicException When the plugin has not started.
@@ -102,6 +112,13 @@ final class Plugin {
 	}
 
 	/**
+	 * Gives the catch-up check, or null while the store software is not active.
+	 */
+	public static function catchUp(): ?CatchUp {
+		return self::$catchUp;
+	}
+
+	/**
 	 * Starts the plugin. Later tasks register the admin page here.
 	 *
 	 * @param string $file The main plugin file, which WordPress needs for its activation hook.
@@ -122,6 +139,9 @@ final class Plugin {
 		$sync           = new Sync( self::$store, self::$registry );
 		( new ValueShortcode( new ValueRenderer( self::$reader, new WpHtmlCleaner() ) ) )->register();
 		$registry = self::$registry;
+		// Registered whether or not the store software is active, so that a page never shows the raw shortcode text: without the software they follow the unknown-name rule.
+		( new PriceShortcode() )->register();
+		( new CouponShortcode() )->register();
 
 		register_activation_hook(
 			$file,
@@ -170,6 +190,7 @@ final class Plugin {
 					$woo    = new WooCommerceSource( $db, $wpdb );
 					$list[] = $woo;
 					( new Recorder( $db, $history, $schema, $woo, $detector ) )->register();
+					self::$catchUp = new CatchUp( $db, $history, $woo, $detector );
 				}
 				self::$sources = new Sources( ...$list );
 			}

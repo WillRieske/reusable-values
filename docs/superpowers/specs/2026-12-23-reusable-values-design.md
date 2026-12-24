@@ -328,8 +328,9 @@ WooCommerce, which keeps one place in charge of what customers pay.
 
 - `[reusable_product_price id="123"]` shows the current price. `show="regular"` and `show="sale"`
   show those prices. Prices follow the store's currency and tax display settings, with zero cents
-  left out: `$995`, not `$995.00`. A variable product shows its lowest and highest prices. A
-  product with no sale price shows nothing for `show="sale"`.
+  left out: `$995`, not `$995.00`. A variable product shows its lowest and highest prices.
+  `show="sale"` shows nothing for a product with no sale price, or whose sale isn't on, because
+  customers don't pay that price.
 - `[reusable_coupon_discount id="456"]` shows the discount, such as `20%` or `$20`. It takes the
   coupon's ID and never outputs its code.
 

@@ -12,7 +12,8 @@
  * `coupon-code <id> <amount>`, `coupon-edit-post <id> <amount>`, `coupon-touch-expiry <id>`,
  * `trash <id>`, `untrash <id>`, `delete <id>`, `publish-scheduled <id>`, `sale-starts`, `create-product <price>`,
  * `create-from-auto-draft <price>`, `open-add-new`, `placeholder <id>`, `stock <id>`, `page <id>`,
- * `transaction-rollback <id> <price>`, `meta-edit <id> <price>`, `many <price> <id>...`, `to-variable <id>`.
+ * `transaction-rollback <id> <price>`, `meta-edit <id> <price>`, `many <price> <id>...`, `to-variable <id>`,
+ * `catch-up` (runs the catch-up check from the start to the end and prints `recorded` and `failed`).
  *
  * Environment: LOG_FILE (where the plugin's log lines go), BREAK=history_insert (makes inserts into the
  * history fail), BREAK=missing_table (drops the history table first), BREAK=slow_history (makes each insert
@@ -300,6 +301,25 @@ switch ( $reusable_values_action ) {
 			$reusable_values_product->set_regular_price( $reusable_values_rest[0] );
 			$reusable_values_product->save();
 		}
+		break;
+
+	case 'catch-up':
+		$reusable_values_catch_up = \ReusableValues\Plugin::catchUp();
+		if ( null === $reusable_values_catch_up ) {
+			fwrite( STDERR, "No catch-up check.\n" );
+			exit( 4 );
+		}
+		$reusable_values_cursor   = '';
+		$reusable_values_recorded = 0;
+		$reusable_values_failed   = 0;
+		do {
+			$reusable_values_step      = $reusable_values_catch_up->batch( $reusable_values_cursor );
+			$reusable_values_cursor    = $reusable_values_step->next;
+			$reusable_values_recorded += $reusable_values_step->recorded;
+			$reusable_values_failed   += $reusable_values_step->failed ? 1 : 0;
+		} while ( '' !== $reusable_values_cursor && ! $reusable_values_step->failed );
+		fwrite( STDOUT, 'recorded=' . $reusable_values_recorded . "\n" );
+		fwrite( STDOUT, 'failed=' . $reusable_values_failed . "\n" );
 		break;
 
 	case 'to-variable':
