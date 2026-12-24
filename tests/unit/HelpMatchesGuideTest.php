@@ -65,4 +65,20 @@ final class HelpMatchesGuideTest extends TestCase {
 		$this->assertStringNotContainsStringIgnoringCase( 'old-style', $all );
 		$this->assertStringNotContainsStringIgnoringCase( 'legacy', $all );
 	}
+
+	/**
+	 * When the help and the guide say who sees a coupon's code, they should say the same: a shortcode never shows it, and only the WooCommerce tab shows it, to staff.
+	 *
+	 * Method under test: {@see Help::sections()}
+	 */
+	public function test_the_help_and_the_guide_agree_on_where_a_coupon_code_shows(): void {
+		// Arrange.
+		$guide = (string) preg_replace( '/\s+/', ' ', (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/staff-guide.md' ) );
+		$help  = Help::sections()['woocommerce-prices-and-coupons']['html'];
+
+		// Act & Assert.
+		$this->assertStringContainsString( "A shortcode never shows a coupon's code. Only the WooCommerce tab shows it, to staff.", $guide );
+		$this->assertStringContainsString( "A shortcode never shows a coupon's code. Only this tab shows it, to staff.", html_entity_decode( $help ) );
+		$this->assertStringNotContainsString( 'code is never shown.', html_entity_decode( $help ) );
+	}
 }

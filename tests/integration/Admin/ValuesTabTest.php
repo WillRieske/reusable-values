@@ -435,6 +435,45 @@ final class ValuesTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the search for where a value is used fails, handle should keep the value, say that it is still used, and log the failure.
+	 *
+	 * Method under test: {@see ValuesTab::handle()}
+	 */
+	public function test_a_failed_usage_search_keeps_the_value_and_is_logged(): void {
+		// Arrange.
+		global $wpdb;
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$post   = $this->form(
+			'delete',
+			array(
+				'rv_name'    => 'phone',
+				'rv_version' => (string) $this->history->latestId( ItemKey::value( 'phone' ) ),
+			)
+		);
+		$posts  = $wpdb->posts;
+		$refuse = static function ( mixed $query ) use ( $posts ): mixed {
+			if ( is_string( $query ) && str_contains( $query, 'post_content LIKE' ) && str_contains( $query, '`' . $posts . '`' ) ) {
+				return 'SELECT * FROM rv_no_such_table';
+			}
+			return $query;
+		};
+		add_filter( 'query', $refuse );
+
+		// Act.
+		$events = array();
+		try {
+			$html = $this->loggedEvents( fn(): string => $this->open( array( 'edit' => 'phone' ), $post ), $events );
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+
+		// Assert.
+		$this->assertNotNull( Plugin::store()->find( 'phone' ), 'A deletion is never allowed on a failed search.' );
+		$this->assertStringContainsString( Messages::text( 'in_use' ), (string) $this->textAt( $this->xpath( $html ), '//*[@id="rv-error-summary"]' ) );
+		$this->assertSame( array( 'usage_failed' ), array_column( $events, 'event' ) );
+	}
+
+	/**
 	 * When the value is required by code, the server should refuse to delete it.
 	 *
 	 * Method under test: {@see ValuesTab::handle()}
@@ -1244,6 +1283,31 @@ final class ValuesTabTest extends AdminTestCase {
 		$this->assertSame( 0, $this->countAt( $this->xpath( $html ), '//form[@id="rv-form"]' ) );
 	}
 
+	/**
+	 * When reading the values fails, the edit screen should show a read error, and not say that the value no longer exists.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_a_failed_read_on_the_edit_screen_is_not_a_missing_value(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$refuse = $this->refuseValueReads();
+		add_filter( 'query', $refuse );
+
+		// Act.
+		$events = array();
+		try {
+			$html = $this->loggedEvents( fn(): string => $this->open( array( 'edit' => 'phone' ) ), $events );
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+
+		// Assert.
+		$this->assertStringNotContainsString( Messages::text( 'gone' ), $html );
+		$this->assertStringContainsString( 'could not be read', (string) $this->textAt( $this->xpath( $html ), '//*[contains(@class,"notice-error")]' ) );
+		$this->assertContains( 'read_failed', array_column( $events, 'event' ) );
+	}
+
 	// endregion edit form
 
 	// region list
@@ -1351,6 +1415,32 @@ final class ValuesTabTest extends AdminTestCase {
 		// Assert.
 		$this->assertStringContainsString( 'Add value', (string) $this->textAt( $path, '//*[contains(@class,"rv-empty")]' ) );
 		$this->assertSame( 0, $this->countAt( $path, '//table[contains(@class,"rv-values")]' ) );
+	}
+
+	/**
+	 * When reading the values fails, the list should show a read error, and not say that there are no values yet.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_a_failed_read_of_the_list_is_not_an_empty_site(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$refuse = $this->refuseValueReads();
+		add_filter( 'query', $refuse );
+
+		// Act.
+		$events = array();
+		try {
+			$html = $this->loggedEvents( fn(): string => $this->open( array() ), $events );
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+
+		// Assert.
+		$path = $this->xpath( $html );
+		$this->assertStringContainsString( 'could not be read', (string) $this->textAt( $path, '//*[contains(@class,"notice-error")]' ) );
+		$this->assertSame( 0, $this->countAt( $path, '//*[contains(@class,"rv-empty")]' ) );
+		$this->assertContains( 'read_failed', array_column( $events, 'event' ) );
 	}
 
 	/**
@@ -1562,6 +1652,21 @@ final class ValuesTabTest extends AdminTestCase {
 
 		// Assert.
 		$this->assertSame( $stopsCaps ? 'none' : null, $found );
+	}
+
+	/**
+	 * Gives a query filter that makes every read of the values table fail.
+	 */
+	private function refuseValueReads(): \Closure {
+		global $wpdb;
+		$table = $wpdb->prefix . 'reusable_values';
+
+		return static function ( mixed $query ) use ( $table ): mixed {
+			if ( is_string( $query ) && 1 === preg_match( '/^\s*SELECT .* FROM `' . preg_quote( $table, '/' ) . '`/s', $query ) ) {
+				return 'SELECT * FROM rv_no_such_table';
+			}
+			return $query;
+		};
 	}
 
 	/**

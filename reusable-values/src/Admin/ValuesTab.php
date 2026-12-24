@@ -203,7 +203,8 @@ final class ValuesTab implements Tab {
 	private function usedIn( string $name ): array {
 		try {
 			return array_map( static fn( $hit ): string => $hit->title, $this->usage->find( $name ) );
-		} catch ( DbError ) {
+		} catch ( DbError $e ) {
+			Log::event( 'usage_failed', array( 'message' => $e->getMessage() ) );
 			return array( __( 'The search failed.', 'reusable-values' ) );
 		}
 	}
@@ -227,6 +228,13 @@ final class ValuesTab implements Tab {
 	}
 
 	/**
+	 * Prints the notice for a read that failed. The cause is in the log.
+	 */
+	private function printReadError(): void {
+		printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html__( 'The list could not be read. Try again, and check the database if it keeps happening.', 'reusable-values' ) );
+	}
+
+	/**
 	 * Prints the add or the edit screen.
 	 *
 	 * @param string               $mode    `add` or `edit`.
@@ -241,6 +249,11 @@ final class ValuesTab implements Tab {
 			return;
 		}
 		$stored = $this->store->find( $name );
+		if ( null === $stored && $this->store->readFailed() ) {
+			// A failed read says nothing about whether the value exists.
+			$this->printReadError();
+			return;
+		}
 		if ( null === $stored ) {
 			printf( '<div class="notice notice-error"><p>%1$s <a href="%2$s">%3$s</a></p></div>', esc_html( Messages::text( 'gone' ) ), esc_url( Page::url() ), esc_html__( 'Back to the values', 'reusable-values' ) );
 			return;
@@ -317,8 +330,16 @@ final class ValuesTab implements Tab {
 	 * @param string $find The search text, or an empty text for every value.
 	 */
 	private function printList( string $find ): void {
+		// One read, which fails loudly: an empty answer after a failed read must not pass for a site without values.
+		try {
+			$all = $this->store->readAllOrFail();
+		} catch ( DbError $e ) {
+			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
+			$this->printReadError();
+			return;
+		}
 		// The names come from the rows: PHP turns a digit-only array key into an integer.
-		$values = array_values( $this->store->all() );
+		$values = array_values( $all );
 		foreach ( $values as $stored ) {
 			$this->reader->stored( $stored->name );
 		}
@@ -334,7 +355,7 @@ final class ValuesTab implements Tab {
 		printf( '<a class="button button-primary page-title-action" href="%s">%s</a>', esc_url( Page::url( array( 'add' => '1' ) ) ), esc_html__( 'Add value', 'reusable-values' ) );
 		echo '</form>';
 
-		if ( array() === $this->store->all() ) {
+		if ( array() === $all ) {
 			printf( '<p class="rv-empty">%s</p>', esc_html__( 'There are no values yet. Choose Add value, give the value a name and a type, and type what it should show. Then copy its shortcode into a page.', 'reusable-values' ) );
 			return;
 		}

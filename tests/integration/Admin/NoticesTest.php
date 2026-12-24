@@ -196,6 +196,7 @@ final class NoticesTest extends AdminTestCase {
 	 */
 	public function test_it_asks_to_open_the_page_for_the_check_only_when_needed(): void {
 		// Arrange.
+		set_current_screen( 'dashboard' );
 		$needed = $this->notices( array(), array(), true );
 		$not    = $this->notices( array(), array(), false );
 
@@ -207,6 +208,23 @@ final class NoticesTest extends AdminTestCase {
 		$this->assertStringContainsString( 'page=reusable-values', $asked );
 		$this->assertStringContainsString( 'Open', $asked );
 		$this->assertSame( '', $quiet );
+	}
+
+	/**
+	 * When the person is on the plugin's own page, where the check is running, render should not say that it has not run yet.
+	 *
+	 * Method under test: {@see Notices::render()}
+	 */
+	public function test_it_does_not_ask_to_open_the_page_on_the_page_itself(): void {
+		// Arrange.
+		set_current_screen( 'toplevel_page_reusable-values' );
+		$needed = $this->notices( array(), array(), true );
+
+		// Act.
+		$printed = $this->printed( $needed );
+
+		// Assert.
+		$this->assertSame( '', $printed );
 	}
 
 	/**

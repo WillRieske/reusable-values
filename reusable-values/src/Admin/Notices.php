@@ -101,7 +101,8 @@ final class Notices {
 		$this->printProblems( $problems );
 		$this->printOutsideChanges();
 		$this->printFailures( ( $this->failures )(), $problems );
-		if ( ( $this->catchUpNeeded )() ) {
+		// On the page itself the check is running, so "has not run yet" would be wrong and the link would point here.
+		if ( ! Page::isCurrentScreen() && ( $this->catchUpNeeded )() ) {
 			printf(
 				'<div class="notice notice-info"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
 				esc_html__( 'The first check of the store\'s prices and coupons has not run yet. It runs when the Reusable Values page is opened.', 'reusable-values' ),

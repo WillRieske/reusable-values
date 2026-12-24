@@ -9,10 +9,14 @@ declare( strict_types=1 );
 
 namespace ReusableValues\Tests\Integration\Admin;
 
+use ReusableValues\Admin\CatchUpAjax;
 use ReusableValues\Admin\Help;
 use ReusableValues\Admin\Page;
 use ReusableValues\Admin\Tab;
+use ReusableValues\Admin\UsageAjax;
+use ReusableValues\Messages;
 use ReusableValues\Plugin;
+use ReusableValues\WooCommerce\CatchUpStep;
 
 /**
  * Builds pages from small tabs, to see what the frame does without the real ones.
@@ -231,6 +235,124 @@ final class PageTest extends AdminTestCase {
 	}
 
 	// endregion plugin
+
+	// region assets
+
+	/**
+	 * When WordPress loads the plugin's own page, assets should queue the style and both scripts, and give the script its token, messages and strings.
+	 *
+	 * Method under test: {@see Page::assets()}
+	 */
+	public function test_the_scripts_load_on_the_plugin_page_with_their_data(): void {
+		// Arrange.
+		$page = Plugin::page();
+		$page->addMenu();
+		$hook = 'toplevel_page_' . Page::SLUG;
+
+		// Act.
+		$page->assets( $hook );
+
+		// Assert.
+		try {
+			$this->assertTrue( wp_style_is( 'reusable-values-admin', 'enqueued' ) );
+			$this->assertTrue( wp_script_is( 'reusable-values-validation', 'enqueued' ) );
+			$this->assertTrue( wp_script_is( 'reusable-values-admin', 'enqueued' ) );
+			$this->assertContains( 'reusable-values-validation', wp_scripts()->registered['reusable-values-admin']->deps );
+			$data = $this->scriptData();
+			$this->assertEqualsCanonicalizing( array( 'ajaxUrl', 'action', 'nonce', 'messages', 'strings' ), array_keys( $data ) );
+			$this->assertSame( admin_url( 'admin-ajax.php' ), $data['ajaxUrl'] );
+			$this->assertSame( UsageAjax::ACTION, $data['action'] );
+			$this->assertNotFalse( wp_verify_nonce( (string) $data['nonce'], UsageAjax::NONCE ) );
+			$this->assertSame( Messages::templates(), $data['messages'] );
+			$this->assertNotSame( array(), $data['strings'] );
+		} finally {
+			$this->unqueue();
+		}
+	}
+
+	/**
+	 * When WordPress loads any other admin page, assets should queue nothing.
+	 *
+	 * Method under test: {@see Page::assets()}
+	 */
+	public function test_no_script_loads_on_another_admin_page(): void {
+		// Arrange.
+		$page = Plugin::page();
+		$page->addMenu();
+
+		// Act.
+		$page->assets( 'edit.php' );
+		$page->assets( '' );
+
+		// Assert.
+		try {
+			$this->assertFalse( wp_style_is( 'reusable-values-admin', 'enqueued' ) );
+			$this->assertFalse( wp_script_is( 'reusable-values-validation', 'enqueued' ) );
+			$this->assertFalse( wp_script_is( 'reusable-values-admin', 'enqueued' ) );
+		} finally {
+			$this->unqueue();
+		}
+	}
+
+	/**
+	 * When the tables are not ready, assets should queue no script, so that the catch-up check does not start on a page that cannot save anything.
+	 *
+	 * Method under test: {@see Page::assets()}
+	 */
+	public function test_no_script_loads_while_the_tables_are_not_ready(): void {
+		// Arrange.
+		$page = new Page( $this->tab( 'one', true, $this->newLog() ) );
+		$page->setup( static function (): void {}, static fn(): string => 'The tables could not be created.' );
+		$page->addMenu();
+		$catch_up = new CatchUpAjax( static fn(): CatchUpStep => new CatchUpStep( '', 0, false ), static fn(): bool => true );
+
+		// Act.
+		$page->assets( 'toplevel_page_' . Page::SLUG );
+		$catch_up->assets();
+
+		// Assert.
+		try {
+			$this->assertFalse( wp_script_is( 'reusable-values-admin', 'enqueued' ) );
+			$this->assertFalse( wp_script_is( 'reusable-values-catch-up', 'enqueued' ) );
+		} finally {
+			$this->unqueue();
+			wp_dequeue_script( 'reusable-values-catch-up' );
+			wp_deregister_script( 'reusable-values-catch-up' );
+		}
+	}
+
+	// endregion assets
+
+	/**
+	 * Gives the data the page handed to its script, decoded.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function scriptData(): array {
+		$text = (string) wp_scripts()->get_data( 'reusable-values-admin', 'data' );
+		$this->assertSame( 1, preg_match( '/^var reusableValuesAdmin = (\{.*\});$/s', $text, $found ), 'The script carries its data.' );
+		$data = json_decode( $found[1] ?? '', true );
+		$this->assertIsArray( $data );
+
+		/**
+		 * The data is a JSON object, so its keys are strings.
+		 *
+		 * @var array<string,mixed> $data
+		 */
+		return $data;
+	}
+
+	/**
+	 * Takes the plugin's style and scripts out of the queue, so that the next test starts clean.
+	 */
+	private function unqueue(): void {
+		foreach ( array( 'reusable-values-admin', 'reusable-values-validation' ) as $handle ) {
+			wp_dequeue_script( $handle );
+			wp_deregister_script( $handle );
+		}
+		wp_dequeue_style( 'reusable-values-admin' );
+		wp_deregister_style( 'reusable-values-admin' );
+	}
 
 	/**
 	 * Gives an empty log for the small tabs.

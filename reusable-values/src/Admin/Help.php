@@ -138,7 +138,7 @@ final class Help {
 			. '<p>' . __( 'Changes that WooCommerce did not announce, such as an edit made directly in the database, are found by a check that runs in the background when you open the page. The tab says when the last check finished. If the check records something, a link offers to reload the page so that the new entries show. If it cannot finish, the page says so and you open the page again to retry. The History tab shows such an entry with the time of the previous check, and never guesses who made the change.', 'reusable-values' ) . '</p>'
 			. '<ul><li>' . __( 'Prices follow the store\'s currency and tax display settings, with zero cents left out: $995, not $995.00. A variable product shows its lowest and highest prices.', 'reusable-values' ) . '</li>'
 			. '<li>' . __( 'show="sale" shows nothing for a product with no sale price, or whose sale isn\'t on, because customers don\'t pay that price.', 'reusable-values' ) . '</li>'
-			. '<li>' . __( 'Only published products and coupons are shown. A coupon\'s code is never shown.', 'reusable-values' ) . '</li></ul>';
+			. '<li>' . __( 'Only published products and coupons are shown. A shortcode never shows a coupon\'s code. Only this tab shows it, to staff.', 'reusable-values' ) . '</li></ul>';
 	}
 
 	/**

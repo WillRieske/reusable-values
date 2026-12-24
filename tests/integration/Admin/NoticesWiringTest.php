@@ -28,6 +28,7 @@ final class NoticesWiringTest extends AdminTestCase {
 	public function test_the_check_notice_shows_until_the_check_finishes(): void {
 		// Arrange.
 		$this->asManager();
+		set_current_screen( 'dashboard' );
 		delete_option( CatchUp::FINISHED_OPTION );
 
 		// Act.

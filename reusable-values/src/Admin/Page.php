@@ -103,6 +103,15 @@ final class Page {
 	}
 
 	/**
+	 * Tells whether the admin screen being shown is this page.
+	 */
+	public static function isCurrentScreen(): bool {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		return null !== $screen && 'toplevel_page_' . self::SLUG === $screen->id;
+	}
+
+	/**
 	 * Hooks the menu item and the scripts.
 	 */
 	public function register(): void {
@@ -138,6 +147,10 @@ final class Page {
 		$base    = plugins_url( 'assets/', (string) constant( 'REUSABLE_VALUES_FILE' ) );
 		$version = (string) constant( 'REUSABLE_VALUES_VERSION' );
 		wp_enqueue_style( 'reusable-values-admin', $base . 'admin.css', array(), $version );
+		// A page that cannot save anything has no forms, and the catch-up check starts only where this script is queued.
+		if ( null !== ( $this->problem )() ) {
+			return;
+		}
 		wp_enqueue_script( 'reusable-values-validation', $base . 'validation.js', array(), $version, true );
 		wp_enqueue_script( 'reusable-values-admin', $base . 'admin.js', array( 'reusable-values-validation', 'wp-a11y' ), $version, true );
 		wp_localize_script( 'reusable-values-admin', 'reusableValuesAdmin', self::scriptData() );

@@ -176,10 +176,12 @@ column, because the change may have happened any time since. It never names who 
 Prices follow the store's currency and tax display settings, with zero cents left out: `$995`, not
 `$995.00`. A variable product shows its lowest and highest prices. `show="sale"` shows nothing for a
 product with no sale price, or whose sale isn't on, because customers don't pay that price. Only
-published products and coupons are shown. A coupon's code is never shown on a page.
+published products and coupons are shown. A shortcode never shows a coupon's code. Only the
+WooCommerce tab shows it, to staff.
 
-When WooCommerce is active, a notice asks you to open the Reusable Values page once, so that the first
-check of the store's prices can run.
+When WooCommerce is active, a notice on the other admin pages asks you to open the Reusable Values
+page once, so that the first check of the store's prices can run. The page itself shows no such
+notice, because the check is running there.
 
 ## Backups
 
