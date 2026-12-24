@@ -380,11 +380,11 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
-	 * When the page has rows of products and of a value's other fields, the tab should read a stored value only for the entries that can offer a restore.
+	 * When the page has rows of products and of values, the tab should read the stored values once for all its rows, and no row should ask for its own value.
 	 *
 	 * Method under test: {@see HistoryTab::render()}
 	 */
-	public function test_only_value_entries_read_the_stored_value(): void {
+	public function test_no_row_reads_a_stored_value_of_its_own(): void {
 		// Arrange.
 		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
 		$this->changeValue( 'phone', '555 0200' );
@@ -396,9 +396,9 @@ final class HistoryTabTest extends AdminTestCase {
 		$count = static function ( string $query ) use ( &$reads ): string {
 			Plugin::store()->forget(); // The page may have the values in memory by now; without them each find() is a query.
 			if ( str_contains( $query, 'WHERE name = ' ) ) {
-				// Only the reads the table's own rows ask for count; the page reads values for other reasons too.
+				// Only the reads a table row asks for count; the page reads values for other reasons too.
 				foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- Tells who asked.
-					if ( 'currentFor' === $frame['function'] ) {
+					if ( 'printRow' === $frame['function'] ) {
 						++$reads;
 						break;
 					}
@@ -410,15 +410,14 @@ final class HistoryTabTest extends AdminTestCase {
 
 		// Act.
 		try {
-			$this->open( array( 'tab' => 'history' ) );
+			$html = $this->open( array( 'tab' => 'history' ) );
 		} finally {
 			remove_filter( 'query', $count );
 		}
 
 		// Assert.
-		$entries = $this->historyReader()->page( new HistoryQuery( array( 'value', 'product', 'variation', 'coupon' ) ), 50 );
-		$holders = array_filter( $entries, static fn( $entry ) => EntryView::holdsValue( $entry ) );
-		$this->assertSame( count( $holders ), $reads );
+		$this->assertSame( 0, $reads );
+		$this->assertSame( 1, $this->countAt( $this->xpath( $html ), '//a[contains(@class,"rv-offer")]' ), 'The older value entry still offers a restore; the newer one holds the current value.' );
 	}
 
 	/**
