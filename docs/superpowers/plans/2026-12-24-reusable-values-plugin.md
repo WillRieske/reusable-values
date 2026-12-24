@@ -131,11 +131,11 @@ node --test tests/js/validation.test.js            # Task 12 adds tests/js/catch
 
 Unit and fitness tests share no state. The `integration` suite runs serially, because every test shares one database.
 
-- [ ] **Step 1: Copy the shared configuration.** Copy `.gitlint` and the pre-commit base, gitlint, markdownlint and gitleaks hooks from the reference project (read-only; copy nothing that names that site). `.gitattributes` is `* text=auto eol=lf`. `.gitignore` lists `vendor/`, `node_modules/`, `test-results/`, `playwright-report/`. `.markdownlint-cli2.jsonc` uses the reference project's config plus `"MD024": {"siblings_only": true}`, ignoring `vendor/**`, `node_modules/**`, `reviews/**`, `.claude/**`. `.claude/gate.json` is `{"lint": [["pre-commit", "run", "--all-files"]]}`.
+- [x] **Step 1: Copy the shared configuration.** Copy `.gitlint` and the pre-commit base, gitlint, markdownlint and gitleaks hooks from the reference project (read-only; copy nothing that names that site). `.gitattributes` is `* text=auto eol=lf`. `.gitignore` lists `vendor/`, `node_modules/`, `test-results/`, `playwright-report/`. `.markdownlint-cli2.jsonc` uses the reference project's config plus `"MD024": {"siblings_only": true}`, ignoring `vendor/**`, `node_modules/**`, `reviews/**`, `.claude/**`. `.claude/gate.json` is `{"lint": [["pre-commit", "run", "--all-files"]]}`.
 
   Local hooks in `.pre-commit-config.yaml`: `php` (`docker compose run --rm -T php composer check`, types php/json/xml/yaml), `js` (`node --test tests/js/validation.test.js`, files `^(tests/(js|examples)|reusable-values/assets)/`), and, with `stages: [pre-push]`, `integration`. The `integration` hook runs both integration commands above: the full run, then `run-without-woocommerce.sh`. All use `language: system` and `pass_filenames: false`. Set `default_install_hook_types: [pre-commit, commit-msg, pre-push]`.
 
-- [ ] **Step 2: Write the containers.** `docker/tools/Dockerfile` is the reference project's, with two changes. It starts `FROM php:8.2.30-cli-alpine` (the newest 8.2 patch release; check the tag exists), so checks run on the oldest supported PHP. It keeps `COPY --from=composer:2.10.3 /usr/bin/composer /usr/bin/composer`. It also installs `pcov` (`pecl install pcov`, then `docker-php-ext-enable pcov`) for Infection. `compose.yaml`:
+- [x] **Step 2: Write the containers.** `docker/tools/Dockerfile` is the reference project's, with two changes. It starts `FROM php:8.2.30-cli-alpine` (the newest 8.2 patch release; check the tag exists), so checks run on the oldest supported PHP. It keeps `COPY --from=composer:2.10.3 /usr/bin/composer /usr/bin/composer`. It also installs `pcov` (`pecl install pcov`, then `docker-php-ext-enable pcov`) for Infection. `compose.yaml`:
 
 ```yaml
 # A throwaway site for development and tests. It holds no real data: remove it with
@@ -182,11 +182,11 @@ volumes: {wp: {}, vendor: {}}
 
   `vendor` is a named volume, so it is empty on the first run. Run `composer install` (see Commands) before `composer check` and before any integration run.
 
-- [ ] **Step 3: Write `docker/setup.sh` and `docker/run-without-woocommerce.sh`.** `setup.sh` must be safe to run twice. With `W="php -d memory_limit=512M /usr/local/bin/wp --allow-root --path=/var/www/html"`: run `$W core is-installed ||` `$W core install --url=http://localhost:8095 --title="Test site" --admin_user=admin --admin_password=password --admin_email=admin@example.test --skip-email`. Unless the environment variable `WITH_WOOCOMMERCE` is `0` (WooCommerce 11 needs WordPress 7.0), install `woocommerce --version=11.1.2` unless present, activate it, and set `woocommerce_coming_soon` to `no`. Always activate `reusable-values`, set permalinks to `/%postname%/`, create user `editor` (role editor, password `password`) unless present, and `chown -R 33:33 wp-content/uploads`. `setup.sh` activates `reusable-values`, so it cannot succeed until Step 7 has created the plugin file.
+- [x] **Step 3: Write `docker/setup.sh` and `docker/run-without-woocommerce.sh`.** `setup.sh` must be safe to run twice. With `W="php -d memory_limit=512M /usr/local/bin/wp --allow-root --path=/var/www/html"`: run `$W core is-installed ||` `$W core install --url=http://localhost:8095 --title="Test site" --admin_user=admin --admin_password=password --admin_email=admin@example.test --skip-email`. Unless the environment variable `WITH_WOOCOMMERCE` is `0` (WooCommerce 11 needs WordPress 7.0), install `woocommerce --version=11.1.2` unless present, activate it, and set `woocommerce_coming_soon` to `no`. Always activate `reusable-values`, set permalinks to `/%postname%/`, create user `editor` (role editor, password `password`) unless present, and `chown -R 33:33 wp-content/uploads`. `setup.sh` activates `reusable-values`, so it cannot succeed until Step 7 has created the plugin file.
 
   `run-without-woocommerce.sh` runs `$W plugin deactivate woocommerce`, then `php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist --exclude-group woocommerce "$@"`, keeps the exit status, runs `$W plugin activate woocommerce`, and exits with the kept status. It defines `W` the same way.
 
-- [ ] **Step 4: Write `composer.json`.** `require`: `php >=8.2`. `require-dev`: `phpunit/phpunit ^11.5`, `phpstan/phpstan ^2.2`, `szepeviktor/phpstan-wordpress ^2.0`, `php-stubs/woocommerce-stubs ~11.1.2`, `php-stubs/wp-cli-stubs ^2.11`, `wp-coding-standards/wpcs ^3.4`, `phpcompatibility/phpcompatibility-wp ^2.1.8`, `dealerdirect/phpcodesniffer-composer-installer ^1.2`, and `infection/infection` at one exact version (look up the newest release that supports PHPUnit 11 and pin it without a range). Set `"config": {"platform": {"php": "8.2.0"}, "sort-packages": true, "allow-plugins": {"dealerdirect/phpcodesniffer-composer-installer": true, "infection/extension-installer": true}}`. Without `allow-plugins`, Composer 2 blocks the PHPCS installer in non-interactive runs. Autoload `ReusableValues\\` from `reusable-values/src/`; autoload-dev `ReusableValues\\Tests\\` from `tests/` (map each sub-namespace explicitly: `Unit`→`tests/unit/`, `Fitness`→`tests/fitness/`, `Integration`→`tests/integration/`). Scripts: `lint` = `phpcs`, `analyse` = `phpstan analyse --memory-limit=2G`, `test` = `phpunit`, `check` = all three, and `mutate` = `infection --threads=max --min-msi=0` (mutation testing). `infection.json5` mutates `reusable-values/src/Core` only, runs the `unit` suite and writes its log to `/tmp`. `mutate` is not part of `check`. Task 3 runs it once at its end.
+- [x] **Step 4: Write `composer.json`.** `require`: `php >=8.2`. `require-dev`: `phpunit/phpunit ^11.5`, `phpstan/phpstan ^2.2`, `szepeviktor/phpstan-wordpress ^2.0`, `php-stubs/woocommerce-stubs ~11.1.2`, `php-stubs/wp-cli-stubs ^2.11`, `wp-coding-standards/wpcs ^3.4`, `phpcompatibility/phpcompatibility-wp ^2.1.8`, `dealerdirect/phpcodesniffer-composer-installer ^1.2`, and `infection/infection` at one exact version (look up the newest release that supports PHPUnit 11 and pin it without a range). Set `"config": {"platform": {"php": "8.2.0"}, "sort-packages": true, "allow-plugins": {"dealerdirect/phpcodesniffer-composer-installer": true, "infection/extension-installer": true}}`. Without `allow-plugins`, Composer 2 blocks the PHPCS installer in non-interactive runs. Autoload `ReusableValues\\` from `reusable-values/src/`; autoload-dev `ReusableValues\\Tests\\` from `tests/` (map each sub-namespace explicitly: `Unit`→`tests/unit/`, `Fitness`→`tests/fitness/`, `Integration`→`tests/integration/`). Scripts: `lint` = `phpcs`, `analyse` = `phpstan analyse --memory-limit=2G`, `test` = `phpunit`, `check` = all three, and `mutate` = `infection --threads=max --min-msi=0` (mutation testing). `infection.json5` mutates `reusable-values/src/Core` only, runs the `unit` suite and writes its log to `/tmp`. `mutate` is not part of `check`. Task 3 runs it once at its end.
 
   `phpstan.neon.dist`: level 8 over `reusable-values` and `tests`, WordPress extension, WooCommerce and WP-CLI stubs as `scanFiles`.
 
@@ -200,7 +200,7 @@ volumes: {wp: {}, vendor: {}}
 
   `phpunit.xml.dist` has the suites `unit` and `fitness`; `phpunit.integration.xml.dist` has `integration` with its own bootstrap. Both set `failOnWarning`, `failOnRisky`, `failOnEmptyTestSuite`, `failOnSkipped="true"`, `failOnIncomplete="true"` and a `/tmp` cache directory.
 
-- [ ] **Step 5: Write the failing tests.** `BoundariesTest` has three tests:
+- [x] **Step 5: Write the failing tests.** `BoundariesTest` has three tests:
 
   1. Core purity: if `reusable-values/src/Core` exists, it must hold at least one PHP file; if it is absent, the test passes. Tokenize every file under it with `PhpToken::tokenize`. Fail on a function call that isn't in `get_defined_functions()['internal']`, on the variable `$wpdb`, on `global`, and on a `use` or fully qualified name outside `ReusableValues\Core` that isn't a PHP built-in class.
   2. WooCommerce isolation: in every other `src` file and the two root files, strip comments with the tokenizer, then fail on `/\bwc_\w+\s*\(|\bWC_\w+|\bWC\s*\(|\bwoocommerce_\w+|manage_woocommerce/`.
@@ -210,11 +210,11 @@ volumes: {wp: {}, vendor: {}}
 
   `IntegrationTestCase::setUp()` empties the plugin's three tables if they exist, deletes options named `reusable_values_%` except the database version, removes posts it created (types page, post, product, product_variation, shop_coupon, wp_block, wp_template_part) and sets no user. `runWp()` runs `php -d memory_limit=512M /usr/local/bin/wp --allow-root --path=/var/www/html eval-file /app/tests/integration/scripts/<script> <args>` in its own process with `proc_open`, with stdin from `/dev/null`. It passes `array_merge( getenv(), $env )` as the environment, because an `$env` array alone would drop `PATH` and the `WORDPRESS_DB_*` variables. `startWp()` starts the same command and returns the handle and pipes. `finishWp()` reads standard output and closes the process. Both kill the process after 60 seconds and fail the test. `waitForLine()` reads the handle's output until a line equals `$line`, and fails the test after `$seconds`. `release()` creates the start file, so a script waiting in `_common.php` goes on. `cookiesFor()` returns the auth cookies of a user as a name-to-value array, for HTTP requests.
 
-- [ ] **Step 6: Run them and see them fail.** Run `composer install`, then `composer check`. Only `composer check` runs here, because `setup.sh` cannot succeed before Step 7 creates the plugin file. `PluginLoadsTest` is written now and first runs in Step 9.
+- [x] **Step 6: Run them and see them fail.** Run `composer install`, then `composer check`. Only `composer check` runs here, because `setup.sh` cannot succeed before Step 7 creates the plugin file. `PluginLoadsTest` is written now and first runs in Step 9.
 
-- [ ] **Step 7: Write the skeleton.** `reusable-values.php` has the full header (`Plugin Name: Reusable Values`, `Description: Text and numbers used in more than one place. Change them once and they change everywhere, with a permanent history.`, `Version: 0.1.0`, `Requires at least: 6.8`, `Requires PHP: 8.2`, `License: GPL-2.0-or-later`, `Text Domain: reusable-values`), the constants, a PSR-4 `spl_autoload_register` for `ReusableValues\`, and `Plugin::boot( __FILE__ )`. The plugin ships without Composer's autoloader.
+- [x] **Step 7: Write the skeleton.** `reusable-values.php` has the full header (`Plugin Name: Reusable Values`, `Description: Text and numbers used in more than one place. Change them once and they change everywhere, with a permanent history.`, `Version: 0.1.0`, `Requires at least: 6.8`, `Requires PHP: 8.2`, `License: GPL-2.0-or-later`, `Text Domain: reusable-values`), the constants, a PSR-4 `spl_autoload_register` for `ReusableValues\`, and `Plugin::boot( __FILE__ )`. The plugin ships without Composer's autoloader.
 
-- [ ] **Step 8: Write CI.** Jobs, with action SHAs copied from the reference project's `ci.yml`. Every job that needs `vendor` runs `docker compose run --rm -T php composer install --no-interaction --no-progress` first.
+- [x] **Step 8: Write CI.** Jobs, with action SHAs copied from the reference project's `ci.yml`. Every job that needs `vendor` runs `docker compose run --rm -T php composer install --no-interaction --no-progress` first.
   - `php`: build the tools image, install, `composer check`.
   - `js`: `node --test tests/js/validation.test.js` with the Node that `ubuntu-latest` ships and no `setup-node`. Skip-free.
   - `lint`: pre-commit with `SKIP: php,js,gitleaks`, and gitlint on new commits.
@@ -226,7 +226,9 @@ volumes: {wp: {}, vendor: {}}
 
   `permissions: contents: read`.
 
-- [ ] **Step 9: Run everything and commit.** Run `composer install` (it creates `composer.lock`; commit it), then `composer check`. Run `setup.sh` after Step 7, then the integration suite, then `run-without-woocommerce.sh`. Expected: `composer check` and `PluginLoadsTest` pass, in both integration runs. Message: `build: add the plugin skeleton, checks and test site`.
+- [x] **Step 9: Run everything and commit.** Run `composer install` (it creates `composer.lock`; commit it), then `composer check`. Run `setup.sh` after Step 7, then the integration suite, then `run-without-woocommerce.sh`. Expected: `composer check` and `PluginLoadsTest` pass, in both integration runs. Message: `build: add the plugin skeleton, checks and test site`.
+
+> **As built (`abd974e`):** diverged — the start-file harness has its own tests (`HarnessTest`), keeps each script's output, error text and exit code (`ScriptState`, `errorsOf()`, `exitCodeOf()`), and `finishWp()`/`runWp()` return all standard output including the `ready` line; the `ABSPATH` guard comes after `namespace`; test posts are removed by an ID baseline that `setup.sh` stores; `run-without-woocommerce.sh` turns WooCommerce back on from an exit trap; reason: a broken harness would make the later concurrency tests pass without testing anything, and PHP requires `namespace` right after `declare`.
 
 ---
 
@@ -343,7 +345,7 @@ final class Name { public static function isValid( string $name ): bool; } // /\
 - `sameMeaning()` treats a text as an object only if `json_decode( $text, false )` returns an `stdClass`. If both are objects, it casts canonical number text to integers, sorts keys and compares. Otherwise it compares the raw text. `fromJson( $type, '[]' )` returns null.
 - Name: `/^[a-z][a-z0-9-]{0,63}$/` in JavaScript, which has no `\A` or `\z`. PHP uses `\A` and `\z` with `D`.
 
-- [ ] **Step 1: Write `tests/examples/validation.json` and `tests/examples/names.json`.** `validation.json` is an array of `{ "type", "limits", "input", "stored" }` for valid input and `{ "type", "limits", "input", "error" }` for invalid. Include at least these, and both sides of every limit:
+- [x] **Step 1: Write `tests/examples/validation.json` and `tests/examples/names.json`.** `validation.json` is an array of `{ "type", "limits", "input", "stored" }` for valid input and `{ "type", "limits", "input", "error" }` for invalid. Include at least these, and both sides of every limit:
 
   - Whole number: `10`, ` 10 ` (stored `10`), `0`, `-5`, `999999999999999`; invalid `1000000000000000`, `007`, `-0`, `+5`, `1.0`, `1,000`, `ten`, `１０` (full-width digits), empty, a single no-break space (write the real character); with limits 0 to 100: `0`, `100`, `-1`, `101`; with only a minimum; with only a maximum.
   - Range: `["8","10"]` stored `[8,10]`, `["10","10"]`, `["-3","5"]`; invalid `["10","8"]`, `["","10"]`, `["8",""]`, `["8","ten"]`, one side outside each limit.
@@ -354,7 +356,7 @@ final class Name { public static function isValid( string $name ): bool; } // /\
 
   `names.json` is an array of `{ "name", "valid" }`. Include `a`, `prep-hours` and a 64-character name (valid); empty, `1a`, `Prep`, `a_b`, `a` followed by a real line break (write it as the JSON escape for a line feed), and a 65-character name (invalid).
 
-- [ ] **Step 2: Write the failing PHP and JavaScript tests.** Each reads the examples files and checks every row (`#[DataProvider]` in PHP, a loop of `test()` calls in JavaScript), asserting the validity, the stored text and the error code. `NameTest` and `validation.test.js` both read `names.json`. PHP uses a cleaner double that returns its input and removes nothing. PHP tests also cover:
+- [x] **Step 2: Write the failing PHP and JavaScript tests.** Each reads the examples files and checks every row (`#[DataProvider]` in PHP, a loop of `test()` calls in JavaScript), asserting the validity, the stored text and the error code. `NameTest` and `validation.test.js` both read `names.json`. PHP uses a cleaner double that returns its input and removes nothing. PHP tests also cover:
 
   - `check()` returns `html_removed` with `cleaned` set when the cleaner removes something, and `not_text` for `"\xff"`.
   - Property test, seeded with `mt_srand( 20261224 )`. For each type, build each input by joining random fragments from a pool for that type: digits, `-`, spaces, the bytes `\xc2\xa0`, `@`, `.`, `://`, letters and an emoji. Make enough inputs that at least 50 per type are accepted, and assert that count. For each accepted input, assert `$validator->isStorable( $type, $limits, $stored )`, then run `$again = $validator->check( $type, $limits, $validator->fromNative( $type, $validator->toNative( $type, $stored ) ) )` and assert `$again->value === $stored`.
@@ -364,9 +366,9 @@ final class Name { public static function isValid( string $name ): bool; } // /\
   - `Limits`: each invalid case, with its `reason` and `field`; `sameMeaning( '{"min":0}', '{"min":"0"}' )` is true and key order doesn't matter; `sameMeaning( '{"min":0}', '{}' )` is false; `sameMeaning( '{}', '[]' )` is false; damaged JSON gives null, and so does `fromJson( $type, '[]' )`.
   - `Limits::toJson()`: for Email it is `{}`; for Whole number with min 0 and max 100 it is `{"min":0,"max":100}`.
 
-- [ ] **Step 3: Run both and see them fail.** `docker compose run --rm -T php composer test` and `node --test tests/js/validation.test.js`.
+- [x] **Step 3: Run both and see them fail.** `docker compose run --rm -T php composer test` and `node --test tests/js/validation.test.js`.
 
-- [ ] **Step 4: Write the code** to the rules above. The heart of `Validator::check()`:
+- [x] **Step 4: Write the code** to the rules above. The heart of `Validator::check()`:
 
 ```php
 public function check( Type $type, Limits $limits, string|array $input ): Validation {
@@ -395,9 +397,11 @@ public function check( Type $type, Limits $limits, string|array $input ): Valida
 
   `trim()` must work on invalid UTF-8 without error: use `preg_replace( '/^(?:[ \t\r\n]|\xc2\xa0)+|(?:[ \t\r\n]|\xc2\xa0)+$/D', '', $text )` without the `u` flag. All anchored patterns use `D`, so a trailing line break never passes. For formatted text, `html_removed` is returned when `removesAnything()` is true; otherwise the text to store is `clean()`'s output. Formatted text is blank when `trim( html_entity_decode( strip_tags( … ) ) )` is empty. Its length is measured after cleaning.
 
-- [ ] **Step 5: Run both and see them pass,** then `composer check`.
+- [x] **Step 5: Run both and see them pass,** then `composer check`.
 
-- [ ] **Step 6: Commit** `feat: add the value types, limits and validation rules`.
+- [x] **Step 6: Commit** `feat: add the value types, limits and validation rules`.
+
+> **As built (`fa110cf`):** diverged — `InvalidLimits` has `$reason` instead of `$code`; formatted text is stored trimmed after cleaning; `Limits::fromArray()` refuses any key that doesn't suit the type; reason: PHP can't redeclare `Exception::$code` as a readonly string, and untrimmed cleaner output would make `isStorable()` disagree with `check()`.
 
 ---
 
@@ -451,7 +455,7 @@ enum ChangeType: string { /* the twelve codes in the spec's table, as cases with
 enum Route: string { case Admin='admin'; case Rest='rest'; case Cli='cli'; case Scheduled='scheduled'; case Code='code'; }
 ```
 
-- [ ] **Step 1: Write the failing tests.** Cases:
+- [x] **Step 1: Write the failing tests.** Cases:
 
   - `find()`: double, single and no quotes; extra spaces; attributes in any order and letter case; `[reusable_value/]`; `[reusable_values name="x"]` and `[reusable_value_x]` don't match; `[[reusable_value name="x"]]` is escaped and doesn't match; two in one line; a shortcode with no `name` is returned without that attribute.
   - `names()`: `prep-hours` and `prep-hours-online` are told apart; `name=&quot;x&quot;`, `name=&#34;x&#34;`, `name=&#x22;x&#x22;`, `name=&#8221;x&#8221;`, curly double quotes, `name=&#39;x&#39;`, `name=&apos;x&apos;` and curly single quotes are read as `x`. So is a name wrapped in the six characters backslash, u, 0, 0, 2, 2 (stored content can hold them); build that test string as `'\\' . 'u0022'`, never by typing the escape.
@@ -460,9 +464,9 @@ enum Route: string { case Admin='admin'; case Rest='rest'; case Cli='cli'; case 
   - `changed()`: returned in write order for the five value fields; for other keys, the keys of the new array first, then keys only in the old array, in old order (a deleted WooCommerce item); null against missing is no change; null against `''` is a change; `limits` compared with `Limits::sameMeaning()`.
   - `ChangeType` has exactly the twelve names of the spec's table, each case equal to its value. `Route` has exactly five cases, with the values `admin`, `rest`, `cli`, `scheduled` and `code`. Put these in `EnumsTest`.
 
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
 
-- [ ] **Step 3: Write the code.** The pattern for `find()`:
+- [x] **Step 3: Write the code.** The pattern for `find()`:
 
 ```php
 private const PATTERN = '/(\[?)\[reusable_value(?![\w-])([^\]]*?)\/?\](\]?)/';
@@ -473,9 +477,11 @@ private const ATTRIBUTE = '/([\w-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'\]]
 
   `loopThrough()` is an iterative depth-first search from `$start` with a visited set and a parent map.
 
-- [ ] **Step 4: Run, see them pass, and run `composer check`.** Then run `docker compose run --rm -T php composer mutate` once, for all of `src/Core`. Record every surviving mutant (file, line, mutation and why it is acceptable or which test it needs) in `docs/mutation-survivors.md`, and add a test for any survivor that shows a real gap.
+- [x] **Step 4: Run, see them pass, and run `composer check`.** Then run `docker compose run --rm -T php composer mutate` once, for all of `src/Core`. Record every surviving mutant (file, line, mutation and why it is acceptable or which test it needs) in `docs/mutation-survivors.md`, and add a test for any survivor that shows a real gap.
 
-- [ ] **Step 5: Commit** `feat: add inclusion, range and difference rules to the core`.
+- [x] **Step 5: Commit** `feat: add inclusion, range and difference rules to the core`.
+
+> **As built (`2dc7f19`):** diverged — `range_below` also refuses a leading zero and more than 15 digits; `names()` skips a shortcode with an empty name; a control character in a Task 2 test label was replaced and tests were added to Task 2's files; reason: these match the whole-number rule, and the mutation run needed valid coverage XML and found real gaps. Mutation run: 16 survivors, all equivalent, in `docs/mutation-survivors.md`.
 
 ---
 
@@ -635,7 +641,7 @@ CREATE TABLE IF NOT EXISTS {items} (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   - Schema: installs all three as InnoDB; twice is safe; `isReady()` is false when one table is missing, and when one is MyISAM (`ALTER TABLE … ENGINE=MyISAM` in the test, then restore it); `isReady()` false, then `install()`, then `isReady()` true on one object; activation installs and gives administrators the permission; the option `reusable_values_db_version` is 1. With one table missing, an anonymous `wp_remote_get( 'http://wordpress/wp-admin/admin-post.php' )` creates nothing.
   - Log: with `ini_set( 'error_log', $tempFile )`, `Log::event( 'lock_failed', array( 'item' => 'a' ) )` writes one line that starts with `reusable_values` followed by a space and whose JSON decodes to `event` and `item`.
@@ -649,9 +655,9 @@ CREATE TABLE IF NOT EXISTS {items} (
   - History: `append()` writes one entry per field with user, route, reason and UTC time; null and `''` stay different; `latest()`, `stateAt()` and `latestId()`; `lastType()` for a live value, a deleted value (the type before the deletion) and an unknown name (null); two entries in one `RestoreGroup` share the first entry's ID; `page()` filters by each field and pages by ID; `latestOf()` for 300 items runs a constant number of queries (compare `$wpdb->num_queries`).
   - RouteDetector: each route, in this order. A request inside `action_scheduler_before_execute` is `Scheduled` until `action_scheduler_after_execute` or `action_scheduler_failed_execution`; so is one where `wp_doing_cron()` is true. Those hook names belong to Action Scheduler, a library other plugins also ship, and don't match the WooCommerce boundary test. An admin-ajax `save_variations` request by a logged-in person records route `Admin`. An admin-ajax request with nobody logged in is `Code`.
 
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
 
-- [ ] **Step 3: Write the code.** `Db::locked()`, whose rules were proven by live tests on 2026-12-23 (see the spec's **Tested assumptions**):
+- [x] **Step 3: Write the code.** `Db::locked()`, whose rules were proven by live tests on 2026-12-23 (see the spec's **Tested assumptions**):
 
 ```php
 public function locked( array $items, callable $work, int $waitSeconds = 10 ): mixed {
@@ -726,7 +732,9 @@ public function locked( array $items, callable $work, int $waitSeconds = 10 ): m
 
   `Plugin::boot()` builds the objects once and registers: activation hook → `Schema::install()` and the permission for the administrator role; `admin_init` priority 1 → `installIfNeeded()`, only if `current_user_can( 'manage_reusable_values' ) || current_user_can( 'activate_plugins' )` (`admin-post.php` and `profile.php` run `admin_init` for visitors and subscribers, and a visitor's request never writes); `cli_init` → the same without the check. `ChangeLog::announce()` runs on `shutdown` at priority 20 and fires `do_action( 'reusable_values_changed', $changes )` with a list of arrays with the keys `source`, `item`, `field`, `old`, `new`, `change_type`, and only if there are any.
 
-- [ ] **Step 4: Run, see them pass, `composer check`, and commit** `feat: add the tables, item locks and permanent history`.
+- [x] **Step 4: Run, see them pass, `composer check`, and commit** `feat: add the tables, item locks and permanent history`.
+
+> **As built (`de6c37f`):** diverged — `Db` checks the connection number after every call too, and its reads use `query()` so that a lost connection raises `DbError`; `isBusy()` also covers autocommit switched off; `onCommit()` runs at once outside a transaction; `HistoryQuery::$types` holds enum cases; `latestOf()` has a key for every requested item; `History` builds its own variable-length placeholder lists; `RouteDetector` has its own tests; reason: WordPress reconnects inside its own call, and hides a failed read from `get_results()`.
 
 ---
 
@@ -1726,3 +1734,14 @@ Format rules:
 - [ ] **Step 3: Run them,** fix what they find in the plugin (each fix with its own test), and add the CI `browser` job. It has `permissions: contents: read`. It copies the `integration` job's site steps, then runs `npm ci`, `npx playwright install --with-deps chromium` and `npx playwright test`. On failure it uploads `playwright-report/`.
 - [ ] **Step 4: Run every suite from a clean site:** `docker compose down -v`; `docker compose run --rm -T php composer install`; `docker compose run --rm -T cli sh /app/docker/setup.sh`; `docker compose run --rm -T php composer check`; the integration command from Task 1; `node --test tests/js/validation.test.js tests/js/catch-up.test.js`; `npm ci`; `npx playwright install chromium`; `npx playwright test`. All pass.
 - [ ] **Step 5: Commit** `test: add browser and security tests`.
+
+## Divergence index
+
+<!-- generated by plan_map.py --write-index; do not edit -->
+
+| Task | SHA | Divergence |
+|---|---|---|
+| 1 | `abd974e` | the start-file harness has its own tests (`HarnessTest`), keeps each script's output, error text and exit code (`ScriptState`, `errorsOf()`, `exitCodeOf()`), and `finishWp()`/`runWp()` return all standard output including the `ready` line; the `ABSPATH` guard comes after `namespace`; test posts are removed by an ID baseline that `setup.sh` stores; `run-without-woocommerce.sh` turns WooCommerce back on from an exit trap; reason: a broken harness would make the later concurrency tests pass without testing anything, and PHP requires `namespace` right after `declare`. |
+| 2 | `fa110cf` | `InvalidLimits` has `$reason` instead of `$code`; formatted text is stored trimmed after cleaning; `Limits::fromArray()` refuses any key that doesn't suit the type; reason: PHP can't redeclare `Exception::$code` as a readonly string, and untrimmed cleaner output would make `isStorable()` disagree with `check()`. |
+| 3 | `2dc7f19` | `range_below` also refuses a leading zero and more than 15 digits; `names()` skips a shortcode with an empty name; a control character in a Task 2 test label was replaced and tests were added to Task 2's files; reason: these match the whole-number rule, and the mutation run needed valid coverage XML and found real gaps. Mutation run: 16 survivors, all equivalent, in `docs/mutation-survivors.md`. |
+| 4 | `de6c37f` | `Db` checks the connection number after every call too, and its reads use `query()` so that a lost connection raises `DbError`; `isBusy()` also covers autocommit switched off; `onCommit()` runs at once outside a transaction; `HistoryQuery::$types` holds enum cases; `latestOf()` has a key for every requested item; `History` builds its own variable-length placeholder lists; `RouteDetector` has its own tests; reason: WordPress reconnects inside its own call, and hides a failed read from `get_results()`. |
