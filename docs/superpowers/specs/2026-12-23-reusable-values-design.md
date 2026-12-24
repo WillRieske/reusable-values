@@ -157,10 +157,10 @@ says so, and so does the delete popup.
 ### Where the shortcode works
 
 It works in classic and block-editor text, headings, lists, tables and links, WPBakery text blocks
-and raw HTML, product descriptions and short descriptions, and current text and block widgets.
+and raw HTML, product descriptions and short descriptions, and text and block widgets.
 
-It doesn't work in WPBakery heading and button fields, page titles, menu labels, written excerpts
-or old-style text widgets. In a WPBakery heading field the square brackets also damage the heading.
+It doesn't work in WPBakery heading and button fields, page titles, menu labels or written excerpts.
+In a WPBakery heading field the square brackets also damage the heading.
 The help says to put the text in a text block instead. The plugin doesn't switch shortcodes on in
 these places, because that would run every plugin's shortcodes there.
 

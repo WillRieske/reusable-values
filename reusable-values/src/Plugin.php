@@ -15,6 +15,8 @@ use ReusableValues\Core\Validator;
 use ReusableValues\Registry\Reader;
 use ReusableValues\Registry\Registry;
 use ReusableValues\Registry\Sync;
+use ReusableValues\Shortcode\ValueRenderer;
+use ReusableValues\Shortcode\ValueShortcode;
 use ReusableValues\Store\Actor;
 use ReusableValues\Store\Db;
 use ReusableValues\Store\History;
@@ -80,7 +82,7 @@ final class Plugin {
 	}
 
 	/**
-	 * Starts the plugin. Later tasks register the shortcodes and the admin page here.
+	 * Starts the plugin. Later tasks register the admin page here.
 	 *
 	 * @param string $file The main plugin file, which WordPress needs for its activation hook.
 	 */
@@ -98,7 +100,8 @@ final class Plugin {
 		self::$registry = new Registry( self::$store, $validator );
 		self::$reader   = new Reader( self::$store, $history, self::$registry, $validator );
 		$sync           = new Sync( self::$store, self::$registry );
-		$registry       = self::$registry;
+		( new ValueShortcode( new ValueRenderer( self::$reader, new WpHtmlCleaner() ) ) )->register();
+		$registry = self::$registry;
 
 		register_activation_hook(
 			$file,
