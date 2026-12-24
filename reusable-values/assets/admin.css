@@ -3,6 +3,11 @@
 	margin-left: 1em;
 }
 
+.rv-admin .button[hidden] {
+	/* WordPress's .button sets display, which would otherwise beat the hidden attribute. */
+	display: none;
+}
+
 .rv-admin .rv-intro {
 	max-width: 50em;
 }

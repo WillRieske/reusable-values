@@ -150,6 +150,20 @@ docker compose run --rm -T cli sh /app/docker/run-without-woocommerce.sh
 The last command runs the same suite with WooCommerce deactivated. `docker compose down -v` removes the
 site. Commits run the checks through pre-commit hooks, and the integration suite runs before a push.
 
+The browser tests drive the same site at `http://localhost:8095` with Playwright and Chromium. They run
+on the host, one at a time, because they share the site. Set the site up first, close any browser page
+that is open on it, and then:
+
+```bash
+npm ci
+npx playwright install chromium
+npx playwright test
+```
+
+Each test starts by running `tests/browser/scripts/reset.php` in the `cli` container, which empties the
+plugin's tables and removes the test posts. The tests need WooCommerce, so they do not run against the
+site without it. The integration suite and the browser tests must not run at the same time.
+
 ## License
 
 GPL-2.0-or-later. See [`LICENSE`](LICENSE).
