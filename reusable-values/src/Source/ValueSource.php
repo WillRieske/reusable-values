@@ -62,16 +62,21 @@ final class ValueSource implements Source {
 	/**
 	 * Gives the existing items with an ID above $afterId, in ID order.
 	 *
-	 * @param int $afterId Only items after this ID; 0 starts from the beginning.
-	 * @param int $limit   How many items at most.
+	 * @param int    $afterId Only items after this ID; 0 starts from the beginning.
+	 * @param int    $limit   How many items at most.
+	 * @param string $search  Only values that match this text. A number matches the value's place in the list exactly; other text matches the name or the label, ignoring case.
 	 * @return list<Item>
 	 */
-	public function items( int $afterId, int $limit ): array {
+	public function items( int $afterId, int $limit, string $search = '' ): array {
 		$items    = array();
 		$position = 0;
+		$search   = trim( $search );
 		foreach ( $this->store->all() as $name => $stored ) {
 			++$position;
 			if ( $position <= $afterId ) {
+				continue;
+			}
+			if ( '' !== $search && ! $this->matches( (string) $name, $stored->label, $position, $search ) ) {
 				continue;
 			}
 			if ( count( $items ) >= $limit ) {
@@ -156,5 +161,20 @@ final class ValueSource implements Source {
 	 */
 	public function editUrl( ItemKey $key ): ?string {
 		return ( $this->editUrl )( $key->item );
+	}
+
+	/**
+	 * Tells whether a value matches a search.
+	 *
+	 * @param string $name     The value's name.
+	 * @param string $label    The value's label.
+	 * @param int    $position The value's place in the list.
+	 * @param string $search   The search text.
+	 */
+	private function matches( string $name, string $label, int $position, string $search ): bool {
+		if ( 1 === preg_match( '/\A[0-9]{1,18}\z/', $search ) ) {
+			return $position === (int) $search;
+		}
+		return false !== mb_stripos( $name, $search, 0, 'UTF-8' ) || false !== mb_stripos( $label, $search, 0, 'UTF-8' );
 	}
 }

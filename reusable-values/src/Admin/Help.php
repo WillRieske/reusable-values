@@ -116,8 +116,9 @@ final class Help {
 	 * Restoring an earlier value.
 	 */
 	private static function restoring(): string {
-		return '<p>' . __( 'Open the History tab, find the change you want to undo, and choose to restore it. The restore is saved as a new entry, so nothing in the history is erased.', 'reusable-values' ) . '</p>'
-			. '<p>' . __( 'A value that was deleted comes back the same way, with all its fields from that time. If someone changed the type directly in the database, restoring puts the type back too.', 'reusable-values' ) . '</p>';
+		return '<p>' . __( 'Open the History tab, or the history at the bottom of a value\'s own screen, and find the entry that holds the value you want back. Choose Restore this value, check the current value and the value to restore, add a reason if you like, and confirm. The restore is saved as a new entry, so nothing in the history is erased.', 'reusable-values' ) . '</p>'
+			. '<p>' . __( 'A value that was deleted comes back the same way: its entries offer Bring back instead, and the value returns with all its fields from that time. If someone changed the type directly in the database, restoring puts the type back too. The entry that records a deletion, and entries about other fields, products and coupons, have no button.', 'reusable-values' ) . '</p>'
+			. '<p>' . __( 'The History tab can be narrowed by source, item, kind of change, person (or the system) and dates, 50 entries at a time, newest first. Choose Download CSV to save the entries that match the filters. The entries of one backup restore share a link that shows only that restore. The tab shows only what you may see: product and coupon entries need WooCommerce\'s own permission too.', 'reusable-values' ) . '</p>';
 	}
 
 	/**
@@ -133,7 +134,8 @@ final class Help {
 	 * WooCommerce prices and coupons.
 	 */
 	private static function woocommerce(): string {
-		return '<p>' . __( 'When WooCommerce is active, the WooCommerce tab lists product, variation and coupon rows with their live values. People who also have WooCommerce\'s own permission see it. There is no editing or restoring there: change prices and coupons in WooCommerce, which keeps one place in charge of what customers pay. The History tab shows what they were.', 'reusable-values' ) . '</p>'
+		return '<p>' . __( 'When WooCommerce is active, the WooCommerce tab lists product, variation and coupon rows with their live values, 100 at a time. You can search by name or by exact number. People who also have WooCommerce\'s own permission see it. There is no editing or restoring there: change prices and coupons in WooCommerce, which keeps one place in charge of what customers pay. The History tab shows what they were.', 'reusable-values' ) . '</p>'
+			. '<p>' . __( 'Changes that WooCommerce did not announce, such as an edit made directly in the database, are found by a check that runs in the background when you open the page. The tab says when the last check finished. If the check records something, a link offers to reload the page so that the new entries show. If it cannot finish, the page says so and you open the page again to retry. The History tab shows such an entry with the time of the previous check, and never guesses who made the change.', 'reusable-values' ) . '</p>'
 			. '<ul><li>' . __( 'Prices follow the store\'s currency and tax display settings, with zero cents left out: $995, not $995.00. A variable product shows its lowest and highest prices.', 'reusable-values' ) . '</li>'
 			. '<li>' . __( 'show="sale" shows nothing for a product with no sale price, or whose sale isn\'t on, because customers don\'t pay that price.', 'reusable-values' ) . '</li>'
 			. '<li>' . __( 'Only published products and coupons are shown. A coupon\'s code is never shown.', 'reusable-values' ) . '</li></ul>';

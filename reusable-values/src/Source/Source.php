@@ -38,11 +38,12 @@ interface Source {
 	/**
 	 * Gives the existing items with an ID above $afterId, in ID order.
 	 *
-	 * @param int $afterId Only items after this ID; 0 starts from the beginning.
-	 * @param int $limit   How many items at most.
+	 * @param int    $afterId Only items after this ID; 0 starts from the beginning.
+	 * @param int    $limit   How many items at most.
+	 * @param string $search  Only items that match this text. A number matches the item's ID exactly; other text matches its name anywhere, and `%` and `_` stand for themselves. An empty text matches every item.
 	 * @return list<Item>
 	 */
-	public function items( int $afterId, int $limit ): array;
+	public function items( int $afterId, int $limit, string $search = '' ): array;
 
 	/**
 	 * Gives one existing item, or null when there is none.

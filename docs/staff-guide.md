@@ -86,12 +86,39 @@ because that would run every plugin's shortcodes there.
 
 ## Restoring an earlier value
 
-Open the **History** tab, find the change you want to undo, and choose to restore it. The restore is
-saved as a new entry, so nothing in the history is erased. A value that was deleted comes back the
-same way, with all its fields from that time. If someone changed the type directly in the database,
-restoring puts the type back too.
+Open the **History** tab, or the history at the bottom of the value's own screen, and find the entry
+that holds the value you want back. Choose **Restore this value**. A confirmation page shows the
+current value and the value to restore, and asks for a reason, which is optional. Confirm, and the
+restore is saved as a new entry, so nothing in the history is erased.
 
-A restore is refused if the value was changed after you opened the page. Reload, and try again.
+A value that was deleted comes back the same way. Its entries offer **Bring back** instead, and the
+value returns with all its fields from that time. If someone changed the type directly in the
+database, restoring puts the type back too.
+
+Only an entry of a value's own `value` field that holds a value offers a button, and **Restore this
+value** only when that value differs from the current one. The entry that records a deletion, the
+entries of other fields, and product and coupon entries have no button.
+
+A restore is refused if the value was changed after you opened the confirmation page. The page shows
+the newer value. Check it, and confirm again.
+
+### Reading and filtering the history
+
+The **History** tab lists entries newest first, 50 at a time. Choose **Older** for the next 50. It
+can be narrowed by source, item, kind of change, person and dates. The person list holds the system
+and everyone with entries, also people who were deleted from the site. Dates are days in the site's
+time zone. An old or new value that did not exist shows as `(none)`, and an empty text shows as
+`(blank)`.
+
+The entries of one backup restore share a restore number. The link in their Change column shows only
+that restore.
+
+**Download CSV** saves every entry that matches the filters, not only the page you see. The file
+starts with a byte order mark, so spreadsheets read it as UTF-8, and it has the time both in UTC and
+in the site's time zone. Text that a spreadsheet could run as a formula gets an apostrophe in front.
+
+The tab shows only what you may see. Product and coupon entries need WooCommerce's own permission as
+well, also when the address is typed by hand. A coupon is shown as `Coupon 456`, never by its code.
 
 ## Deleting a value
 
@@ -125,6 +152,21 @@ Values are read live from WooCommerce, never from a copy. Each row links to WooC
 Coupons are labeled with their code, which only staff can see here. There is no editing or restoring
 on this tab: change prices and coupons in WooCommerce, which keeps one place in charge of what
 customers pay. The History tab shows what they were.
+
+The tab lists 100 rows at a time. Choose **Next** for the following 100, and **First page** to go
+back. Search by name, or by an exact number to find one item. The characters `%` and `_` in a search
+stand for themselves. The tab also says when the last check for unseen changes finished.
+
+### The check for changes WooCommerce did not announce
+
+A change made without WooCommerce's normal save, such as an edit directly in the database, is found
+by a check that starts when you open any tab of the page. It runs in the background, 200 items at a
+time, and a line at the top of the page tells you how it is going. It never tries again by itself. If
+it cannot finish, the page says so, and you open the page again to retry.
+
+If the check recorded something while you are on the History or WooCommerce tab, **Show the new
+entries** reloads the page. Such an entry shows the time the previous check finished in its reason
+column, because the change may have happened any time since. It never names who made the change.
 
 Prices follow the store's currency and tax display settings, with zero cents left out: `$995`, not
 `$995.00`. A variable product shows its lowest and highest prices. `show="sale"` shows nothing for a

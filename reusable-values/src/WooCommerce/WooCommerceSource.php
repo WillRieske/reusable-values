@@ -128,16 +128,26 @@ final class WooCommerceSource implements Source {
 	/**
 	 * Gives the existing items with an ID above $afterId, in ID order.
 	 *
-	 * @param int $afterId Only items after this ID; 0 starts from the beginning.
-	 * @param int $limit   How many items at most.
+	 * @param int    $afterId Only items after this ID; 0 starts from the beginning.
+	 * @param int    $limit   How many items at most.
+	 * @param string $search  Only items that match this text. A number matches the item's ID exactly; other text matches the title anywhere, and `%` and `_` stand for themselves.
 	 * @return list<Item>
 	 */
-	public function items( int $afterId, int $limit ): array {
-		$rows = $this->db->rows(
-			"SELECT ID AS id, post_type AS type, post_title AS title FROM %i WHERE ID > %d AND post_type IN ( 'product', 'product_variation', 'shop_coupon' ) AND post_status <> 'auto-draft' ORDER BY ID LIMIT %d",
-			$this->wpdb->posts,
-			max( 0, $afterId ),
-			max( 1, $limit )
+	public function items( int $afterId, int $limit, string $search = '' ): array {
+		$search = trim( $search );
+		$match  = '';
+		$args   = array( $this->wpdb->posts, max( 0, $afterId ) );
+		if ( 1 === preg_match( '/^[0-9]{1,18}$/', $search ) ) {
+			$match  = ' AND ID = %d';
+			$args[] = (int) $search;
+		} elseif ( '' !== $search ) {
+			$match  = ' AND post_title LIKE %s';
+			$args[] = '%' . $this->wpdb->esc_like( $search ) . '%';
+		}
+		$args[] = max( 1, $limit );
+		$rows   = $this->db->rows(
+			"SELECT ID AS id, post_type AS type, post_title AS title FROM %i WHERE ID > %d AND post_type IN ( 'product', 'product_variation', 'shop_coupon' ) AND post_status <> 'auto-draft'" . $match . ' ORDER BY ID LIMIT %d',
+			...$args
 		);
 		return $this->itemsOf( $rows );
 	}

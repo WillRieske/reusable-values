@@ -552,6 +552,77 @@
 	}
 
 	/**
+	 * Runs the catch-up check in the background and says how it went in a status line at the top of the page.
+	 *
+	 * The check starts when the page has the data for it, which only a person who can see the store's data gets. It asks for one
+	 * batch at a time and never retries by itself. When it recorded something and the person is looking at the History or the store
+	 * tab, a link offers to reload so that the new entries show.
+	 */
+	function initCatchUp() {
+		var info = window.reusableValuesCatchUpData;
+		var loop = window.reusableValuesCatchUp;
+		var host = document.querySelector( '.rv-admin' );
+		var status;
+		var tab;
+		if ( ! info || ! loop || ! host ) {
+			return;
+		}
+		tab = new URLSearchParams( window.location.search ).get( 'tab' );
+		status = document.createElement( 'p' );
+		status.className = 'rv-catch-up-status';
+		status.setAttribute( 'role', 'status' );
+		host.insertBefore( status, host.querySelector( '.rv-intro' ) );
+
+		/**
+		 * Shows a message in the status line and announces it.
+		 *
+		 * @param {string} text The message.
+		 */
+		function show( text ) {
+			status.textContent = text;
+			speak( text );
+		}
+
+		/**
+		 * Asks the server for one batch.
+		 *
+		 * @param {string} cursor Where to start.
+		 * @return {Promise<Object>} The answer: next, recorded and failed.
+		 */
+		function post( cursor ) {
+			var body = new URLSearchParams();
+			body.set( 'action', info.action );
+			body.set( 'nonce', info.nonce );
+			body.set( 'cursor', cursor );
+			return window.fetch( info.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body } ).then( function ( response ) {
+				if ( ! response.ok ) {
+					throw new Error( 'The check failed.' );
+				}
+				return response.json();
+			} );
+		}
+
+		loop.runCatchUp( post, show, info.strings ).then( function ( result ) {
+			var link;
+			if ( result.stopped ) {
+				return;
+			}
+			if ( result.recorded < 1 ) {
+				status.textContent = '';
+				return;
+			}
+			show( info.strings.found );
+			if ( 'history' === tab || 'woocommerce' === tab ) {
+				link = document.createElement( 'a' );
+				link.href = window.location.href;
+				link.textContent = info.strings.show;
+				status.appendChild( document.createTextNode( ' ' ) );
+				status.appendChild( link );
+			}
+		} );
+	}
+
+	/**
 	 * Starts whatever the current screen has.
 	 */
 	function init() {
@@ -565,6 +636,7 @@
 		}
 		initCopy();
 		initHelpLink();
+		initCatchUp();
 	}
 
 	if ( 'loading' === document.readyState ) {

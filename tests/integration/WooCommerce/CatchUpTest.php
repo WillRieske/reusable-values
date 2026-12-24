@@ -178,6 +178,47 @@ final class CatchUpTest extends WooCommerceTestCase {
 	}
 
 	/**
+	 * When a change is found after an earlier check finished, the method should say in the entry's reason when that check finished.
+	 *
+	 * Method under test: {@see CatchUp::batch()}
+	 */
+	public function test_a_catch_up_entry_says_when_the_previous_check_finished(): void {
+		// Arrange.
+		$id = $this->makeProduct( '10' );
+		$this->runAll();
+		$finished = $this->catchUp->finishedAt();
+		$this->assertNotNull( $finished );
+		update_post_meta( $id, '_regular_price', '25' );
+
+		// Act.
+		$this->runAll();
+
+		// Assert.
+		$entries = $this->fieldEntries( 'product', $id, 'regular_price' );
+		$this->assertSame( 'Previous check finished ' . gmdate( 'Y-m-d H:i', $finished ) . ' UTC', $entries[1]->reason );
+	}
+
+	/**
+	 * When no check has finished before, the method should leave the reason of what it records empty.
+	 *
+	 * Method under test: {@see CatchUp::batch()}
+	 */
+	public function test_a_catch_up_entry_has_no_reason_when_no_check_finished_before(): void {
+		// Arrange.
+		$id = $this->makeProduct( '10' );
+		$this->runAll();
+		delete_option( CatchUp::FINISHED_OPTION );
+		update_post_meta( $id, '_regular_price', '25' );
+
+		// Act.
+		$this->runAll();
+
+		// Assert.
+		$entries = $this->fieldEntries( 'product', $id, 'regular_price' );
+		$this->assertSame( '', $entries[1]->reason );
+	}
+
+	/**
 	 * When an item was saved less than five minutes ago, the method should leave it alone, and check it once the save is older.
 	 *
 	 * Method under test: {@see CatchUp::batch()}

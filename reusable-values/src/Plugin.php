@@ -11,17 +11,23 @@ namespace ReusableValues;
 
 defined( 'ABSPATH' ) || exit;
 
+use ReusableValues\Admin\CatchUpAjax;
+use ReusableValues\Admin\EntryView;
+use ReusableValues\Admin\HistoryCsv;
+use ReusableValues\Admin\HistoryTab;
 use ReusableValues\Admin\Notices;
 use ReusableValues\Admin\Page;
 use ReusableValues\Admin\UsageAjax;
 use ReusableValues\Admin\ValueForm;
 use ReusableValues\Admin\ValuesTab;
+use ReusableValues\Admin\WooCommerceTab;
 use ReusableValues\Core\Validator;
 use ReusableValues\Registry\Reader;
 use ReusableValues\Registry\Registry;
 use ReusableValues\Registry\Sync;
 use ReusableValues\Shortcode\ValueRenderer;
 use ReusableValues\Shortcode\ValueShortcode;
+use ReusableValues\Source\Source;
 use ReusableValues\Source\Sources;
 use ReusableValues\Source\ValueSource;
 use ReusableValues\Store\Actor;
@@ -31,6 +37,7 @@ use ReusableValues\Store\Schema;
 use ReusableValues\Store\ValueStore;
 use ReusableValues\Usage\UsageSearch;
 use ReusableValues\WooCommerce\CatchUp;
+use ReusableValues\WooCommerce\CatchUpStep;
 use ReusableValues\WooCommerce\CouponShortcode;
 use ReusableValues\WooCommerce\PriceShortcode;
 use ReusableValues\WooCommerce\Recorder;
@@ -157,6 +164,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Gives the catch-up check.
+	 *
+	 * @throws \LogicException When the store software is not active.
+	 */
+	private static function requireCatchUp(): CatchUp {
+		return self::$catchUp ?? throw new \LogicException( 'The store software is not active.' );
+	}
+
+	/**
 	 * Starts the plugin. This is the only place that lists the admin page's tabs.
 	 *
 	 * @param string $file The main plugin file, which WordPress needs for its activation hook.
@@ -186,8 +202,16 @@ final class Plugin {
 		// The notices look for problems without logging them, so a standing problem adds nothing to the log on each page.
 		$problem = static fn(): array => $reader->findProblems();
 
-		$tab        = new ValuesTab( self::$store, $registry, $reader, $history, self::$usage, new ValueForm( self::$store, $registry ), $detector );
-		self::$page = new Page( $tab );
+		// The sources are built on plugins_loaded, after this runs, so the tabs ask for them when they need them.
+		$sources     = static fn(): Sources => self::sources();
+		$view        = new EntryView( $sources );
+		$values_tab  = new ValuesTab( self::$store, $registry, $reader, $history, self::$usage, new ValueForm( self::$store, $registry ), $detector, $view );
+		$history_tab = new HistoryTab( $history, self::$store, $sources, $view, new HistoryCsv( $history, $view ), $detector );
+		$store_tab   = new WooCommerceTab(
+			static fn(): ?Source => null === self::$sources ? null : self::$sources->owning( 'product' ),
+			static fn(): ?int => self::$catchUp?->finishedAt()
+		);
+		self::$page  = new Page( $values_tab, $history_tab, $store_tab );
 		self::$page->setup(
 			static function () use ( $schema, $detector ): void {
 				$schema->installIfNeeded();
@@ -200,6 +224,10 @@ final class Plugin {
 		self::$page->register();
 		$usage = self::$usage;
 		( new UsageAjax( static fn( string $name ): array => $usage->find( $name ) ) )->register();
+		( new CatchUpAjax(
+			static fn( string $cursor ): CatchUpStep => self::requireCatchUp()->batch( $cursor ),
+			static fn(): bool => null !== self::$catchUp && null !== self::$sources && ( self::$sources->owning( 'product' )?->isVisible() ?? false )
+		) )->register();
 		( new Notices(
 			$problem,
 			array( $sync, 'failures' ),

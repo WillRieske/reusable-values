@@ -278,8 +278,18 @@ final class CatchUp {
 		if ( array() === $changed ) {
 			return 0;
 		}
-		$this->history->append( $key, $changed, ChangeType::WooCommerceCatchUp, Actor::unknown( $route ) );
+		$this->history->append( $key, $changed, ChangeType::WooCommerceCatchUp, Actor::unknown( $route ), $this->previousCheck() );
 		return 1;
+	}
+
+	/**
+	 * Gives the reason that goes with what the check records: when the previous whole run finished, or an empty text when none has.
+	 *
+	 * The time of a run in progress is only stored when it ends, so during a run this is always the previous one.
+	 */
+	private function previousCheck(): string {
+		$finished = $this->finishedAt();
+		return null === $finished ? '' : 'Previous check finished ' . gmdate( 'Y-m-d H:i', $finished ) . ' UTC';
 	}
 
 	/**

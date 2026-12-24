@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ReusableValues\Access;
 use ReusableValues\Core\Type;
+use ReusableValues\Log;
 use ReusableValues\Messages;
 use ReusableValues\Registry\Reader;
 use ReusableValues\Registry\Registry;
@@ -22,6 +23,7 @@ use ReusableValues\Store\Actor;
 use ReusableValues\Store\DbError;
 use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryEntry;
+use ReusableValues\Store\HistoryQuery;
 use ReusableValues\Store\ItemKey;
 use ReusableValues\Store\Outcome;
 use ReusableValues\Store\StoredValue;
@@ -37,6 +39,11 @@ final class ValuesTab implements Tab {
 	 * The longest value the list shows, in characters.
 	 */
 	private const SHORT = 100;
+
+	/**
+	 * How many entries the edit screen's own history shows.
+	 */
+	private const HISTORY_ROWS = 20;
 
 	/**
 	 * What the form showed after a refusal, so that {@see self::render()} can print it again.
@@ -55,6 +62,7 @@ final class ValuesTab implements Tab {
 	 * @param UsageSearch   $usage    Finds where a value is used.
 	 * @param ValueForm     $form     The form.
 	 * @param RouteDetector $detector Tells how the request arrived.
+	 * @param EntryView     $view     Turns history entries into text, for the value's own history.
 	 */
 	public function __construct(
 		private readonly ValueStore $store,
@@ -63,7 +71,8 @@ final class ValuesTab implements Tab {
 		private readonly History $history,
 		private readonly UsageSearch $usage,
 		private readonly ValueForm $form,
-		private readonly RouteDetector $detector
+		private readonly RouteDetector $detector,
+		private readonly EntryView $view
 	) {
 	}
 
@@ -205,11 +214,12 @@ final class ValuesTab implements Tab {
 	private function printNotice(): void {
 		$key = isset( $_GET['notice'] ) && is_string( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a message.
 		$map = array(
-			'added'     => array( 'success', __( 'The value was added.', 'reusable-values' ) ),
-			'saved'     => array( 'success', __( 'The value was saved.', 'reusable-values' ) ),
-			'deleted'   => array( 'success', __( 'The value was deleted. Its history is kept, and you can bring it back from there.', 'reusable-values' ) ),
-			'restored'  => array( 'success', __( 'The earlier value was restored.', 'reusable-values' ) ),
-			'unchanged' => array( 'info', __( 'Nothing was changed.', 'reusable-values' ) ),
+			'added'       => array( 'success', __( 'The value was added.', 'reusable-values' ) ),
+			'saved'       => array( 'success', __( 'The value was saved.', 'reusable-values' ) ),
+			'deleted'     => array( 'success', __( 'The value was deleted. Its history is kept, and you can bring it back from there.', 'reusable-values' ) ),
+			'restored'    => array( 'success', __( 'The earlier value was restored.', 'reusable-values' ) ),
+			'broughtback' => array( 'success', __( 'The value was brought back.', 'reusable-values' ) ),
+			'unchanged'   => array( 'info', __( 'Nothing was changed.', 'reusable-values' ) ),
 		);
 		if ( isset( $map[ $key ] ) ) {
 			printf( '<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>', esc_attr( $map[ $key ][0] ), esc_html( $map[ $key ][1] ) );
@@ -249,6 +259,7 @@ final class ValuesTab implements Tab {
 		$this->form->render( 'edit', $typed, $outcome, $stored, $version, $required );
 		$this->printShortcode( $stored->name );
 		$this->printUsage( $stored, $version, null !== $required );
+		$this->printHistory( $stored );
 	}
 
 	/**
@@ -438,6 +449,62 @@ final class ValuesTab implements Tab {
 			esc_html( $shortcode ),
 			esc_attr( $shortcode ),
 			esc_html__( 'Copy shortcode', 'reusable-values' )
+		);
+	}
+
+	/**
+	 * Prints the value's own history: its latest entries, with the restore buttons, and a link to the whole history.
+	 *
+	 * @param StoredValue $stored The value.
+	 */
+	private function printHistory( StoredValue $stored ): void {
+		echo '<section class="rv-history-section"><h2>' . esc_html__( 'History of this value', 'reusable-values' ) . '</h2>';
+		try {
+			$entries = $this->history->page( new HistoryQuery( array( 'value' ), $stored->name ), self::HISTORY_ROWS );
+		} catch ( DbError $e ) {
+			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
+			printf( '<p>%s</p></section>', esc_html__( 'The history could not be read.', 'reusable-values' ) );
+			return;
+		}
+		if ( array() === $entries ) {
+			printf( '<p>%s</p></section>', esc_html__( 'Nothing is recorded for this value yet.', 'reusable-values' ) );
+			return;
+		}
+		echo '<table class="wp-list-table widefat fixed striped rv-value-history"><caption class="screen-reader-text">' . esc_html__( 'History of this value', 'reusable-values' ) . '</caption><thead><tr>';
+		foreach ( array( __( 'When', 'reusable-values' ), __( 'Field', 'reusable-values' ), __( 'Old value', 'reusable-values' ), __( 'New value', 'reusable-values' ), __( 'Change', 'reusable-values' ), __( 'By', 'reusable-values' ), __( 'Reason', 'reusable-values' ), __( 'Actions', 'reusable-values' ) ) as $heading ) {
+			printf( '<th scope="col">%s</th>', esc_html( $heading ) );
+		}
+		echo '</tr></thead><tbody>';
+		foreach ( $entries as $entry ) {
+			$offer = EntryView::offer( $entry, $stored );
+			printf(
+				'<tr data-entry="%1$d"><td>%2$s</td><td>%3$s</td><td>%4$s</td><td>%5$s</td><td>%6$s</td><td>%7$s</td><td>%8$s</td><td>',
+				(int) $entry->id,
+				esc_html( $this->view->whenText( $entry ) ),
+				esc_html( $this->view->fieldLabel( $entry ) ),
+				esc_html( $this->view->oldText( $entry ) ),
+				esc_html( $this->view->newText( $entry ) ),
+				esc_html( EntryView::typeLabel( $entry->type ) ),
+				esc_html( $this->view->userLabel( $entry ) ),
+				esc_html( $this->view->reason( $entry ) )
+			);
+			if ( null !== $offer ) {
+				printf( '<a class="button rv-offer" href="%1$s">%2$s</a>', esc_url( EntryView::offerUrl( $entry, $offer ) ), esc_html( 'restore' === $offer ? __( 'Restore this value', 'reusable-values' ) : __( 'Bring back', 'reusable-values' ) ) );
+			}
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+		printf(
+			'<p><a href="%1$s">%2$s</a></p></section>',
+			esc_url(
+				Page::url(
+					array(
+						'tab'  => 'history',
+						'item' => 'value:' . $stored->name,
+					)
+				)
+			),
+			esc_html__( 'See the whole history of this value', 'reusable-values' )
 		);
 	}
 

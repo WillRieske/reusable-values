@@ -138,11 +138,12 @@ final class SourcesTest extends IntegrationTestCase {
 			/**
 			 * Gives no items.
 			 *
-			 * @param int $afterId Unused.
-			 * @param int $limit   Unused.
+			 * @param int    $afterId Unused.
+			 * @param int    $limit   Unused.
+			 * @param string $search  Unused.
 			 * @return list<Item>
 			 */
-			public function items( int $afterId, int $limit ): array {
+			public function items( int $afterId, int $limit, string $search = '' ): array {
 				return array();
 			}
 

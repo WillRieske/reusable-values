@@ -253,6 +253,53 @@ final class History {
 	}
 
 	/**
+	 * Gives the people who made entries, one query for all of them.
+	 *
+	 * The system and entries with an unknown user are left out. The name is the one saved with the person's entries, so a
+	 * person who has been deleted from the site is still listed.
+	 *
+	 * @param list<string> $sources Only people with entries of these sources, or none listed for all.
+	 * @return list<array{id:int,name:string}>
+	 * @throws DbError When the entries cannot be read.
+	 */
+	public function users( array $sources = array() ): array {
+		$where = array( 'user_id IS NOT NULL', 'user_id > 0' );
+		$args  = array( $this->db->table( 'history' ) );
+		if ( array() !== $sources ) {
+			$where[] = 'source IN ( ' . implode( ', ', array_fill( 0, count( $sources ), '%s' ) ) . ' )';
+			array_push( $args, ...$sources );
+		}
+		$rows = $this->db->rows( 'SELECT user_id AS id, MAX( user_name ) AS name FROM %i WHERE ' . implode( ' AND ', $where ) . ' GROUP BY user_id ORDER BY MAX( user_name ), user_id', ...$args );
+		return array_map(
+			static fn( array $row ): array => array(
+				'id'   => (int) $row['id'],
+				'name' => (string) $row['name'],
+			),
+			$rows
+		);
+	}
+
+	/**
+	 * Gives the items with the newest entries, newest first, including items that no longer exist.
+	 *
+	 * @param list<string> $sources Only items of these sources. An empty list gives none, so a caller cannot ask for everything by mistake.
+	 * @param int          $limit   How many items at most.
+	 * @return list<ItemKey>
+	 * @throws DbError When the entries cannot be read.
+	 */
+	public function recentItems( array $sources, int $limit ): array {
+		if ( array() === $sources ) {
+			return array();
+		}
+		$args = array_merge( array( $this->db->table( 'history' ) ), $sources, array( max( 1, $limit ) ) );
+		$rows = $this->db->rows(
+			'SELECT source, item FROM %i WHERE source IN ( ' . implode( ', ', array_fill( 0, count( $sources ), '%s' ) ) . " ) AND item <> '*' GROUP BY source, item ORDER BY MAX( id ) DESC LIMIT %d",
+			...$args
+		);
+		return array_map( static fn( array $row ): ItemKey => new ItemKey( (string) $row['source'], (string) $row['item'] ), $rows );
+	}
+
+	/**
 	 * Gives the names of the values whose latest entries say they exist, in alphabetical order.
 	 *
 	 * @return list<string>

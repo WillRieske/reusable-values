@@ -201,3 +201,94 @@ test.describe( 'initCopy', () => {
 		assert.equal( label.nodeValue, 'Copy shortcode' );
 	} );
 } );
+
+test.describe( 'initCatchUp', () => {
+	/**
+	 * Runs admin.js in a stub page that carries the catch-up data, and gives what the page ended up showing.
+	 *
+	 * @param {Object} options The address's query, and what the loop gives.
+	 * @return {Promise<{status: Object, spoken: Array<string>, link: ?Object}>} What the status line and the page hold.
+	 */
+	async function runPage( options ) {
+		const fs = require( 'node:fs' );
+		const vm = require( 'node:vm' );
+		const spoken = [];
+		const status = {
+			className: '',
+			textContent: '',
+			attributes: {},
+			children: [],
+			setAttribute( name, value ) {
+				this.attributes[ name ] = value;
+			},
+			appendChild( child ) {
+				this.children.push( child );
+			}
+		};
+		const host = { insertBefore: ( node ) => ( node === status ? status : node ) };
+		host.querySelector = () => null;
+		const documentStub = {
+			readyState: 'complete',
+			getElementById: () => null,
+			createElement: ( tag ) => ( 'p' === tag ? status : { tag, href: '', textContent: '' } ),
+			createTextNode: ( text ) => ( { text } ),
+			querySelector: ( selector ) => ( '.rv-admin' === selector ? host : null ),
+			addEventListener: () => {}
+		};
+		const windowStub = {
+			reusableValuesAdmin: { messages: {}, strings: {} },
+			reusableValuesCatchUpData: { ajaxUrl: '/ajax', action: 'a', nonce: 'n', strings: { found: 'Found some.', show: 'Show the new entries' } },
+			reusableValuesCatchUp: { runCatchUp: ( post, onStatus ) => {
+				onStatus( 'Checking…' );
+				return Promise.resolve( options.result );
+			} },
+			location: { search: options.search, href: 'https://example.test/wp-admin/admin.php?page=reusable-values' },
+			wp: { a11y: { speak: ( text ) => spoken.push( text ) } },
+			isSecureContext: true
+		};
+		const context = vm.createContext( { window: windowStub, document: documentStub, navigator: {}, URLSearchParams, Promise } );
+		vm.runInContext( fs.readFileSync( require.resolve( '../../reusable-values/assets/admin.js' ), 'utf8' ), context );
+		await Promise.resolve();
+		await Promise.resolve();
+		return { status, spoken, link: status.children.find( ( child ) => child.tag === 'a' ) || null };
+	}
+
+	test( 'When the check recorded something and the History tab is open, the page should offer a link to the new entries', async () => {
+		// Act.
+		const page = await runPage( { search: '?page=reusable-values&tab=history', result: { recorded: 2, stopped: false } } );
+
+		// Assert.
+		assert.equal( page.status.attributes.role, 'status' );
+		assert.equal( page.status.textContent, 'Found some.' );
+		assert.equal( page.link.textContent, 'Show the new entries' );
+		assert.equal( page.link.href, 'https://example.test/wp-admin/admin.php?page=reusable-values' );
+		assert.deepEqual( page.spoken, [ 'Checking…', 'Found some.' ] );
+	} );
+
+	test( 'When the check recorded something and another tab is open, the page should say so without a link', async () => {
+		// Act.
+		const page = await runPage( { search: '?page=reusable-values', result: { recorded: 2, stopped: false } } );
+
+		// Assert.
+		assert.equal( page.status.textContent, 'Found some.' );
+		assert.equal( page.link, null );
+	} );
+
+	test( 'When the check recorded nothing, the page should clear the status line', async () => {
+		// Act.
+		const page = await runPage( { search: '?page=reusable-values&tab=woocommerce', result: { recorded: 0, stopped: false } } );
+
+		// Assert.
+		assert.equal( page.status.textContent, '' );
+		assert.equal( page.link, null );
+	} );
+
+	test( 'When the check stopped, the page should leave the status line as the check left it and offer no link', async () => {
+		// Act.
+		const page = await runPage( { search: '?page=reusable-values&tab=history', result: { recorded: 1, stopped: true } } );
+
+		// Assert.
+		assert.equal( page.status.textContent, 'Checking…' );
+		assert.equal( page.link, null );
+	} );
+} );
