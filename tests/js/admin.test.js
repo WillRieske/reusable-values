@@ -145,3 +145,59 @@ test.describe( 'flashLabel', () => {
 		assert.equal( label.nodeValue, 'Copy shortcode' );
 	} );
 } );
+
+test.describe( 'initCopy', () => {
+	test( 'When the Copy button is clicked twice within two seconds, the click handler should leave the original label', async () => {
+		// Arrange.
+		const fs = require( 'node:fs' );
+		const vm = require( 'node:vm' );
+		const label = { nodeValue: 'Copy shortcode' };
+		const button = { firstChild: label, getAttribute: () => '[rv name="a"]' };
+		const timers = new Map();
+		let next = 1;
+		let onClick = null;
+		const windowStub = {
+			reusableValuesAdmin: { messages: {}, strings: { copied: 'Copied', copyFailed: 'Failed' } },
+			isSecureContext: true,
+			setTimeout: ( fn ) => {
+				timers.set( next, fn );
+				return next++;
+			},
+			clearTimeout: ( id ) => timers.delete( id ),
+		};
+		const documentStub = {
+			readyState: 'complete',
+			getElementById: () => null,
+			querySelector: () => null,
+			addEventListener: ( name, handler ) => {
+				if ( 'click' === name ) {
+					onClick = handler;
+				}
+			},
+		};
+		const context = vm.createContext( {
+			window: windowStub,
+			document: documentStub,
+			navigator: { clipboard: { writeText: () => Promise.resolve() } },
+			Promise,
+		} );
+		vm.runInContext( fs.readFileSync( require.resolve( '../../reusable-values/assets/admin.js' ), 'utf8' ), context );
+		const event = { target: { closest: () => button } };
+
+		// Act.
+		onClick( event );
+		await Promise.resolve();
+		await Promise.resolve();
+		onClick( event );
+		await Promise.resolve();
+		await Promise.resolve();
+		const during = label.nodeValue;
+		for ( const fn of [ ...timers.values() ] ) {
+			fn();
+		}
+
+		// Assert.
+		assert.equal( during, 'Copied' );
+		assert.equal( label.nodeValue, 'Copy shortcode' );
+	} );
+} );

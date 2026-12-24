@@ -522,12 +522,8 @@
 			}
 			label = button.firstChild;
 			copyText( button.getAttribute( 'data-shortcode' ) ).then( function () {
-				var before = label.nodeValue;
-				label.nodeValue = strings.copied;
+				flashLabel( label, strings.copied, window.setTimeout.bind( window ), window.clearTimeout.bind( window ) );
 				speak( strings.copied );
-				window.setTimeout( function () {
-					label.nodeValue = before;
-				}, 2000 );
 			}, function () {
 				speak( strings.copyFailed );
 			} );
