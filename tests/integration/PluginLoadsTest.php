@@ -35,4 +35,30 @@ final class PluginLoadsTest extends IntegrationTestCase {
 		$this->assertMatchesRegularExpression( '/^\d+\.\d+\.\d+$/', (string) constant( 'REUSABLE_VALUES_VERSION' ) );
 		$this->assertSame( WP_PLUGIN_DIR . '/reusable-values/reusable-values.php', constant( 'REUSABLE_VALUES_FILE' ) );
 	}
+
+	/**
+	 * When WooCommerce is not active, the price and discount shortcodes should still exist, show nothing to visitors, warn managers, and leave no catch-up check.
+	 *
+	 * Method under test: {@see Plugin::boot()}
+	 */
+	public function test_the_woocommerce_shortcodes_are_safe_without_woocommerce(): void {
+		// Arrange.
+		if ( class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'WooCommerce is active; run this without it.' );
+		}
+
+		// Act.
+		$visitor = array( do_shortcode( '[reusable_product_price id="1"]' ), do_shortcode( '[reusable_coupon_discount id="1"]' ) );
+		$this->asManager();
+		$manager = array( do_shortcode( '[reusable_product_price id="1"]' ), do_shortcode( '[reusable_coupon_discount id="1"]' ) );
+
+		// Assert.
+		$this->assertTrue( shortcode_exists( 'reusable_product_price' ) );
+		$this->assertTrue( shortcode_exists( 'reusable_coupon_discount' ) );
+		$this->assertSame( array( '', '' ), $visitor );
+		foreach ( $manager as $html ) {
+			$this->assertStringContainsString( 'class="reusable-values-warning"', $html );
+		}
+		$this->assertNull( Plugin::catchUp() );
+	}
 }

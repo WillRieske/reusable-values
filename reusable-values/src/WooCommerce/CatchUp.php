@@ -48,11 +48,6 @@ final class CatchUp {
 	private const LOCK_WAIT = 1;
 
 	/**
-	 * How long, in seconds, a call may have used up before it leaves the gone phase to the next call.
-	 */
-	private const TIME_BUDGET = 3.0;
-
-	/**
 	 * The cursor that starts the gone phase: it sorts before every real position.
 	 */
 	private const GONE_START = 'gone:coupon:0';
@@ -64,12 +59,14 @@ final class CatchUp {
 	 * @param History           $history  The history.
 	 * @param WooCommerceSource $source   The source that reads stored values.
 	 * @param RouteDetector     $detector Finds how the request arrived.
+	 * @param float             $timeBudget How long, in seconds, the live phase of a call may take before the call leaves the gone phase to the next one.
 	 */
 	public function __construct(
 		private readonly Db $db,
 		private readonly History $history,
 		private readonly WooCommerceSource $source,
-		private readonly RouteDetector $detector
+		private readonly RouteDetector $detector,
+		private readonly float $timeBudget = 3.0
 	) {
 	}
 
@@ -83,6 +80,9 @@ final class CatchUp {
 
 	/**
 	 * Runs one call of the check.
+	 *
+	 * The class keeps no state between calls, so it cannot tell whether an earlier call failed. A caller must stop at the first step
+	 * with `failed` set and not continue the cursor: only a call that follows failure-free calls may set the finished time.
 	 *
 	 * @param string $cursor `''` to start, or the `next` of the previous call. Anything else starts over.
 	 */
@@ -98,7 +98,7 @@ final class CatchUp {
 				if ( count( $items ) >= self::BATCH ) {
 					return new CatchUpStep( 'live:' . $items[ count( $items ) - 1 ]->id, $recorded, $failed );
 				}
-				if ( microtime( true ) - $started >= self::TIME_BUDGET ) {
+				if ( microtime( true ) - $started >= $this->timeBudget ) {
 					return new CatchUpStep( self::GONE_START, $recorded, $failed );
 				}
 				$position = array( 'gone', 'coupon', 0 );
@@ -197,6 +197,9 @@ final class CatchUp {
 	/**
 	 * Looks for items in the history that are no longer on the site, and records them as deleted.
 	 *
+	 * The query leaves out items that have no history and items whose newest status entry is already `deleted`, so a shop that deleted many
+	 * products does not list them again on every run. The check in the loop repeats that test as a second guard.
+	 *
 	 * @param string $source   The source to start after.
 	 * @param int    $after    Only items of that source with a higher number, and every item of a later source.
 	 * @param int    $recorded Added to for each item recorded.
@@ -207,9 +210,13 @@ final class CatchUp {
 	private function checkGone( string $source, int $after, int &$recorded, bool &$failed ): string {
 		global $wpdb;
 		$rows   = $this->db->rows(
-			"SELECT i.source AS source, i.item AS item FROM %i i LEFT JOIN %i p ON p.ID = CAST( i.item AS UNSIGNED ) AND p.post_type = CASE i.source WHEN 'product' THEN 'product' WHEN 'variation' THEN 'product_variation' ELSE 'shop_coupon' END WHERE i.source IN ( 'coupon', 'product', 'variation' ) AND p.ID IS NULL AND ( i.source > %s OR ( i.source = %s AND CAST( i.item AS UNSIGNED ) > %d ) ) ORDER BY i.source, CAST( i.item AS UNSIGNED ) LIMIT %d",
+			"SELECT i.source AS source, i.item AS item FROM %i i LEFT JOIN %i p ON p.ID = CAST( i.item AS UNSIGNED ) AND p.post_type = CASE i.source WHEN 'product' THEN 'product' WHEN 'variation' THEN 'product_variation' ELSE 'shop_coupon' END WHERE i.source IN ( 'coupon', 'product', 'variation' ) AND p.ID IS NULL AND EXISTS ( SELECT 1 FROM %i x WHERE x.source = i.source AND x.item = i.item ) AND NOT EXISTS ( SELECT 1 FROM %i s WHERE s.source = i.source AND s.item = i.item AND s.field = 'status' AND s.new_value = %s AND s.id = ( SELECT MAX( m.id ) FROM %i m WHERE m.source = i.source AND m.item = i.item AND m.field = 'status' ) ) AND ( i.source > %s OR ( i.source = %s AND CAST( i.item AS UNSIGNED ) > %d ) ) ORDER BY i.source, CAST( i.item AS UNSIGNED ) LIMIT %d",
 			$this->db->table( 'items' ),
 			$wpdb->posts,
+			$this->db->table( 'history' ),
+			$this->db->table( 'history' ),
+			Recorder::GONE,
+			$this->db->table( 'history' ),
 			$source,
 			$source,
 			$after,

@@ -96,12 +96,54 @@ final class CouponShortcodeTest extends WooCommerceTestCase {
 			'a percentage with a fraction'      => array( 'percent', '12.5', '12.5%' ),
 			'a percentage stored with zeros'    => array( 'percent', '20.00', '20%' ),
 			'a percentage stored with one zero' => array( 'percent', '7.50', '7.5%' ),
+			'a legacy percentage'               => array( 'percent_product', '15', '15%' ),
 			'a fixed cart amount'               => array( 'fixed_cart', '20', '$20' ),
 			'a fixed product amount'            => array( 'fixed_product', '20', '$20' ),
 			'a fixed amount with cents'         => array( 'fixed_cart', '20.5', '$20.50' ),
 			'a fixed amount stored with zeros'  => array( 'fixed_cart', '20.00', '$20' ),
 			'a large fixed amount'              => array( 'fixed_cart', '1500', '$1,500' ),
 		);
+	}
+
+	/**
+	 * When a coupon has no stored amount, the shortcode should show what WooCommerce says the amount is, which is zero.
+	 *
+	 * Method under test: {@see CouponShortcode::handle()}
+	 */
+	public function test_a_coupon_with_no_stored_amount_shows_zero(): void {
+		// Arrange.
+		$id = $this->makeCouponOf( 'percent', '' );
+
+		// Act.
+		$html = do_shortcode( '[reusable_coupon_discount id="' . $id . '"]' );
+
+		// Assert.
+		$this->assertSame( '0%', $this->text( $html ) );
+	}
+
+	/**
+	 * When the amount WooCommerce gives is empty, the shortcode should show nothing, to visitors and to managers.
+	 *
+	 * Method under test: {@see CouponShortcode::handle()}
+	 */
+	public function test_an_empty_amount_shows_nothing(): void {
+		// Arrange.
+		$id    = $this->makeCouponOf( 'percent', '20' );
+		$empty = static fn(): string => '';
+		add_filter( 'woocommerce_coupon_get_amount', $empty );
+
+		// Act.
+		try {
+			$visitor = do_shortcode( '[reusable_coupon_discount id="' . $id . '"]' );
+			$this->asManager();
+			$manager = do_shortcode( '[reusable_coupon_discount id="' . $id . '"]' );
+		} finally {
+			remove_filter( 'woocommerce_coupon_get_amount', $empty );
+		}
+
+		// Assert.
+		$this->assertSame( '', $visitor );
+		$this->assertSame( '', $manager );
 	}
 
 	/**

@@ -13,6 +13,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Where the check goes next, and what the call did.
+ *
+ * A caller must stop at the first step with `failed` set and not continue the cursor. The check keeps no state between calls,
+ * so a later failure-free call would otherwise set the finished time for a run that skipped an item.
  */
 final class CatchUpStep {
 

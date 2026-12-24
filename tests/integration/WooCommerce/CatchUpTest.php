@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace ReusableValues\Tests\Integration\WooCommerce;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use ReusableValues\Core\ChangeType;
 use ReusableValues\RouteDetector;
@@ -28,6 +29,11 @@ use ReusableValues\WooCommerce\WooCommerceSource;
  */
 #[Group( 'woocommerce' )]
 final class CatchUpTest extends WooCommerceTestCase {
+
+	/**
+	 * The cursor that starts the gone phase.
+	 */
+	private const GONE_START = 'gone:coupon:0';
 
 	/**
 	 * The check under test.
@@ -404,6 +410,121 @@ final class CatchUpTest extends WooCommerceTestCase {
 		$this->assertNotSame( array(), $this->entriesOf( 'product', $id ) );
 	}
 
+	/**
+	 * When more than 200 items were already recorded as deleted, the method should not list them again, and should finish in one call.
+	 *
+	 * Method under test: {@see CatchUp::batch()}
+	 */
+	public function test_items_already_recorded_as_deleted_are_not_listed_again(): void {
+		// Arrange.
+		$this->makeGoneItems( 201 );
+		$this->runAll();
+		$rows = $this->countRows( 'history' );
+
+		// Act.
+		$step = $this->catchUp->batch( self::GONE_START );
+
+		// Assert.
+		$this->assertSame( '', $step->next, 'The deleted items were listed again.' );
+		$this->assertSame( 0, $step->recorded );
+		$this->assertSame( $rows, $this->countRows( 'history' ) );
+	}
+
+	/**
+	 * When 201 or more items are gone, across two sources, the method should hand on a cursor that misses and repeats none of them.
+	 *
+	 * Method under test: {@see CatchUp::batch()}
+	 */
+	public function test_the_gone_phase_hands_on_a_cursor_across_sources(): void {
+		// Arrange.
+		$gone = $this->makeGoneItems( 201 );
+
+		// Act.
+		$first  = $this->catchUp->batch( self::GONE_START );
+		$second = $this->catchUp->batch( $first->next );
+
+		// Assert.
+		$this->assertSame( 'gone:product:' . $gone['products'][196], $first->next );
+		$this->assertSame( 200, $first->recorded );
+		$this->assertSame( '', $second->next );
+		$this->assertSame( 4, $second->recorded );
+		foreach ( $gone['products'] as $id ) {
+			$this->assertCount( 2, $this->fieldEntries( 'product', $id, 'status' ), "Product {$id} was missed or repeated." );
+		}
+		foreach ( $gone['coupons'] as $id ) {
+			$this->assertCount( 2, $this->fieldEntries( 'coupon', $id, 'status' ), "Coupon {$id} was missed or repeated." );
+		}
+		$this->assertNotNull( $this->catchUp->finishedAt() );
+	}
+
+	/**
+	 * When the live phase has used up its time, the method should hand over to the gone phase with the cursor that starts it.
+	 *
+	 * Method under test: {@see CatchUp::batch()}
+	 */
+	public function test_a_call_that_is_out_of_time_hands_over_to_the_gone_phase(): void {
+		// Arrange.
+		global $wpdb;
+		$id      = $this->makeProduct( '10' );
+		$catchUp = new CatchUp( $this->db, $this->history, new WooCommerceSource( $this->db, $wpdb ), $this->detector, 0.0 );
+
+		// Act.
+		$first    = $catchUp->batch( '' );
+		$finished = $catchUp->finishedAt();
+		$second   = $catchUp->batch( $first->next );
+
+		// Assert.
+		$this->assertSame( self::GONE_START, $first->next );
+		$this->assertSame( 1, $first->recorded );
+		$this->assertNull( $finished, 'The run was not finished.' );
+		$this->assertSame( '', $second->next );
+		$this->assertNotNull( $catchUp->finishedAt() );
+		$this->assertCount( 1, $this->fieldEntries( 'product', $id, 'status' ) );
+	}
+
+	/**
+	 * When a bulk read fails, the method should report the failure, keep the cursor it was given, and not set the finished time.
+	 *
+	 * Method under test: {@see CatchUp::batch()}
+	 *
+	 * @param string $cursor   The cursor given.
+	 * @param string $expected The cursor the method should give back.
+	 */
+	#[DataProvider( 'cursorsAfterAFailedRead' )]
+	public function test_a_failed_bulk_read_keeps_the_cursor( string $cursor, string $expected ): void {
+		// Arrange.
+		$this->makeProduct();
+		$break = static function ( $query ) {
+			return 0 === strpos( ltrim( (string) $query ), 'SELECT h.source AS source' ) ? 'SELECT * FROM `no_such_table_for_the_test`' : $query;
+		};
+		add_filter( 'query', $break );
+
+		// Act.
+		try {
+			$step = $this->catchUp->batch( $cursor );
+		} finally {
+			remove_filter( 'query', $break );
+		}
+
+		// Assert.
+		$this->assertTrue( $step->failed );
+		$this->assertSame( $expected, $step->next, 'The cursor must not become empty, which would mean the run is done.' );
+		$this->assertSame( 0, $step->recorded );
+		$this->assertNull( $this->catchUp->finishedAt() );
+	}
+
+	/**
+	 * Gives the cursors the check is called with and the cursors it should give back after a failed read.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function cursorsAfterAFailedRead(): array {
+		return array(
+			'the start'     => array( '', 'live:0' ),
+			'a live cursor' => array( 'live:5', 'live:5' ),
+		);
+	}
+
 	// endregion batch
 
 	// region concurrency
@@ -543,6 +664,25 @@ final class CatchUpTest extends WooCommerceTestCase {
 		$this->bulk = array_merge( $this->bulk, $ids );
 
 		return $ids;
+	}
+
+	/**
+	 * Makes products and three coupons, records them, and removes them from the site, so that they are gone.
+	 *
+	 * @param int $products How many products.
+	 * @return array{products: list<int>, coupons: list<int>} The IDs, lowest first.
+	 */
+	private function makeGoneItems( int $products ): array {
+		global $wpdb;
+		$coupons = array( $this->makeCoupon( '5' ), $this->makeCoupon( '6' ), $this->makeCoupon( '7' ) );
+		$ids     = $this->makeBulk( $products );
+		$this->runAll();
+		$wpdb->query( 'DELETE FROM ' . $wpdb->posts . ' WHERE ID IN (' . implode( ',', array_merge( $ids, $coupons ) ) . ')' );
+
+		return array(
+			'products' => $ids,
+			'coupons'  => $coupons,
+		);
 	}
 
 	/**
