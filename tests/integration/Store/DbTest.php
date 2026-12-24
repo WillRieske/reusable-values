@@ -468,6 +468,73 @@ final class DbTest extends IntegrationTestCase {
 		);
 	}
 
+	/**
+	 * When autocommit is switched on while a transaction is open, isBusy should stay true until the transaction ends.
+	 *
+	 * Method under test: {@see Db::isBusy()}
+	 */
+	public function test_switching_autocommit_on_does_not_end_an_open_transaction(): void {
+		// Arrange.
+		global $wpdb;
+		$db = $this->db;
+
+		// Act.
+		$wpdb->query( 'START TRANSACTION' );
+		$wpdb->query( 'SET autocommit = 1' );
+		$after_set = $db->isBusy();
+		$wpdb->query( 'COMMIT' );
+		$after_commit = $db->isBusy();
+
+		// Assert.
+		$this->assertTrue( $after_set );
+		$this->assertFalse( $after_commit );
+	}
+
+	/**
+	 * When a transaction rolls back to a savepoint, isBusy should stay true until it commits.
+	 *
+	 * Method under test: {@see Db::isBusy()}
+	 */
+	public function test_rolling_back_to_a_savepoint_does_not_end_the_transaction(): void {
+		// Arrange.
+		global $wpdb;
+		$db = $this->db;
+
+		// Act.
+		$wpdb->query( 'START TRANSACTION' );
+		$wpdb->query( 'SAVEPOINT a' );
+		$wpdb->query( 'ROLLBACK TO a' );
+		$after_rollback_to = $db->isBusy();
+		$wpdb->query( 'COMMIT' );
+		$after_commit = $db->isBusy();
+
+		// Assert.
+		$this->assertTrue( $after_rollback_to );
+		$this->assertFalse( $after_commit );
+	}
+
+	/**
+	 * When autocommit is off, a COMMIT should leave isBusy true, because the next statement opens a transaction.
+	 *
+	 * Method under test: {@see Db::isBusy()}
+	 */
+	public function test_a_commit_with_autocommit_off_stays_busy(): void {
+		// Arrange.
+		global $wpdb;
+		$db = $this->db;
+
+		// Act.
+		$wpdb->query( 'SET autocommit = 0' );
+		$wpdb->query( 'COMMIT' );
+		$after_commit = $db->isBusy();
+		$wpdb->query( 'SET autocommit = 1' );
+		$after_on = $db->isBusy();
+
+		// Assert.
+		$this->assertTrue( $after_commit );
+		$this->assertFalse( $after_on );
+	}
+
 	// endregion isBusy
 
 	// region table
@@ -562,6 +629,35 @@ final class DbTest extends IntegrationTestCase {
 			} catch ( DbError ) {
 				++$thrown;
 			}
+		}
+
+		// Assert.
+		$this->assertSame( 3, $thrown );
+	}
+
+	/**
+	 * When WordPress's query returns false without an error message, as it does for a lost connection, rows and single should throw.
+	 *
+	 * Method under test: {@see Db::rows()}
+	 */
+	public function test_a_false_result_without_an_error_message_throws(): void {
+		// Arrange. An empty query makes wpdb::query() return false and leave last_error empty.
+		$db     = $this->db;
+		$thrown = 0;
+		$empty  = static fn(): string => '';
+		add_filter( 'query', $empty, PHP_INT_MAX );
+
+		// Act.
+		try {
+			foreach ( array( 'run', 'rows', 'single' ) as $method ) {
+				try {
+					$db->$method( 'SELECT 1' );
+				} catch ( DbError ) {
+					++$thrown;
+				}
+			}
+		} finally {
+			remove_filter( 'query', $empty, PHP_INT_MAX );
 		}
 
 		// Assert.

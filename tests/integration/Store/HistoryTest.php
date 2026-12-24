@@ -73,17 +73,23 @@ final class HistoryTest extends IntegrationTestCase {
 		$actor = new Actor( 7, 'Pat Example', Route::Admin );
 		$now   = time();
 
-		// Act.
-		$changes = $this->save(
-			$key,
-			array(
-				'type'  => array( null, 'text' ),
-				'value' => array( null, '555' ),
-			),
-			ChangeType::Create,
-			$actor,
-			'first save'
-		);
+		// Act. The site is set far from UTC, so local time used by mistake would show.
+		$zone = get_option( 'timezone_string' );
+		update_option( 'timezone_string', 'America/New_York' );
+		try {
+			$changes = $this->save(
+				$key,
+				array(
+					'type'  => array( null, 'text' ),
+					'value' => array( null, '555' ),
+				),
+				ChangeType::Create,
+				$actor,
+				'first save'
+			);
+		} finally {
+			update_option( 'timezone_string', $zone );
+		}
 		$entries = $this->history->page( new HistoryQuery(), 10 );
 
 		// Assert.

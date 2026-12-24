@@ -275,6 +275,22 @@ final class SchemaTest extends IntegrationTestCase {
 		$this->assertTrue( ( new Schema( $this->db ) )->isReady() );
 	}
 
+	/**
+	 * When a WP-CLI command runs while a table is missing, the table should be created without any permission check.
+	 *
+	 * Method under test: {@see Schema::installIfNeeded()}
+	 */
+	public function test_a_command_line_run_creates_a_missing_table(): void {
+		// Arrange.
+		$this->db->run( 'DROP TABLE %i', $this->db->table( 'history' ) );
+
+		// Act.
+		$this->runWp( 'route.php', array( 'cli' ) );
+
+		// Assert.
+		$this->assertTrue( ( new Schema( $this->db ) )->isReady() );
+	}
+
 	// endregion installIfNeeded
 
 	// region activation

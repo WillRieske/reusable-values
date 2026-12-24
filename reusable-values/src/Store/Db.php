@@ -83,9 +83,10 @@ final class Db {
 		} elseif ( 1 === preg_match( '/^(?:COMMIT|ROLLBACK(?!\s+(?:WORK\s+)?TO\b))\b/i', $start ) ) {
 			$this->otherTransaction = false;
 		} elseif ( 1 === preg_match( '/^SET\s+(?:SESSION\s+)?(?:@@(?:SESSION\.)?)?autocommit\s*=\s*(0|1|ON|OFF|TRUE|FALSE)\b/i', $start, $found ) ) {
+			$wasOff              = $this->autocommitOff;
 			$this->autocommitOff = in_array( strtoupper( $found[1] ), array( '0', 'OFF', 'FALSE' ), true );
-			if ( ! $this->autocommitOff ) {
-				$this->otherTransaction = false; // Switching autocommit on commits.
+			if ( $wasOff && ! $this->autocommitOff ) {
+				$this->otherTransaction = false; // Switching autocommit from off to on commits. With it already on, an open transaction stays open.
 			}
 		}
 		return $query;
@@ -281,14 +282,14 @@ final class Db {
 	public function rows( string $sql, mixed ...$args ): array {
 		$prepared               = $this->prepared( $sql, $args );
 		$this->wpdb->last_error = '';
-		$found                  = $this->quietly( fn() => $this->wpdb->get_results( $prepared, ARRAY_A ) );
-		if ( $this->hasFailed() || ! is_array( $found ) ) {
-			throw new DbError( $this->failure( 'query' ) );
-		}
+		// query(), not get_results(): get_results() hides a false result, which is how a lost connection shows itself.
+		$done = $this->quietly( fn() => $this->wpdb->query( $prepared ) );
+		$this->assertDone( $done, 'query' );
 		$this->assertSameConnection();
 		$rows = array();
-		foreach ( $found as $row ) {
-			$rows[] = array_map( static fn( $value ): ?string => null === $value ? null : (string) $value, (array) $row );
+		foreach ( (array) $this->wpdb->last_result as $row ) {
+			$row    = get_object_vars( (object) $row );
+			$rows[] = array_map( static fn( $value ): ?string => null === $value ? null : (string) $value, $row );
 		}
 		return $rows;
 	}
@@ -304,12 +305,15 @@ final class Db {
 	public function single( string $sql, mixed ...$args ): ?string {
 		$prepared               = $this->prepared( $sql, $args );
 		$this->wpdb->last_error = '';
-		$found                  = $this->quietly( fn() => $this->wpdb->get_var( $prepared ) );
-		if ( $this->hasFailed() ) {
-			throw new DbError( $this->failure( 'query' ) );
-		}
+		$done                   = $this->quietly( fn() => $this->wpdb->query( $prepared ) ); // Not get_var(), which hides a false result.
+		$this->assertDone( $done, 'query' );
 		$this->assertSameConnection();
-		return null === $found ? null : (string) $found;
+		$first = $this->wpdb->last_result[0] ?? null;
+		if ( ! is_object( $first ) ) {
+			return null;
+		}
+		$values = array_values( get_object_vars( $first ) );
+		return ( ! isset( $values[0] ) ) ? null : (string) $values[0];
 	}
 
 	/**
