@@ -1,0 +1,13 @@
+includes:
+	# WordPress core stubs and WP-aware return types (szepeviktor/phpstan-wordpress).
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: 8
+	paths:
+		- reusable-values
+		- tests
+	scanFiles:
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
+	tmpDir: /tmp/phpstan

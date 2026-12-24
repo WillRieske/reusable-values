@@ -1,0 +1,307 @@
+<?php
+/**
+ * Base class for the integration tests: a real WordPress site, a clean slate, and helpers that
+ * run `wp eval-file` scripts as separate processes.
+ *
+ * @package ReusableValues
+ */
+
+declare( strict_types=1 );
+
+namespace ReusableValues\Tests\Integration;
+
+use PHPUnit\Framework\TestCase;
+use WP_Session_Tokens;
+
+/**
+ * Integration tests share one site and one database, so the suite runs serially. Each test
+ * starts with the plugin's tables and options emptied and the test posts removed.
+ */
+abstract class IntegrationTestCase extends TestCase {
+
+	/**
+	 * How long a script may run before it is killed, in seconds.
+	 */
+	private const SCRIPT_SECONDS = 60;
+
+	/**
+	 * The option setup.sh sets: the highest post ID the site had before any test ran.
+	 */
+	private const BASELINE_OPTION = 'rv_test_baseline_post_id';
+
+	/**
+	 * The post types the tests create.
+	 */
+	private const TEST_POST_TYPES = array( 'page', 'post', 'product', 'product_variation', 'shop_coupon', 'wp_block', 'wp_template_part' );
+
+	/**
+	 * The users {@see self::asManager()} created, removed after each test.
+	 *
+	 * @var list<int>
+	 */
+	private array $created_users = array();
+
+	/**
+	 * Start files {@see self::release()} made, removed after each test.
+	 *
+	 * @var list<string>
+	 */
+	private array $start_files = array();
+
+	/**
+	 * Empties the plugin's tables and options, removes the posts earlier tests created, and logs out.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+		global $wpdb;
+
+		foreach ( array( 'reusable_values', 'reusable_values_history', 'reusable_values_items' ) as $table ) {
+			$name = $wpdb->prefix . $table;
+			if ( $name === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $name ) ) ) ) {
+				$wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', $name ) );
+			}
+		}
+
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM %i WHERE option_name LIKE %s AND option_name <> 'reusable_values_db_version'",
+				$wpdb->options,
+				$wpdb->esc_like( 'reusable_values_' ) . '%'
+			)
+		);
+
+		$baseline = (int) get_option( self::BASELINE_OPTION, 0 );
+		if ( $baseline > 0 ) {
+			$types = implode( ',', array_fill( 0, count( self::TEST_POST_TYPES ), '%s' ) );
+			$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM %i WHERE ID > %d AND post_type IN ({$types})", array_merge( array( $wpdb->posts, $baseline ), self::TEST_POST_TYPES ) ) );
+			foreach ( $ids as $id ) {
+				wp_delete_post( (int) $id, true );
+			}
+		}
+
+		wp_cache_flush();
+		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * Logs out and removes what the test made outside the database cleanup.
+	 */
+	protected function tearDown(): void {
+		wp_set_current_user( 0 );
+		if ( array() !== $this->created_users ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+			foreach ( $this->created_users as $id ) {
+				wp_delete_user( $id );
+			}
+			$this->created_users = array();
+		}
+		foreach ( $this->start_files as $file ) {
+			if ( file_exists( $file ) ) {
+				unlink( $file );
+			}
+		}
+		$this->start_files = array();
+		parent::tearDown();
+	}
+
+	/**
+	 * Runs a script with `wp eval-file` to the end and returns what it printed.
+	 *
+	 * The output holds every line the script printed, starting with `ready` from `_common.php`.
+	 *
+	 * @param string                $script The file name inside tests/integration/scripts.
+	 * @param list<string>          $args   Arguments the script reads from `$args`.
+	 * @param array<string, string> $env    Environment values added to this process's own.
+	 */
+	protected function runWp( string $script, array $args = array(), array $env = array() ): string {
+		return $this->finishWp( $this->startWp( $script, $args, $env ) );
+	}
+
+	/**
+	 * Starts a script with `wp eval-file` and returns at once.
+	 *
+	 * Give the result to {@see self::waitForLine()}, {@see self::finishWp()} or both. A script
+	 * that waits on a start file goes on when {@see self::release()} creates it; put its path in
+	 * `$env` as `START_FILE`.
+	 *
+	 * @param string                $script The file name inside tests/integration/scripts.
+	 * @param list<string>          $args   Arguments the script reads from `$args`.
+	 * @param array<string, string> $env    Environment values added to this process's own.
+	 * @return array{process: resource, pipes: array<int, resource>, state: ScriptState}
+	 */
+	protected function startWp( string $script, array $args = array(), array $env = array() ): array {
+		$command = array_merge(
+			array( 'php', '-d', 'memory_limit=512M', '/usr/local/bin/wp', '--allow-root', '--path=/var/www/html', 'eval-file', '/app/tests/integration/scripts/' . $script ),
+			$args
+		);
+
+		$process = proc_open(
+			$command,
+			array(
+				0 => array( 'file', '/dev/null', 'r' ),
+				1 => array( 'pipe', 'w' ),
+				2 => array( 'pipe', 'w' ),
+			),
+			$pipes,
+			null,
+			array_merge( getenv(), $env )
+		);
+		if ( ! is_resource( $process ) ) {
+			$this->fail( "Could not start {$script}." );
+		}
+		stream_set_blocking( $pipes[1], false );
+		stream_set_blocking( $pipes[2], false );
+
+		$state = new ScriptState( $script, microtime( true ) + self::SCRIPT_SECONDS );
+
+		return array(
+			'process' => $process,
+			'pipes'   => $pipes,
+			'state'   => $state,
+		);
+	}
+
+	/**
+	 * Reads a started script's output until it has printed a line that equals `$line`.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 * @param string                                                                    $line   The whole line, without its line break.
+	 * @param int                                                                       $seconds How long to wait.
+	 */
+	protected function waitForLine( array $handle, string $line, int $seconds = 30 ): void {
+		$state    = $handle['state'];
+		$deadline = min( microtime( true ) + $seconds, $state->deadline );
+		while ( true ) {
+			$this->pump( $handle );
+			if ( $this->has_line( $state, $line ) ) {
+				return;
+			}
+			if ( ! proc_get_status( $handle['process'] )['running'] ) {
+				$this->pump( $handle );
+				if ( $this->has_line( $state, $line ) ) {
+					return;
+				}
+				$this->fail( "{$state->script} ended before it printed '{$line}'. Output: {$state->out} Errors: {$state->err}" );
+			}
+			if ( microtime( true ) > $deadline ) {
+				$this->kill( $handle );
+				$this->fail( "{$state->script} did not print '{$line}' in time. Output: {$state->out} Errors: {$state->err}" );
+			}
+			usleep( 5000 );
+		}
+	}
+
+	/**
+	 * Waits for a started script to end, closes it and returns everything it printed.
+	 *
+	 * The script is killed, and the test fails, when it runs for more than 60 seconds in all.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 */
+	protected function finishWp( array $handle ): string {
+		$state = $handle['state'];
+		while ( proc_get_status( $handle['process'] )['running'] ) {
+			if ( microtime( true ) > $state->deadline ) {
+				$this->kill( $handle );
+				$this->fail( "{$state->script} ran for more than " . self::SCRIPT_SECONDS . " seconds. Output: {$state->out} Errors: {$state->err}" );
+			}
+			$this->pump( $handle );
+			usleep( 5000 );
+		}
+		$this->pump( $handle );
+		fclose( $handle['pipes'][1] );
+		fclose( $handle['pipes'][2] );
+		proc_close( $handle['process'] );
+
+		return $state->out;
+	}
+
+	/**
+	 * Lets the scripts that wait on a start file go on, by creating the file.
+	 *
+	 * @param string $start_file The path the scripts got in the environment variable START_FILE.
+	 */
+	protected function release( string $start_file ): void {
+		$this->start_files[] = $start_file;
+		file_put_contents( $start_file, '1' );
+	}
+
+	/**
+	 * Gives the cookies that log a user in for a real HTTP request.
+	 *
+	 * A request to `/wp-admin/` needs the `auth` cookie, and user detection needs the `logged_in`
+	 * cookie. One of them alone gives a redirect to the login page.
+	 *
+	 * @param int $user_id The user to log in.
+	 * @return array<string, string> Cookie name to value.
+	 */
+	protected function cookiesFor( int $user_id ): array {
+		$expiration = time() + HOUR_IN_SECONDS;
+		$token      = WP_Session_Tokens::get_instance( $user_id )->create( $expiration );
+
+		return array(
+			(string) constant( 'AUTH_COOKIE' )      => wp_generate_auth_cookie( $user_id, $expiration, 'auth', $token ),
+			(string) constant( 'LOGGED_IN_COOKIE' ) => wp_generate_auth_cookie( $user_id, $expiration, 'logged_in', $token ),
+		);
+	}
+
+	/**
+	 * Creates an administrator, makes them the current user and returns their ID.
+	 *
+	 * The user is removed after the test.
+	 */
+	protected function asManager(): int {
+		$id = wp_insert_user(
+			array(
+				'user_login' => 'manager_' . wp_generate_password( 8, false ),
+				'user_pass'  => wp_generate_password(),
+				'user_email' => 'manager-' . wp_generate_password( 8, false ) . '@example.test',
+				'role'       => 'administrator',
+			)
+		);
+		$this->assertIsInt( $id );
+		$this->created_users[] = $id;
+		wp_set_current_user( $id );
+
+		return $id;
+	}
+
+	/**
+	 * Makes the current user a visitor who is not logged in.
+	 */
+	protected function asVisitor(): void {
+		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * Tells whether a script's output so far holds a whole line that equals `$line`.
+	 *
+	 * @param ScriptState $state The script's state.
+	 * @param string      $line  The line, without its line break.
+	 */
+	private function has_line( ScriptState $state, string $line ): bool {
+		return str_contains( "\n" . $state->out, "\n" . $line . "\n" );
+	}
+
+	/**
+	 * Moves what a started script has written so far into its saved output.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 */
+	private function pump( array $handle ): void {
+		$handle['state']->out .= (string) stream_get_contents( $handle['pipes'][1] );
+		$handle['state']->err .= (string) stream_get_contents( $handle['pipes'][2] );
+	}
+
+	/**
+	 * Kills a started script and closes it.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 */
+	private function kill( array $handle ): void {
+		proc_terminate( $handle['process'], 9 );
+		fclose( $handle['pipes'][1] );
+		fclose( $handle['pipes'][2] );
+		proc_close( $handle['process'] );
+	}
+}

@@ -1,0 +1,169 @@
+# CI: the same checks as the local gates (.pre-commit-config.yaml), on every push to main and
+# every pull request. Actions are pinned to commit SHAs; the comment gives the version.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP (phpcs, PHPStan, unit and fitness tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the tools image
+        run: docker compose build php
+      - name: Install
+        run: docker compose run --rm -T php composer install --no-interaction --no-progress
+      - name: composer validate and check
+        run: |
+          docker compose run --rm -T php composer validate --no-check-publish
+          docker compose run --rm -T php composer check
+
+  js:
+    name: JavaScript (validation tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Node that ubuntu-latest ships; no setup-node.
+      - run: node --test tests/js/validation.test.js
+
+  lint:
+    name: Lint (pre-commit hooks, commit messages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+      - run: pip install pre-commit==4.6.2 gitlint==0.19.1
+      # The skipped hooks run in their own jobs (PHP, JavaScript, secrets).
+      - name: pre-commit on all files
+        env:
+          SKIP: php,js,gitleaks
+        run: pre-commit run --all-files --show-diff-on-failure
+      - name: gitlint on the new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            range="origin/$BASE_REF..HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            range="$BEFORE..HEAD"
+          else
+            range="HEAD~1..HEAD"
+          fi
+          gitlint --commits "$range"
+
+  integration:
+    name: Integration (real WordPress and WooCommerce)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install
+        run: docker compose run --rm -T php composer install --no-interaction --no-progress
+      - name: Set up the test site
+        run: docker compose run --rm -T cli sh /app/docker/setup.sh
+      - name: Integration suite, WooCommerce active
+        run: docker compose run --rm -T cli php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist
+      - name: Integration suite, WooCommerce deactivated
+        run: docker compose run --rm -T cli sh /app/docker/run-without-woocommerce.sh
+
+  oldest:
+    name: Oldest supported WordPress (6.8) and PHP (8.2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WORDPRESS_IMAGE: wordpress:6.8-php8.2-apache
+      WPCLI_IMAGE: wordpress:cli-2.12.0-php8.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install
+        run: docker compose run --rm -T php composer install --no-interaction --no-progress
+      # WooCommerce 11 needs WordPress 7.0, so the oldest site runs without it.
+      - name: Set up the test site without WooCommerce
+        run: docker compose run --rm -T -e WITH_WOOCOMMERCE=0 cli sh /app/docker/setup.sh
+      - name: Integration suite without the woocommerce group
+        run: docker compose run --rm -T cli php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist --exclude-group woocommerce
+
+  tag:
+    name: Release tag matches the plugin version
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tag matches the Version line in the plugin header
+        run: |
+          header=$(sed -n 's/^ \* Version: *//p' reusable-values/reusable-values.php | head -n 1 | tr -d '[:space:]')
+          if [ -z "$header" ] || [ "${GITHUB_REF_NAME#v}" != "$header" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match the plugin header version '${header}'." >&2
+            exit 1
+          fi
+
+  secrets:
+    # Full-history gitleaks scan on every run. It fails closed: gitleaks exits 0 with no
+    # findings on a folder that is not a repo, so exit 0 counts only with the guards below.
+    name: Secrets (gitleaks, full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"           # bump both values together, in one commit
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+      NO_COLOR: "1"                        # gitleaks colors its log even when redirected
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0                    # full history, every ref the clone has
+      - name: Install pinned gitleaks
+        run: |
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum -c -
+          tar -xzf "$tarball" gitleaks
+          installed=$(./gitleaks version)
+          if [ "$installed" != "${GITLEAKS_VERSION}" ] && [ "$installed" != "v${GITLEAKS_VERSION}" ]; then
+            echo "gitleaks reports ${installed}, pinned ${GITLEAKS_VERSION}." >&2
+            exit 1
+          fi
+      - name: Scan full history
+        run: |
+          git rev-parse --is-inside-work-tree > /dev/null
+          test "$(git rev-list --all --count)" -gt 0
+          ./gitleaks git --redact --no-banner --exit-code 1 . 2> gitleaks.log \
+            || { cat gitleaks.log >&2; exit 1; }
+          cat gitleaks.log >&2
+          # Strip color codes first: in "\e[31mERR\e[0m" no \b falls before ERR.
+          plain=$(sed 's/\x1b\[[0-9;]*m//g' gitleaks.log)
+          if grep -Eq '(^|[[:space:]])(ERR|FTL)([[:space:]]|$)' <<< "$plain"; then
+            echo "gitleaks logged an error; the scan is not trusted." >&2
+            exit 1
+          fi
+          if ! grep -Eq '(^|[[:space:]])[1-9][0-9]* commits scanned' <<< "$plain"; then
+            echo "gitleaks reported no commits scanned; the scan is not trusted." >&2
+            exit 1
+          fi

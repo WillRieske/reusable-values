@@ -1,0 +1,53 @@
+{
+    "name": "reusable-values/development",
+    "description": "Development tooling for the Reusable Values WordPress plugin. The plugin itself is the reusable-values folder.",
+    "type": "project",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.2",
+        "infection/infection": "0.32.6",
+        "php-stubs/woocommerce-stubs": "~11.1.2",
+        "php-stubs/wp-cli-stubs": "^2.11",
+        "phpcompatibility/phpcompatibility-wp": "^2.1.8",
+        "phpstan/phpstan": "^2.2",
+        "phpunit/phpunit": "^11.5",
+        "szepeviktor/phpstan-wordpress": "^2.0",
+        "wp-coding-standards/wpcs": "^3.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "ReusableValues\\": "reusable-values/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ReusableValues\\Tests\\Unit\\": "tests/unit/",
+            "ReusableValues\\Tests\\Fitness\\": "tests/fitness/",
+            "ReusableValues\\Tests\\Integration\\": "tests/integration/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.2.0"
+        },
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "infection/extension-installer": true
+        }
+    },
+    "scripts": {
+        "lint": "phpcs",
+        "analyse": "phpstan analyse --memory-limit=2G",
+        "test": "phpunit",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ],
+        "mutate": "infection --threads=max --min-msi=0"
+    }
+}
