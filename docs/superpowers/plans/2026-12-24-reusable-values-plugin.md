@@ -812,7 +812,7 @@ final class ValueStore {
 
 **Times and users:** `create()` sets `created_at`, `created_by`, `modified_at` and `modified_by`. `update()` and `restoreVersion()` set `modified_at` and `modified_by`. An outside change sets `modified_by` to 0.
 
-- [ ] **Step 1: Write the failing tests** (`ValueStoreTest`). One region per method:
+- [x] **Step 1: Write the failing tests** (`ValueStoreTest`). One region per method:
 
   - `create()`: writes five entries of type `Create`, all from none, in the order of `Fields::ALL`, and the row's version is the last one's ID. Refuses each invalid field, a taken name, and a deleted name with another type (the type comes from `History::lastType()`); accepts a deleted name with the same type. Sets `created_at`, `created_by`, `modified_at` and `modified_by`.
   - `update()`: records only what changed; a save that changes nothing saves nothing, records nothing and keeps the version; a wrong version is refused with `current` set; limits that exclude the value are refused; changing value and limits together is judged by the new limits. For a required value, `update()` ignores the draft's limits, label and description, checks the value against the registration's limits and writes only `value`; a draft with a changed label saves the value and leaves the label. `update()` sets `modified_at` and `modified_by`.
@@ -824,13 +824,13 @@ final class ValueStore {
   - `recordOutsideChanges()` returns the `Change` objects it recorded, and an empty list when the write fails (`not_saved`).
   - A row put back by hand with the same fields but an old version: the next save is not refused with `changed_since`. It gets the version of the latest entry, and the form carries that version.
 
-- [ ] **Step 2: Write `OutsideChangeTest`.** For each of value, type, limits, label and description changed by `$wpdb->update()`: one `OutsideChange` entry with the user unknown, a new version, and nothing on a second check. A row inserted directly gives five entries from none; a row deleted directly gives five to none. A direct change made after a form opened makes the save fail with `changed_since`, and the entry stays. Limits rewritten as `{"max":"100","min":"0"}` record nothing. Every normal operation in turn, followed by a check, records nothing.
+- [x] **Step 2: Write `OutsideChangeTest`.** For each of value, type, limits, label and description changed by `$wpdb->update()`: one `OutsideChange` entry with the user unknown, a new version, and nothing on a second check. A row inserted directly gives five entries from none; a row deleted directly gives five to none. A direct change made after a form opened makes the save fail with `changed_since`, and the entry stays. Limits rewritten as `{"max":"100","min":"0"}` record nothing. Every normal operation in turn, followed by a check, records nothing.
 
-- [ ] **Step 3: Write `ValueStoreConcurrencyTest`** with separate processes: six saves of different values at one version give one saved and five `changed_since`; six simultaneous checks after one direct edit give one entry; two processes saving `a` to contain `b` and `b` to contain `a` give exactly one saved. Repeat each three times. Both scripts (`save-value.php`, `check-values.php`) require `_common.php` (Task 1): it loads WordPress, prints `ready`, and waits for the file named in `START_FILE`. The test starts them with `startWp()`, waits for `ready` from each with `waitForLine()`, and then calls `release()`. The scripts add a `query` filter that sleeps 100 ms before each query that contains `FOR UPDATE` or reads the history table, so the requests overlap.
+- [x] **Step 3: Write `ValueStoreConcurrencyTest`** with separate processes: six saves of different values at one version give one saved and five `changed_since`; six simultaneous checks after one direct edit give one entry; two processes saving `a` to contain `b` and `b` to contain `a` give exactly one saved. Repeat each three times. Both scripts (`save-value.php`, `check-values.php`) require `_common.php` (Task 1): it loads WordPress, prints `ready`, and waits for the file named in `START_FILE`. The test starts them with `startWp()`, waits for `ready` from each with `waitForLine()`, and then calls `release()`. The scripts add a `query` filter that sleeps 100 ms before each query that contains `FOR UPDATE` or reads the history table, so the requests overlap.
 
-- [ ] **Step 4: Run and see them fail.**
+- [x] **Step 4: Run and see them fail.**
 
-- [ ] **Step 5: Write the code.** Every write goes through one method:
+- [x] **Step 5: Write the code.** Every write goes through one method:
 
 ```php
 /**
@@ -883,7 +883,9 @@ private function settle( string $name, Actor $actor ): ?StoredValue {
 
   `WpHtmlCleaner::clean()` is `wp_kses()` with `p, br, strong, b, em, i, ul, ol, li` and `a` with `href, title, target, rel`, protocols `http, https, mailto, tel`. `removesAnything()` reads the input and the cleaned text with `WP_HTML_Tag_Processor::next_token()`. It compares the token types, tag names, closing flags, decoded attributes and decoded text (`get_modifiable_text()`), joining neighboring text tokens. If they are all equal, nothing was removed, so a spelling change such as `&` to `&amp;`, `'` to `&apos;` in an attribute, a lone `>` to `&gt;`, a changed quote style or `<br />` is not "removed". Test samples include an apostrophe in `title`, `&` in `href` and a lone `>`. The text stored is always the cleaner's output, and is stable: cleaning it again changes nothing (property test over 30 samples).
 
-- [ ] **Step 6: Run, see them pass, `composer check`, and commit** `feat: add the value store with version checks and outside-change detection`.
+- [x] **Step 6: Run, see them pass, `composer check`, and commit** `feat: add the value store with version checks and outside-change detection`.
+
+> **As built (`4e965a7`):** diverged — an accepted save that changes nothing returns `saved` true and `changed` false; refusals about the whole request (`changed_since`, `gone`, `required`, `in_use`, `nothing_to_restore`, `not_saved`) are under `form`, type refusals under `type`, `name_taken` under `name`, and `limits_exclude_value` under `limits`; `convertAll()` throws `DbError` when it can't save; an unclosed tag at the end of a text counts as removed HTML; `Validator::trim()` is public; reason: the plan left these keys open, and a silent failed upgrade would later look like an outside change.
 
 ---
 
@@ -946,7 +948,7 @@ final class Access {
 
 `ValueStore::register( Registration $registration, Actor $actor ): Outcome` (added to the class from Task 5) is the only new store method. `IntegrationTestCase::cookiesFor( int $userId ): array` (Task 1) is the helper that logs in real requests. This task uses it. If Task 1 does not have it yet, add it here.
 
-- [ ] **Step 1: Write the failing tests.** `fixtures/register-values.php` is a must-use plugin used in two ways: tests in the same process call `do_action( 'reusable_values_init' )` through `Registry::open()` after adding their own callback; tests that need a real request use `wp_remote_get( 'http://wordpress/…' )` with the fixture copied to `wp-content/mu-plugins/` and removed in `tearDown()`. Tests build their own `Registry` and `Reader` with `new`. Tests that use the global functions call `Plugin::registry()->clear()` and `remove_all_actions( 'reusable_values_init' )` in `tearDown()`.
+- [x] **Step 1: Write the failing tests.** `fixtures/register-values.php` is a must-use plugin used in two ways: tests in the same process call `do_action( 'reusable_values_init' )` through `Registry::open()` after adding their own callback; tests that need a real request use `wp_remote_get( 'http://wordpress/…' )` with the fixture copied to `wp-content/mu-plugins/` and removed in `tearDown()`. Tests build their own `Registry` and `Reader` with `new`. Tests that use the global functions call `Plugin::registry()->clear()` and `remove_all_actions( 'reusable_values_init' )` in `tearDown()`.
 
   Real requests as an administrator or an editor send `IntegrationTestCase::cookiesFor( $userId )` through the `cookies` argument, with `'redirection' => 0`. The helper creates a token with `WP_Session_Tokens::get_instance( $id )->create( time() + HOUR_IN_SECONDS )`. It builds two `WP_Http_Cookie` objects with `wp_generate_auth_cookie( $id, $exp, 'auth', $token )` for `AUTH_COOKIE` and the same call with `'logged_in'` for `LOGGED_IN_COOKIE`. `/wp-admin/` needs the `auth` cookie and user detection needs the `logged_in` cookie. One cookie alone gives a redirect to the login page, and the test then proves nothing.
 
@@ -972,9 +974,9 @@ final class Access {
     - A value deleted with another type isn't created, and an administrator sees a notice. After this refused registration, `failures()` holds the name and the code `type_differs_from_deleted`. A write that fails holds `not_saved`.
   - `reusable_values_changed` fires once per request after everything is saved. A registered value is saved as 10, then changed to 20 with `ValueStore::update()`. The listener reads the value with `reusable_values_get()` and must see 20, not the default and not 10.
 
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
 
-- [ ] **Step 3: Write the code.** `Registry::open()` runs on `init` at priority 5:
+- [x] **Step 3: Write the code.** `Registry::open()` runs on `init` at priority 5:
 
 ```php
 public function open(): void {
@@ -1001,7 +1003,9 @@ Log::event( 'value_unusable', array( 'name' => $name, 'problem' => $code ) );
 
   `Log::event()` writes `error_log( 'reusable_values ' . wp_json_encode( … ) )` with its one `phpcs:ignore`, so this task adds no ignore of its own.
 
-- [ ] **Step 4: Run, see them pass, `composer check`, and commit** `feat: let other plugins register and read values`.
+- [x] **Step 4: Run, see them pass, `composer check`, and commit** `feat: let other plugins register and read values`.
+
+> **As built (`48a256a`):** diverged — adds `Registry::register()` and `Reader::native()` for the two public functions; an unknown settings key is refused with a developer warning; `Sync::failures()` can also hold `type_fixed`; its hook-up to the notices moves to Task 11; reason: the public functions need them, and the notices don't exist yet.
 
 ---
 
@@ -1024,7 +1028,7 @@ Log::event( 'value_unusable', array( 'name' => $name, 'problem' => $code ) );
   - `Warning::html( string $message ): string`. It applies `esc_html()` to `$message`, so callers pass plain text. It returns an empty string for people who can't manage values, otherwise `<span class="reusable-values-warning" role="note">…</span>`.
   - `public static ValueRenderer::plain( Type $type, string $stored ): string`, the text people see in tables and the history (`8–10` for a range). For formatted text it replaces `<br>`, `</p>` and `</li>` with a space, calls `wp_strip_all_tags()`, decodes with `html_entity_decode( $t, ENT_QUOTES | ENT_HTML5, 'UTF-8' )`, collapses white space and trims. Callers escape the result with `esc_html()`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   - Every type through `do_shortcode()`, including a range (`8–10`, and `10` when equal) and escaping of `<b>` in short text.
   - `link="yes"` for email (`mailto:`) and web link, with and without `text`; ignored for other types.
@@ -1037,9 +1041,9 @@ Log::event( 'value_unusable', array( 'name' => $name, 'problem' => $code ) );
   - Works in post content, a text widget, a block widget and a product description (through `the_content`, `widget_text_content`, `widget_block_content` and `woocommerce_short_description`).
   - Probe: a legacy text widget (option `widget_text` with `filter` false) that holds the shortcode. Render it with `the_widget( 'WP_Widget_Text', … )` and record whether the value shows.
 
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
 
-- [ ] **Step 3: Write the code.** Formatted text:
+- [x] **Step 3: Write the code.** Formatted text:
 
 ```php
 private function formatted( string $stored ): string {
@@ -1062,9 +1066,11 @@ private static function withoutBrackets( string $html ): string {
 
   `withIncluded()` replaces each `ShortcodeText::find()` result with `render()`, working from the last to the first so offsets stay right. `render()` keeps a stack of names being rendered and returns `''` (plus a warning for managers) for a repeat. Every type's output, including a link's `href`, goes through `withoutBrackets()`. Email output is not obfuscated. Warning messages are plain text: `Warning::html()` escapes them, so the code never calls `esc_html()` on a message first.
 
-- [ ] **Step 4: Settle the legacy text widget.** If the probe shows the value, core's legacy text widget runs the shortcode. Then delete "or old-style text widgets" from the sentence at the end of the spec's **Where the shortcode works** section (the line that starts "or old-style text widgets"), and keep the rest of the sentence correct. Task 11's help text then does not mention them. If the probe shows nothing, leave the spec as it is and keep the probe as a test that documents it.
+- [x] **Step 4: Settle the legacy text widget.** If the probe shows the value, core's legacy text widget runs the shortcode. Then delete "or old-style text widgets" from the sentence at the end of the spec's **Where the shortcode works** section (the line that starts "or old-style text widgets"), and keep the rest of the sentence correct. Task 11's help text then does not mention them. If the probe shows nothing, leave the spec as it is and keep the probe as a test that documents it.
 
-- [ ] **Step 5: Run, see them pass, `composer check`, and commit** `feat: add the reusable_value shortcode`.
+- [x] **Step 5: Run, see them pass, `composer check`, and commit** `feat: add the reusable_value shortcode`.
+
+> **As built (`811d05a`):** diverged — brackets are encoded as `&#x5B;` and `&#x5D;`, not `&#91;` and `&#93;`; a web link with brackets can't be stored, so that case is tested on the renderer directly; the old-style text widget works, so the spec no longer lists it as an exception; reason: WordPress decodes `&#91;` at the end of every `do_shortcode()` call, so a second call would have run the shortcode.
 
 ---
 
@@ -1745,3 +1751,6 @@ Format rules:
 | 2 | `fa110cf` | `InvalidLimits` has `$reason` instead of `$code`; formatted text is stored trimmed after cleaning; `Limits::fromArray()` refuses any key that doesn't suit the type; reason: PHP can't redeclare `Exception::$code` as a readonly string, and untrimmed cleaner output would make `isStorable()` disagree with `check()`. |
 | 3 | `2dc7f19` | `range_below` also refuses a leading zero and more than 15 digits; `names()` skips a shortcode with an empty name; a control character in a Task 2 test label was replaced and tests were added to Task 2's files; reason: these match the whole-number rule, and the mutation run needed valid coverage XML and found real gaps. Mutation run: 16 survivors, all equivalent, in `docs/mutation-survivors.md`. |
 | 4 | `de6c37f` | `Db` checks the connection number after every call too, and its reads use `query()` so that a lost connection raises `DbError`; `isBusy()` also covers autocommit switched off; `onCommit()` runs at once outside a transaction; `HistoryQuery::$types` holds enum cases; `latestOf()` has a key for every requested item; `History` builds its own variable-length placeholder lists; `RouteDetector` has its own tests; reason: WordPress reconnects inside its own call, and hides a failed read from `get_results()`. |
+| 5 | `4e965a7` | an accepted save that changes nothing returns `saved` true and `changed` false; refusals about the whole request (`changed_since`, `gone`, `required`, `in_use`, `nothing_to_restore`, `not_saved`) are under `form`, type refusals under `type`, `name_taken` under `name`, and `limits_exclude_value` under `limits`; `convertAll()` throws `DbError` when it can't save; an unclosed tag at the end of a text counts as removed HTML; `Validator::trim()` is public; reason: the plan left these keys open, and a silent failed upgrade would later look like an outside change. |
+| 6 | `48a256a` | adds `Registry::register()` and `Reader::native()` for the two public functions; an unknown settings key is refused with a developer warning; `Sync::failures()` can also hold `type_fixed`; its hook-up to the notices moves to Task 11; reason: the public functions need them, and the notices don't exist yet. |
+| 7 | `811d05a` | brackets are encoded as `&#x5B;` and `&#x5D;`, not `&#91;` and `&#93;`; a web link with brackets can't be stored, so that case is tested on the renderer directly; the old-style text widget works, so the spec no longer lists it as an exception; reason: WordPress decodes `&#91;` at the end of every `do_shortcode()` call, so a second call would have run the shortcode. |
