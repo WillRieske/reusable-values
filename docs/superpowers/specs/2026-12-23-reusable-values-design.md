@@ -260,7 +260,8 @@ Each value also stores its own created time, created-by user, modified time and 
 - **One request at a time writes to an item.** Every check, write and recording first locks the item,
   then reads its latest entry, and holds the lock until its own entries are saved. Several items are
   locked in a fixed order, so two requests can't block each other for good. The database frees the
-  lock if a request dies.
+  lock if a request dies. If the item's row can't be created or locked, nothing is written: locking a
+  row that doesn't exist protects nothing.
 - **Outside changes are found and recorded,** as described below.
 - **Nothing is ever pruned.** There is no button, setting or function to edit or remove entries.
   Someone with direct database access still could, and the help says so.
@@ -348,7 +349,9 @@ save is written, so its first change keeps the old price. The edit screen saves 
 through WordPress before WooCommerce saves the rest, so this happens ahead of whichever comes first.
 For a scheduled publication, WordPress supplies the old status with its announcement. A newly created
 item has no old values: its first saved values are its baseline. The blank placeholder WordPress
-makes when someone opens the Add New screen (`auto-draft`) isn't recorded.
+makes when someone opens the Add New screen (`auto-draft`) isn't recorded. An item that was a
+placeholder when the request began counts as new until the request ends, because WordPress publishes
+it before WooCommerce saves its price.
 
 **Two people saving the same item at the same moment** can still be recorded as one change, under
 either name, because each request looks only when it ends. The last price is always right. This is
@@ -359,7 +362,17 @@ Waiting until the end matters. At least one bulk-edit plugin saves a placeholder
 fill the history with prices that were never real.
 
 Unlike the plugin's own values, a failure here must never block a WooCommerce save. It is logged,
-and the catch-up check records the change later.
+and the catch-up check records the change later. That includes waiting for a lock:
+
+- Before the save, the plugin tries once for each item and waits at most one second. If it can't get
+  the lock, it keeps the old values in memory and records them at the end of the request.
+- At the end of the request it waits at most three seconds.
+- It then puts back the database connection's own waiting time, because WooCommerce uses the same
+  connection.
+
+If another request held the lock all that time, an item with no history would lose its old values, and
+any item would lose the person's name. Locks are held only while entries are written, so this is
+accepted.
 
 ### Catch-up check
 
@@ -534,7 +547,8 @@ This plugin contains no site's name, values or rules.
     records both the old and new values, for a product, a variation and a coupon - a scheduled
     publication is recorded, a new product has no blank first entry, and a change to a
     variation adds no price entry for its parent
-  - WooCommerce saves still succeed when the history can't be written
+  - WooCommerce saves still succeed when the history can't be written, and wait no more than about a
+    second before the save when another request holds the item's lock
 - **Browser tests** for blocked invalid input, the delete popup (including Cancel and Escape), the help link, and use by keyboard.
 - **Security tests** for permissions, form tokens, escaping, and coupon codes never appearing in
   public output or in backups.
@@ -557,12 +571,21 @@ under **Recording changes**.
 | Shortcodes work in page builders, widgets and products | Mostly: see **Where the shortcode works** |
 | The usage search is fast enough | About 1 second for 5,000 posts of 20 KB, and 5 to 6 seconds for 20,000. The design now loads the list after the screen opens. |
 
-Recording an item's old values just before its first save was added afterwards. WooCommerce announces
-that moment with `woocommerce_before_product_object_save` for products and variations. Coupons have no
-announcement of their own: they use `woocommerce_before_data_object_save`, which other WooCommerce
-data uses too, so the plugin must check that the item is a coupon. This was read in the 11.1 source.
-It hasn't been run yet, and neither have the locks or the five-minute wait. All three must be tried on
-the throwaway site before the plan is written.
+A second run the same day used an empty site with the same versions (WordPress 7.1.2, WooCommerce
+11.1.2, PHP 8.4, MariaDB 10.11) and a prototype of the recording rules. The lock and waiting rules
+were also run with the rule switched off, and failed as expected.
+
+| Assumption | Result |
+|---|---|
+| An item's old values can be recorded just before its first save | Yes, for products, variations and coupons: the edit screen's save, code, REST, trashing, deleting, a scheduled publication and the start of a sale |
+| Which announcement comes before a save | `woocommerce_before_product_object_save` for products and variations. Coupons use `woocommerce_before_data_object_save`, which other WooCommerce data uses too, so the plugin must check that the item is a coupon. A hook named for coupons never runs, and the old amount was lost. |
+| A new product has no blank first entry | Not at first: WordPress publishes the placeholder before WooCommerce saves the price. The design now treats it as new for the whole request. |
+| The lock stops duplicates | Yes: 8 requests finding the same change recorded it once in each of 3 rounds, against 8 times in each round without the lock. An outside change found by 6 requests was recorded once, against 6 times. |
+| Two people can't both save over the same version | Yes: of 6 saves at once, 1 was accepted and 5 refused. All 6 were accepted without the lock. |
+| The lock is freed if a request is killed | Yes, at once |
+| Locking several items in a fixed order avoids a deadlock | Yes. Locking them in opposite orders caused one. |
+| A held lock doesn't hold up a WooCommerce save | Not at first: a save waited 7 seconds. With the limits now in the design it waited about 1 second, and the old price was still recorded. |
+| The five-minute wait keeps the person's name | Yes. Without it, the catch-up check recorded the change as "unknown". A direct edit during the wait was found afterwards. |
 
 The admin saves called WooCommerce's own save functions rather than clicking through a browser. The
 browser tests cover that.
