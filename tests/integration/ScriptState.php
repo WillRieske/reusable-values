@@ -29,6 +29,13 @@ final class ScriptState {
 	public string $err = '';
 
 	/**
+	 * The script's exit status, once it has ended and the status was seen; null before that.
+	 *
+	 * @var int|null
+	 */
+	public ?int $exit_code = null;
+
+	/**
 	 * Creates the state of a script that is allowed to run until a deadline.
 	 *
 	 * @param string $script   The script's file name, for failure messages.

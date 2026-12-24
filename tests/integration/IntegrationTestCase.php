@@ -71,12 +71,13 @@ abstract class IntegrationTestCase extends TestCase {
 		);
 
 		$baseline = (int) get_option( self::BASELINE_OPTION, 0 );
-		if ( $baseline > 0 ) {
-			$types = implode( ',', array_fill( 0, count( self::TEST_POST_TYPES ), '%s' ) );
-			$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM %i WHERE ID > %d AND post_type IN ({$types})", array_merge( array( $wpdb->posts, $baseline ), self::TEST_POST_TYPES ) ) );
-			foreach ( $ids as $id ) {
-				wp_delete_post( (int) $id, true );
-			}
+		if ( $baseline <= 0 ) {
+			$this->fail( self::BASELINE_OPTION . ' is missing, so test posts cannot be cleaned up; run docker/setup.sh.' );
+		}
+		$types = implode( ',', array_fill( 0, count( self::TEST_POST_TYPES ), '%s' ) );
+		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM %i WHERE ID > %d AND post_type IN ({$types})", array_merge( array( $wpdb->posts, $baseline ), self::TEST_POST_TYPES ) ) );
+		foreach ( $ids as $id ) {
+			wp_delete_post( (int) $id, true );
 		}
 
 		wp_cache_flush();
@@ -176,7 +177,7 @@ abstract class IntegrationTestCase extends TestCase {
 			if ( $this->has_line( $state, $line ) ) {
 				return;
 			}
-			if ( ! proc_get_status( $handle['process'] )['running'] ) {
+			if ( ! $this->is_running( $handle ) ) {
 				$this->pump( $handle );
 				if ( $this->has_line( $state, $line ) ) {
 					return;
@@ -200,7 +201,7 @@ abstract class IntegrationTestCase extends TestCase {
 	 */
 	protected function finishWp( array $handle ): string {
 		$state = $handle['state'];
-		while ( proc_get_status( $handle['process'] )['running'] ) {
+		while ( $this->is_running( $handle ) ) {
 			if ( microtime( true ) > $state->deadline ) {
 				$this->kill( $handle );
 				$this->fail( "{$state->script} ran for more than " . self::SCRIPT_SECONDS . " seconds. Output: {$state->out} Errors: {$state->err}" );
@@ -214,6 +215,38 @@ abstract class IntegrationTestCase extends TestCase {
 		proc_close( $handle['process'] );
 
 		return $state->out;
+	}
+
+	/**
+	 * Gives what a started script has printed to standard output so far, without waiting.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 */
+	protected function outputSoFar( array $handle ): string {
+		$this->pump( $handle );
+
+		return $handle['state']->out;
+	}
+
+	/**
+	 * Gives what a script printed to standard error, for failure messages.
+	 *
+	 * {@see self::finishWp()} returns only standard output, so a PHP fatal error or an early exit shows up
+	 * as a content mismatch; add this text to the assertion message to see the cause.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 */
+	protected function errorsOf( array $handle ): string {
+		return $handle['state']->err;
+	}
+
+	/**
+	 * Gives the exit status of a script that {@see self::finishWp()} has waited for, or null when it is not known.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 */
+	protected function exitCodeOf( array $handle ): ?int {
+		return $handle['state']->exit_code;
 	}
 
 	/**
@@ -271,6 +304,22 @@ abstract class IntegrationTestCase extends TestCase {
 	 */
 	protected function asVisitor(): void {
 		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * Tells whether a started script is still running, and keeps its exit status when it has ended.
+	 *
+	 * PHP reports a process's exit status only on the first check after it ends, so it is saved here.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 */
+	private function is_running( array $handle ): bool {
+		$status = proc_get_status( $handle['process'] );
+		if ( ! $status['running'] && null === $handle['state']->exit_code && -1 !== $status['exitcode'] ) {
+			$handle['state']->exit_code = $status['exitcode'];
+		}
+
+		return $status['running'];
 	}
 
 	/**

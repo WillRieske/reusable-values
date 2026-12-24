@@ -87,6 +87,10 @@ use Stringable as Text;
 
 final class Fine implements \Stringable {
 	public function __construct( private Other $other ) {}
+	public static function make(): static { return new static(); }
+	public function copy(): self { return new self( $this->other ); }
+	public function sibling(): Limits { return new Limits( 1 ); }
+	public function nested(): Sub\Limits { return new Sub\Limits( 1 ); }
 	public function value( string $in ): string {
 		$this->other->go();
 		self::helper();
@@ -111,6 +115,33 @@ PHP;
 	}
 
 	/**
+	 * When a snippet names a class that no one has loaded, the detector should not load it.
+	 *
+	 * Rule under test: the detector behind {@see self::test_the_core_is_pure()} never autoloads, because a plugin
+	 * file that exits when WordPress is missing would end the whole test run with a passing exit code.
+	 */
+	public function test_the_core_detector_never_autoloads(): void {
+		// Arrange.
+		$loaded   = array();
+		$autoload = static function ( string $class_name ) use ( &$loaded ): void {
+			$loaded[] = $class_name;
+		};
+		spl_autoload_register( $autoload );
+		$code = "<?php\nnamespace ReusableValues\\Core;\nuse ReusableValues\\Store\\NeverLoaded;\nfinal class A { function f() { return new \\ReusableValues\\Store\\AlsoNeverLoaded(); } }";
+
+		// Act.
+		try {
+			$violations = self::core_violations( $code );
+		} finally {
+			spl_autoload_unregister( $autoload );
+		}
+
+		// Assert.
+		$this->assertCount( 2, $violations );
+		$this->assertSame( array(), $loaded );
+	}
+
+	/**
 	 * Gives snippets that each break one rule of the core.
 	 *
 	 * @return array<string, array{string}>
@@ -119,6 +150,7 @@ PHP;
 		return array(
 			'WordPress function'          => array( "<?php\nnamespace ReusableValues\\Core;\nfinal class A { function f() { return esc_html( 'x' ); } }" ),
 			'fully qualified WordPress'   => array( "<?php\nnamespace ReusableValues\\Core;\nfinal class A { function f() { return \\wp_json_encode( 1 ); } }" ),
+			'the globals array'           => array( "<?php\nnamespace ReusableValues\\Core;\nfinal class A { function f() { return \$GLOBALS['wpdb']; } }" ),
 			'the database global'         => array( "<?php\nnamespace ReusableValues\\Core;\nfinal class A { function f() { return \$wpdb; } }" ),
 			'a global statement'          => array( "<?php\nnamespace ReusableValues\\Core;\nfinal class A { function f() { global \$x; } }" ),
 			'a class from another folder' => array( "<?php\nnamespace ReusableValues\\Core;\nuse ReusableValues\\Store\\Db;\nfinal class A {}" ),
@@ -265,6 +297,8 @@ PHP;
 
 			if ( $token->is( T_VARIABLE ) && '$wpdb' === $token->text ) {
 				$violations[] = $where . 'uses $wpdb';
+			} elseif ( $token->is( T_VARIABLE ) && '$GLOBALS' === $token->text ) {
+				$violations[] = $where . 'uses $GLOBALS';
 			} elseif ( $token->is( T_GLOBAL ) ) {
 				$violations[] = $where . 'uses global';
 			} elseif ( $token->is( T_NAMESPACE ) && null !== $next && $next->is( $names ) ) {
@@ -290,7 +324,9 @@ PHP;
 					}
 				}
 			} elseif ( $token->is( $names ) && null !== $prev && $prev->is( T_NEW ) ) {
-				if ( ! self::core_allows( $token->text, 'class', $internal_functions ) ) {
+				// An unqualified or relative name after `new` is `self`, a sibling or an import, so it
+				// stays inside the namespace and imports are checked above. Only `\Name` can escape.
+				if ( $token->is( T_NAME_FULLY_QUALIFIED ) && ! self::core_allows( $token->text, 'class', $internal_functions ) ) {
 					$violations[] = $where . 'creates ' . $token->text;
 				}
 			} elseif ( $token->is( $names ) && null !== $next && $next->is( '(' ) ) {
@@ -331,7 +367,9 @@ PHP;
 		if ( defined( $name ) ) {
 			return true;
 		}
-		if ( class_exists( $name ) || interface_exists( $name ) || enum_exists( $name ) ) {
+		// Never autoload: loading a plugin class runs its file, and a file that calls exit() would end the whole
+		// test run silently. PHP's own classes are all declared at startup, so this finds every one of them.
+		if ( class_exists( $name, false ) || interface_exists( $name, false ) || enum_exists( $name, false ) ) {
 			return ( new ReflectionClass( $name ) )->isInternal();
 		}
 		return false;

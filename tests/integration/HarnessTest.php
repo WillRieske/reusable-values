@@ -46,11 +46,13 @@ final class HarnessTest extends IntegrationTestCase {
 		// Act.
 		$this->waitForLine( $handle, 'ready' );
 		usleep( 300000 );
+		$before = $this->outputSoFar( $handle );
 		$this->release( $start_file );
 		$output = $this->finishWp( $handle );
 
 		// Assert.
-		$this->assertSame( "ready\nargs=x\nenv=\ndone\n", $output );
+		$this->assertSame( "ready\n", $before, 'The script went on before the start file existed.' );
+		$this->assertSame( "ready\nargs=x\nenv=\ndone\n", $output, $this->errorsOf( $handle ) );
 		$this->assertFileExists( $start_file );
 	}
 
@@ -60,14 +62,34 @@ final class HarnessTest extends IntegrationTestCase {
 	 * Method under test: {@see IntegrationTestCase::startWp()}
 	 */
 	public function test_the_script_pauses_before_it_finishes(): void {
-		// Arrange.
-		$started = microtime( true );
+		// Arrange: the script prints its own clock after its work and again after the shutdown pause.
+		$env = array( 'HARNESS_TIMING' => '1' );
 
 		// Act.
-		$this->runWp( 'harness-echo.php', array(), array( 'PAUSE_BEFORE_FINISH' => '1.5' ) );
+		$with    = $this->runWp( 'harness-echo.php', array(), $env + array( 'PAUSE_BEFORE_FINISH' => '1.5' ) );
+		$without = $this->runWp( 'harness-echo.php', array(), $env );
 
 		// Assert.
-		$this->assertGreaterThanOrEqual( 1.5, microtime( true ) - $started );
+		$this->assertGreaterThanOrEqual( 1.5, $this->secondsBetweenMarks( $with ) );
+		$this->assertLessThan( 1.0, $this->secondsBetweenMarks( $without ) );
+	}
+
+	/**
+	 * When a script fails, finishWp should still return its output, and the errors and exit status should be readable.
+	 *
+	 * Method under test: {@see IntegrationTestCase::errorsOf()}
+	 */
+	public function test_a_failing_script_shows_its_errors_and_exit_status(): void {
+		// Arrange.
+		$handle = $this->startWp( 'harness-fail.php' );
+
+		// Act.
+		$output = $this->finishWp( $handle );
+
+		// Assert.
+		$this->assertSame( "ready\n", $output );
+		$this->assertStringContainsString( 'boom', $this->errorsOf( $handle ) );
+		$this->assertSame( 4, $this->exitCodeOf( $handle ) );
 	}
 
 	// endregion startWp, waitForLine, release and finishWp
@@ -131,4 +153,16 @@ final class HarnessTest extends IntegrationTestCase {
 	}
 
 	// endregion cookiesFor and asManager
+
+	/**
+	 * Gives the time between the `work` and `end` lines of harness-echo.php's timing output.
+	 *
+	 * @param string $output What the script printed with HARNESS_TIMING set.
+	 */
+	private function secondsBetweenMarks( string $output ): float {
+		$this->assertSame( 1, preg_match( '/^work=([\d.]+)$/m', $output, $work ), $output );
+		$this->assertSame( 1, preg_match( '/^end=([\d.]+)$/m', $output, $end ), $output );
+
+		return (float) ( $end[1] ?? 0 ) - (float) ( $work[1] ?? 0 );
+	}
 }

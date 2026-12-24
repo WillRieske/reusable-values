@@ -15,3 +15,15 @@ require __DIR__ . '/_common.php';
 fwrite( STDOUT, 'args=' . implode( ',', $args ) . "\n" );
 fwrite( STDOUT, 'env=' . getenv( 'HARNESS_VALUE' ) . "\n" );
 fwrite( STDOUT, "done\n" );
+
+if ( '' !== (string) getenv( 'HARNESS_TIMING' ) ) {
+	// Priority 2 runs after the pause that _common.php adds at priority 1.
+	fwrite( STDOUT, 'work=' . sprintf( '%.3f', microtime( true ) ) . "\n" );
+	add_action(
+		'shutdown',
+		static function (): void {
+			fwrite( STDOUT, 'end=' . sprintf( '%.3f', microtime( true ) ) . "\n" );
+		},
+		2
+	);
+}
