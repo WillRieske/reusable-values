@@ -63,7 +63,9 @@ final class ValidatorTest extends TestCase {
 		$data = array();
 		foreach ( $rows as $index => $row ) {
 			$shown = is_array( $row['input'] ) ? implode( ' | ', $row['input'] ) : $row['input'];
-			$data[ $index . ': ' . $row['type'] . ' ' . substr( $shown, 0, 40 ) ] = array( $row );
+			// Control characters in a data set name would make the coverage XML invalid.
+			$label = (string) preg_replace( '/[^\x20-\x7e]/', '?', substr( $shown, 0, 40 ) );
+			$data[ $index . ': ' . $row['type'] . ' ' . $label ] = array( $row );
 		}
 		return $data;
 	}
@@ -352,25 +354,48 @@ final class ValidatorTest extends TestCase {
 	 */
 	public static function provide_unsuitable_values(): array {
 		return array(
-			'a number as text'         => array( Type::WholeNumber, '10' ),
-			'a number as a float'      => array( Type::WholeNumber, 10.0 ),
-			'a number as null'         => array( Type::WholeNumber, null ),
-			'a range of three'         => array( Type::NumberRange, array( 1, 2, 3 ) ),
-			'a range of one'           => array( Type::NumberRange, array( 1 ) ),
-			'a range of texts'         => array( Type::NumberRange, array( '1', '2' ) ),
-			'a range with named keys'  => array(
+			'a number as text'          => array( Type::WholeNumber, '10' ),
+			'a number as a float'       => array( Type::WholeNumber, 10.0 ),
+			'a number as null'          => array( Type::WholeNumber, null ),
+			'a range of three'          => array( Type::NumberRange, array( 1, 2, 3 ) ),
+			'a range of one'            => array( Type::NumberRange, array( 1 ) ),
+			'a range of texts'          => array( Type::NumberRange, array( '1', '2' ) ),
+			'a range with a text end'   => array( Type::NumberRange, array( 1, '2' ) ),
+			'a range with a text start' => array( Type::NumberRange, array( '1', 2 ) ),
+			'a range with named keys'   => array(
 				Type::NumberRange,
 				array(
 					'from' => 1,
 					'to'   => 2,
 				),
 			),
-			'a range that is a number' => array( Type::NumberRange, 5 ),
-			'short text as a number'   => array( Type::ShortText, 5 ),
-			'formatted text as null'   => array( Type::FormattedText, null ),
-			'an email as a list'       => array( Type::Email, array( 'a@example.org' ) ),
-			'a web link as a boolean'  => array( Type::WebLink, true ),
+			'a range that is a number'  => array( Type::NumberRange, 5 ),
+			'short text as a number'    => array( Type::ShortText, 5 ),
+			'formatted text as null'    => array( Type::FormattedText, null ),
+			'an email as a list'        => array( Type::Email, array( 'a@example.org' ) ),
+			'a web link as a boolean'   => array( Type::WebLink, true ),
 		);
+	}
+
+	/**
+	 * When a PHP value does not suit the type, fromNative should say which type in the message.
+	 *
+	 * Method under test: {@see Validator::fromNative()}
+	 */
+	public function test_from_native_names_the_type_in_its_message(): void {
+		// Arrange.
+		$validator = new Validator( self::passthrough() );
+		$message   = '';
+
+		// Act.
+		try {
+			$validator->fromNative( Type::Email, 5 );
+		} catch ( \InvalidArgumentException $e ) {
+			$message = $e->getMessage();
+		}
+
+		// Assert.
+		$this->assertSame( 'The PHP value does not suit the type email.', $message );
 	}
 
 	// endregion fromNative

@@ -155,6 +155,7 @@ final class LimitsTest extends TestCase {
 		$this->assertInstanceOf( InvalidLimits::class, $caught );
 		$this->assertInstanceOf( \InvalidArgumentException::class, $caught );
 		$this->assertSame( array( $code, $field ), array( $caught->reason, $caught->field ) );
+		$this->assertSame( $code . ': ' . $field, $caught->getMessage() );
 	}
 
 	/**
@@ -300,6 +301,7 @@ final class LimitsTest extends TestCase {
 			'spacing'                    => array( '{"min":0}', '{ "min" : 0 }', true ),
 			'same text'                  => array( '{}', '{}', true ),
 			'different value'            => array( '{"min":0}', '{"min":1}', false ),
+			'only a later limit differs' => array( '{"max":5,"min":0}', '{"max":5,"min":1}', false ),
 			'a limit and none'           => array( '{"min":0}', '{}', false ),
 			'empty object and list'      => array( '{}', '[]', false ),
 			'same damaged text'          => array( '{"min":', '{"min":', true ),
