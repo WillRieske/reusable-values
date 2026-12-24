@@ -770,7 +770,7 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
-	 * When the restore form is shown for a value with entity-like text, it should show the typed characters in both values, and keep the reason as typed.
+	 * When the restore form is shown for a value with entity-like text, it should show the typed characters in both values.
 	 *
 	 * Method under test: {@see HistoryTab::render()}
 	 */
@@ -909,7 +909,7 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
-	 * When someone else saved the value after the form was made, the restore should be refused with the message, and the form shown again.
+	 * When someone else saved the value after the form was made, the restore should be refused with the message, and the form shown again with the reason as typed.
 	 *
 	 * Method under test: {@see HistoryTab::handle()}
 	 */
@@ -920,11 +920,13 @@ final class HistoryTabTest extends AdminTestCase {
 		$entry   = $this->earlierValueEntry( 'phone', '555 0100' );
 		$version = (string) Plugin::store()->find( 'phone' )?->version;
 		$this->changeValue( 'phone', '555 0300' );
-		$post = $this->form(
+		$reason = 'Tom &amp; Jo &#91;x&#93;';
+		$post   = $this->form(
 			'restore',
 			array(
 				'rv_entry'   => (string) $entry,
 				'rv_version' => $version,
+				'rv_reason'  => $reason,
 			)
 		);
 
@@ -935,6 +937,7 @@ final class HistoryTabTest extends AdminTestCase {
 		$path = $this->xpath( $html );
 		$this->assertStringContainsString( 'Someone else saved this value after you opened it', (string) $this->textAt( $path, '//div[contains(@class,"notice-error")]' ) );
 		$this->assertSame( '555 0300', $this->textAt( $path, '//td[contains(@class,"rv-current-value")]' ) );
+		$this->assertSame( $reason, $this->attributeAt( $path, '//input[@name="rv_reason"]', 'value' ) );
 		Plugin::store()->forget();
 		$this->assertSame( '555 0300', Plugin::store()->find( 'phone' )?->value );
 	}
