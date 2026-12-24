@@ -176,7 +176,7 @@ final class Messages {
 			'backup_wrong_types'        => __( 'The file is not a whole backup file: a part of it holds the wrong kind of data.', 'reusable-values' ),
 			'backup_duplicate'          => __( 'The file lists the same value name more than once, so it cannot be trusted.', 'reusable-values' ),
 			'backup_too_big'            => __( 'The file is too big to restore. The most this plugin reads is 32 MB.', 'reusable-values' ),
-			'backup_expired'            => __( 'This preview expired or was already used, so you need to ask for the file again: choose it and select Show preview.', 'reusable-values' ),
+			'backup_expired'            => __( 'This preview expired or was already used, so you need to ask for the file again: choose it and select Show the preview.', 'reusable-values' ),
 			'backup_changed'            => __( 'Values changed after the preview was made, so nothing was restored. Check the new preview below, then restore again.', 'reusable-values' ),
 			'upload_none'               => __( 'Choose a backup file first.', 'reusable-values' ),
 			'upload_too_large'          => __( 'The file is larger than this server accepts. The limit is {limit}.', 'reusable-values' ),

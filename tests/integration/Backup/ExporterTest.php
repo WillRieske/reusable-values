@@ -18,6 +18,7 @@ use ReusableValues\Source\Source;
 use ReusableValues\Source\Sources;
 use ReusableValues\Source\ValueSource;
 use ReusableValues\Store\Db;
+use ReusableValues\Store\DbError;
 use ReusableValues\Store\ItemKey;
 use ReusableValues\Tests\Integration\Admin\AdminTestCase;
 use ReusableValues\Tests\Integration\Admin\HistoryFixtures;
@@ -335,6 +336,38 @@ final class ExporterTest extends AdminTestCase {
 		$data = json_decode( $text, true );
 		$this->assertIsArray( $data );
 		$this->assertSame( array( 'amount' => "5\u{FFFD}" ), $data['woocommerce'][0]['fields'] );
+	}
+
+	/**
+	 * When the values cannot be read, write should throw before it prints anything, and never give a valid file with no values.
+	 *
+	 * Method under test: {@see Exporter::write()}
+	 */
+	public function test_a_failed_read_of_the_values_is_not_an_empty_backup(): void {
+		// Arrange.
+		global $wpdb;
+		$this->createValue( 'phone', Type::ShortText, '555' );
+		$table  = ( new Db( $wpdb ) )->table( 'values' );
+		$pieces = array();
+		$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table, $table . '_away' ) );
+
+		// Act.
+		try {
+			$this->exporter()->write(
+				static function ( string $piece ) use ( &$pieces ): void {
+					$pieces[] = $piece;
+				}
+			);
+			$thrown = false;
+		} catch ( DbError ) {
+			$thrown = true;
+		} finally {
+			$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table . '_away', $table ) );
+		}
+
+		// Assert.
+		$this->assertTrue( $thrown );
+		$this->assertSame( array(), $pieces );
 	}
 
 	// endregion write

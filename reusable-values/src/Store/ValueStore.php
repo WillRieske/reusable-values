@@ -124,6 +124,21 @@ final class ValueStore {
 	}
 
 	/**
+	 * Reads every value fresh from the database, and fails when it cannot.
+	 *
+	 * Unlike {@see self::all()} it never gives an empty list for a failed read, and it drops the request's copy first and does not fill it again. Use it
+	 * where an empty list would pass for a site without values: a backup, or the comparison before a restore.
+	 *
+	 * @return array<string,StoredValue> Empty only when there are none, or the tables are not ready.
+	 * @throws DbError When the read fails.
+	 */
+	public function readAllOrFail(): array {
+		$this->forget();
+
+		return $this->schema->isReady() ? $this->readAll() : array();
+	}
+
+	/**
 	 * Drops the request's copy of {@see self::all()}.
 	 */
 	public function forget(): void {
@@ -493,7 +508,7 @@ final class ValueStore {
 				foreach ( $items as $name => $item ) {
 					$outcome = $this->restoreOne( $item, $rows[ $name ] ?? null, $actor, $group );
 					if ( ! $outcome->saved ) {
-						// The checks passed, so this is not expected. The exception makes the whole restore roll back.
+						// The checks passed, so this is not expected (the loop check is skipped per row). The exception makes the whole restore roll back.
 						Log::event( 'restore_failed', array( 'name' => (string) $name ) );
 						throw new DbError( 'A value of the backup could not be restored.' );
 					}
@@ -689,7 +704,8 @@ final class ValueStore {
 			return Outcome::refused( $errors );
 		}
 		$stored = (string) $this->validator->check( $draft->type, $draft->limits, $draft->value )->value;
-		$loop   = $this->loopThrough( $draft->name, $draft->type, $stored );
+		// A restore's whole set was checked together before any write, and the rows are written one at a time.
+		$loop = null === $group ? $this->loopThrough( $draft->name, $draft->type, $stored ) : array();
 		if ( array() !== $loop ) {
 			return Outcome::refused( array( 'value' => 'loop' ), $loop );
 		}

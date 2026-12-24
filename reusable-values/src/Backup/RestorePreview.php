@@ -47,7 +47,7 @@ final class RestorePreview {
 	 */
 	public static function of( BackupFile $file, ValueStore $store, History $history ): self {
 		$seen = $history->latestIdOfSource( 'value' );
-		$site = $store->all();
+		$site = $store->readAllOrFail(); // Fresh, so that a save since the request began is in it, and a failed read is not an empty site.
 
 		$rows = array();
 		foreach ( $file->rows as $row ) {
@@ -77,24 +77,68 @@ final class RestorePreview {
 		if ( null !== $reason ) {
 			return new PreviewRow( $row['name'], PreviewRow::CANNOT, $reason, null, $required, false, $old, $new, $row['label'], $row['description'], null );
 		}
-		$status = null === $site ? PreviewRow::ADD : ( self::differs( $item, $site, $required ) ? PreviewRow::CHANGE : PreviewRow::SAME );
+		$changes = null === $site ? array() : self::changesOf( $item, $site, $required );
+		$status  = null === $site ? PreviewRow::ADD : ( array() !== $changes ? PreviewRow::CHANGE : PreviewRow::SAME );
 
-		return new PreviewRow( $row['name'], $status, null, null, $required, PreviewRow::SAME !== $status && ! $required, $old, $new, $row['label'], $row['description'], $item );
+		return new PreviewRow( $row['name'], $status, null, null, $required, PreviewRow::SAME !== $status && ! $required, $old, $new, $row['label'], $row['description'], $item, $changes );
 	}
 
 	/**
-	 * Tells whether restoring the item would change the value on the site. For a required value only the value counts.
+	 * Lists the fields that restoring the item would change, with the text on the site and in the file. For a required value only the value counts.
+	 *
+	 * A value shows as people read it, unless that text is the same on both sides (formatted text whose markup differs): then it shows the stored text.
 	 *
 	 * @param RestoreItem $item     The value in the file.
 	 * @param StoredValue $site     The value on the site.
 	 * @param bool        $required Whether plugin code depends on the value.
+	 * @return list<array{field:string,old:string,new:string}> Empty when nothing would change.
 	 */
-	private static function differs( RestoreItem $item, StoredValue $site, bool $required ): bool {
+	private static function changesOf( RestoreItem $item, StoredValue $site, bool $required ): array {
+		$changes = array();
 		if ( $item->value !== $site->value ) {
-			return true;
+			$old = self::shown( $site->typeOrNull(), $site->value );
+			$new = self::shown( $item->type, $item->value );
+			if ( $old === $new ) {
+				$old = $site->value;
+				$new = $item->value;
+			}
+			$changes[] = array(
+				'field' => 'value',
+				'old'   => $old,
+				'new'   => $new,
+			);
+		}
+		if ( $required ) {
+			return $changes;
+		}
+		if ( $item->type->value !== $site->type ) {
+			$changes[] = array(
+				'field' => 'type',
+				'old'   => $site->type,
+				'new'   => $item->type->value,
+			);
+		}
+		if ( ! Limits::sameMeaning( $item->limits, $site->limits ) ) {
+			$changes[] = array(
+				'field' => 'limits',
+				'old'   => $site->limits,
+				'new'   => $item->limits,
+			);
+		}
+		foreach ( array(
+			'label'       => array( $site->label, Validator::trim( $item->label ) ),
+			'description' => array( $site->description, Validator::trim( $item->description ) ),
+		) as $field => $texts ) {
+			if ( $texts[0] !== $texts[1] ) {
+				$changes[] = array(
+					'field' => $field,
+					'old'   => $texts[0],
+					'new'   => $texts[1],
+				);
+			}
 		}
 
-		return ! $required && ( $item->type->value !== $site->type || ! Limits::sameMeaning( $item->limits, $site->limits ) || Validator::trim( $item->label ) !== $site->label || Validator::trim( $item->description ) !== $site->description );
+		return $changes;
 	}
 
 	/**

@@ -58,6 +58,11 @@ final class BackupTab implements Tab {
 	private const SHORT = 200;
 
 	/**
+	 * How many characters before the first difference a cut text still shows.
+	 */
+	private const CONTEXT = 40;
+
+	/**
 	 * The most characters kept of the uploaded file's name.
 	 */
 	private const NAME_LENGTH = 255;
@@ -181,6 +186,9 @@ final class BackupTab implements Tab {
 		$this->shown = null;
 		$action      = $this->postedAction();
 		if ( null === $action ) {
+			if ( self::postWasTooLarge() ) {
+				$this->error = Messages::text( 'upload_too_large', array( 'limit' => self::uploadLimit() ) );
+			}
 			return;
 		}
 		if ( ! Access::canManage() ) {
@@ -218,6 +226,28 @@ final class BackupTab implements Tab {
 		$action = sanitize_key( wp_unslash( $_POST[ Page::ACTION_FIELD ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
 
 		return in_array( $action, $this->actions(), true ) ? $action : null;
+	}
+
+	/**
+	 * Tells whether PHP threw the whole post away because it was larger than `post_max_size`: then both `$_POST` and `$_FILES` are empty.
+	 */
+	private static function postWasTooLarge(): bool {
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( $_SERVER['REQUEST_METHOD'] ) : '';
+		$length = isset( $_SERVER['CONTENT_LENGTH'] ) && is_string( $_SERVER['CONTENT_LENGTH'] ) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+
+		return 'POST' === $method && array() === $_POST && array() === $_FILES && $length > 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only tells that nothing arrived.
+	}
+
+	/**
+	 * Gives the size of the largest file this tab can take, as text: the smallest of `upload_max_filesize`, `post_max_size` and the plugin's own limit.
+	 *
+	 * Where `upload_max_filesize` is the smallest, it is given as the server writes it.
+	 */
+	private static function uploadLimit(): string {
+		$ini  = (string) ini_get( 'upload_max_filesize' );
+		$most = min( wp_convert_hr_to_bytes( $ini ), wp_max_upload_size(), BackupFile::MAX_BYTES );
+
+		return $most >= wp_convert_hr_to_bytes( $ini ) ? $ini : (string) size_format( $most );
 	}
 
 	/**
@@ -260,7 +290,7 @@ final class BackupTab implements Tab {
 		$upload = $this->readUpload();
 		if ( null !== $upload['code'] ) {
 			$this->error = 'upload_too_large' === $upload['code']
-				? Messages::text( 'upload_too_large', array( 'limit' => (string) ini_get( 'upload_max_filesize' ) ) )
+				? Messages::text( 'upload_too_large', array( 'limit' => self::uploadLimit() ) )
 				: Messages::text( $upload['code'] );
 			return;
 		}
@@ -490,7 +520,7 @@ final class BackupTab implements Tab {
 		printf(
 			'<p class="description">%s</p>',
 			/* translators: %s: the server's limit for an uploaded file, such as 64M. */
-			esc_html( sprintf( __( 'This server accepts files of up to %s.', 'reusable-values' ), (string) ini_get( 'upload_max_filesize' ) ) )
+			esc_html( sprintf( __( 'This server accepts files of up to %s.', 'reusable-values' ), self::uploadLimit() ) )
 		);
 		printf( '<p><button type="submit" class="button button-primary">%s</button></p></form>', esc_html__( 'Show the preview', 'reusable-values' ) );
 	}
@@ -587,7 +617,68 @@ final class BackupTab implements Tab {
 				esc_html( sprintf( __( 'In a loop with: %s. Restoring all of them would make values contain each other, so the row starts unchecked.', 'reusable-values' ), $row->note ) )
 			);
 		}
-		printf( '</td><td>%s</td><td>%s</td></tr>', esc_html( self::short( $row->old ) ), esc_html( self::short( $row->new ) ) );
+		echo '</td>';
+		if ( array() === $row->changes ) {
+			printf( '<td>%s</td><td>%s</td></tr>', esc_html( self::short( $row->old ) ), esc_html( self::short( $row->new ) ) );
+			return;
+		}
+		$old = '';
+		$new = '';
+		foreach ( $row->changes as $change ) {
+			$texts = self::excerpts( $change['old'], $change['new'] );
+			$name  = esc_html( self::fieldName( $change['field'] ) );
+			$old  .= sprintf( '<div><strong>%s</strong> %s</div>', $name, esc_html( $texts[0] ) );
+			$new  .= sprintf( '<div><strong>%s</strong> %s</div>', $name, esc_html( $texts[1] ) );
+		}
+		printf( '<td>%s</td><td>%s</td></tr>', $old, $new ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped parts.
+	}
+
+	/**
+	 * Gives the heading of a field that a row would change.
+	 *
+	 * @param string $field The field: value, type, limits, label or description.
+	 */
+	private static function fieldName( string $field ): string {
+		return match ( $field ) {
+			'value'       => __( 'Value:', 'reusable-values' ),
+			'type'        => __( 'Type:', 'reusable-values' ),
+			'limits'      => __( 'Limits:', 'reusable-values' ),
+			'label'       => __( 'Label:', 'reusable-values' ),
+			default       => __( 'Description:', 'reusable-values' ),
+		};
+	}
+
+	/**
+	 * Cuts two texts that differ for the table, around the place where they first differ, so that the difference is always in view.
+	 *
+	 * @param string $old The text on the site.
+	 * @param string $new The text in the file.
+	 * @return array{0:string,1:string}
+	 */
+	private static function excerpts( string $old, string $new ): array { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.newFound -- Old and new are the plain names.
+		$longest = max( mb_strlen( $old, 'UTF-8' ), mb_strlen( $new, 'UTF-8' ) );
+		if ( $longest <= self::SHORT ) {
+			return array( $old, $new );
+		}
+		$at = 0;
+		while ( $at < $longest && mb_substr( $old, $at, 1, 'UTF-8' ) === mb_substr( $new, $at, 1, 'UTF-8' ) ) {
+			++$at;
+		}
+		$start = max( 0, $at - self::CONTEXT );
+
+		return array( self::window( $old, $start ), self::window( $new, $start ) );
+	}
+
+	/**
+	 * Gives one window of a text, with dots where text was left out.
+	 *
+	 * @param string $text  The text.
+	 * @param int    $start The first character.
+	 */
+	private static function window( string $text, int $start ): string {
+		$part = mb_substr( $text, $start, self::SHORT, 'UTF-8' );
+
+		return ( $start > 0 ? '...' : '' ) . $part . ( mb_strlen( $text, 'UTF-8' ) > $start + self::SHORT ? '...' : '' );
 	}
 
 	/**

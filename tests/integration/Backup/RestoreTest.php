@@ -26,6 +26,7 @@ use ReusableValues\Source\Sources;
 use ReusableValues\Source\ValueSource;
 use ReusableValues\Store\Actor;
 use ReusableValues\Store\Db;
+use ReusableValues\Store\DbError;
 use ReusableValues\Store\Draft;
 use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryEntry;
@@ -318,6 +319,122 @@ final class RestoreTest extends IntegrationTestCase {
 		$this->assertSame( 'b', $preview->rows[0]->note );
 	}
 
+	/**
+	 * When only the label, description or limits differ, of should list those fields with the text on the site and in the file.
+	 *
+	 * Method under test: {@see RestorePreview::of()}
+	 */
+	public function test_the_preview_lists_the_fields_that_differ(): void {
+		// Arrange.
+		$this->make( 'phone', Type::ShortText, 'a' );
+		$this->make( 'seats', Type::WholeNumber, '5' );
+		$json = $this->fileOf(
+			array(
+				$this->rowOf( 'phone', 'short-text', 'a', array(), 'Another label', 'A description.' ),
+				$this->rowOf( 'seats', 'whole-number', '5', array( 'max' => 9 ), 'A label', 'Another description.' ),
+			)
+		);
+
+		// Act.
+		$preview = $this->previewOf( $json );
+
+		// Assert.
+		$this->assertSame( array( 'change', 'change' ), array_map( static fn( PreviewRow $row ): string => $row->status, $preview->rows ) );
+		$this->assertSame( array( array( 'field' => 'label', 'old' => 'A label', 'new' => 'Another label' ) ), $preview->rows[0]->changes ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- A short line.
+		$this->assertSame( array( 'limits', 'description' ), array_column( $preview->rows[1]->changes, 'field' ) );
+		$this->assertSame( '{"max":9}', $preview->rows[1]->changes[0]['new'] );
+	}
+
+	/**
+	 * When formatted texts differ only in their markup, of should show the stored text of both, because the plain texts are equal.
+	 *
+	 * Method under test: {@see RestorePreview::of()}
+	 */
+	public function test_the_preview_shows_the_markup_when_only_the_markup_differs(): void {
+		// Arrange.
+		$this->make( 'link', Type::FormattedText, '<a href="https://example.test/old">Read</a>' );
+		$json = $this->fileOf( array( $this->rowOf( 'link', 'formatted-text', '<a href="https://example.test/new">Read</a>' ) ) );
+
+		// Act.
+		$preview = $this->previewOf( $json );
+
+		// Assert.
+		$row = $preview->rows[0];
+		$this->assertSame( 'change', $row->status );
+		$this->assertSame( 'value', $row->changes[0]['field'] );
+		$this->assertStringContainsString( 'example.test/old', $row->changes[0]['old'] );
+		$this->assertStringContainsString( 'example.test/new', $row->changes[0]['new'] );
+	}
+
+	/**
+	 * When a long text differs only after its 200th character, of should still give the whole texts, so that the difference can be shown.
+	 *
+	 * Method under test: {@see RestorePreview::of()}
+	 */
+	public function test_the_preview_keeps_the_whole_text_of_a_long_value(): void {
+		// Arrange.
+		$this->make( 'essay', Type::FormattedText, str_repeat( 'a', 300 ) . 'old' );
+		$json = $this->fileOf( array( $this->rowOf( 'essay', 'formatted-text', str_repeat( 'a', 300 ) . 'new' ) ) );
+
+		// Act.
+		$preview = $this->previewOf( $json );
+
+		// Assert.
+		$this->assertSame( str_repeat( 'a', 300 ) . 'old', $preview->rows[0]->changes[0]['old'] );
+		$this->assertSame( str_repeat( 'a', 300 ) . 'new', $preview->rows[0]->changes[0]['new'] );
+	}
+
+	/**
+	 * When the store already holds an older copy of the values, of should still compare with the database as it is now.
+	 *
+	 * Method under test: {@see RestorePreview::of()}
+	 */
+	public function test_the_preview_compares_with_the_database_not_with_an_older_copy(): void {
+		// Arrange.
+		global $wpdb;
+		$json  = $this->fileOf( array( $this->rowOf( 'fresh', 'short-text', 'from the file' ) ) );
+		$file  = BackupFile::parse( $json );
+		$other = new ValueStore( $this->db, $this->history, new Schema( $this->db ), new Validator( new WpHtmlCleaner() ) );
+		$this->store->all(); // The copy, which does not have `fresh`.
+		$other->create( new Draft( 'fresh', Type::ShortText, 'saved since', Limits::fromArray( Type::ShortText, array() ), 'A label', 'A description.' ), $this->actor );
+		$this->assertInstanceOf( BackupFile::class, $file );
+
+		// Act.
+		$preview = RestorePreview::of( $file, $this->store, $this->history );
+
+		// Assert.
+		$this->assertSame( 'change', $preview->rows[0]->status );
+		$this->assertSame( 'saved since', $preview->rows[0]->old );
+	}
+
+	/**
+	 * When the values cannot be read, of should throw, and not show every row as one to add.
+	 *
+	 * Method under test: {@see RestorePreview::of()}
+	 */
+	public function test_the_preview_fails_when_the_values_cannot_be_read(): void {
+		// Arrange.
+		global $wpdb;
+		$this->make( 'phone', Type::ShortText, 'a' );
+		$file = BackupFile::parse( $this->fileOf( array( $this->rowOf( 'phone', 'short-text', 'b' ) ) ) );
+		$this->assertInstanceOf( BackupFile::class, $file );
+		$table = $this->db->table( 'values' );
+		$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table, $table . '_away' ) );
+
+		// Act.
+		try {
+			RestorePreview::of( $file, $this->store, $this->history );
+			$thrown = false;
+		} catch ( DbError ) {
+			$thrown = true;
+		} finally {
+			$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table . '_away', $table ) );
+		}
+
+		// Assert.
+		$this->assertTrue( $thrown );
+	}
+
 	// endregion preview
 
 	// region restoreBackup
@@ -490,6 +607,34 @@ final class RestoreTest extends IntegrationTestCase {
 		$this->assertTrue( $one->saved );
 		$this->assertNotNull( $this->store->find( 'a' ) );
 		$this->assertNull( $this->store->find( 'b' ) );
+	}
+
+	/**
+	 * When the chosen set is no loop as a whole, restoreBackup should write it whatever the order of writing, even if the site's value contains a new one.
+	 *
+	 * Method under test: {@see ValueStore::restoreBackup()}
+	 */
+	public function test_it_restores_a_set_that_is_only_a_loop_halfway_through(): void {
+		// Arrange. The site has b, which contains a. The file has a, which contains b, and a plain b. After the restore b is plain, so there is no loop.
+		$this->make( 'b', Type::FormattedText, 'See [reusable_value name="a"]' );
+		$preview = $this->previewOf(
+			$this->fileOf(
+				array(
+					$this->rowOf( 'a', 'formatted-text', 'See [reusable_value name="b"]' ),
+					$this->rowOf( 'b', 'formatted-text', 'Plain' ),
+				)
+			)
+		);
+
+		// Act.
+		$outcome = $this->store->restoreBackup( $this->itemsOf( $preview, array( 'a', 'b' ) ), $preview->seenLatestId, 'backup.json', $this->actor );
+
+		// Assert.
+		$this->assertSame( array(), array_map( static fn( PreviewRow $row ): ?string => $row->note, array_filter( $preview->rows, static fn( PreviewRow $row ): bool => null !== $row->note ) ) );
+		$this->assertTrue( $outcome->saved, (string) wp_json_encode( $outcome->errors ) );
+		$this->store->forget();
+		$this->assertSame( 'See [reusable_value name="b"]', $this->store->find( 'a' )?->value );
+		$this->assertSame( 'Plain', $this->store->find( 'b' )?->value );
 	}
 
 	/**
@@ -724,8 +869,6 @@ final class RestoreTest extends IntegrationTestCase {
 	private function previewOf( string $json ): RestorePreview {
 		$file = BackupFile::parse( $json );
 		$this->assertInstanceOf( BackupFile::class, $file );
-		$this->store->forget();
-
 		return RestorePreview::of( $file, $this->store, $this->history );
 	}
 

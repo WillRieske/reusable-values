@@ -152,8 +152,8 @@ final class BackupTabTest extends AdminTestCase {
 	public function test_it_explains_an_upload_error(): void {
 		foreach ( array(
 			UPLOAD_ERR_NO_FILE   => 'Choose a backup file first.',
-			UPLOAD_ERR_INI_SIZE  => (string) ini_get( 'upload_max_filesize' ),
-			UPLOAD_ERR_FORM_SIZE => (string) ini_get( 'upload_max_filesize' ),
+			UPLOAD_ERR_INI_SIZE  => 'The file is larger than this server accepts. The limit is ' . (string) ini_get( 'upload_max_filesize' ),
+			UPLOAD_ERR_FORM_SIZE => 'The file is larger than this server accepts. The limit is ' . (string) ini_get( 'upload_max_filesize' ),
 			UPLOAD_ERR_PARTIAL   => 'The file could not be read.',
 		) as $error => $expected ) {
 			// Arrange.
@@ -171,10 +171,64 @@ final class BackupTabTest extends AdminTestCase {
 			// Act.
 			$html = $this->submit();
 
-			// Assert.
-			$this->assertStringContainsString( $expected, $html, 'Error ' . $error );
+			// Assert. Only the notice counts: the upload form below it always names the limit.
+			$alert = (string) $this->textAt( $this->xpath( $html ), '//*[@role="alert"]' );
+			$this->assertStringContainsString( $expected, $alert, 'Error ' . $error );
 			$this->assertSame( array(), $this->previews() );
 		}
+	}
+
+	/**
+	 * When PHP threw a post away for being larger than post_max_size, handle should say the file is too large.
+	 *
+	 * Method under test: {@see BackupTab::handle()}
+	 */
+	public function test_it_explains_a_post_that_php_threw_away(): void {
+		// Arrange. Both $_POST and $_FILES arrive empty, with a body length.
+		$_GET                      = wp_slash( array( 'page' => 'reusable-values', 'tab' => 'backup' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- A short line.
+		$_POST                     = array();
+		$_FILES                    = array();
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_SERVER['CONTENT_LENGTH'] = '99999999';
+
+		// Act.
+		try {
+			$html = $this->submit();
+		} finally {
+			unset( $_SERVER['CONTENT_LENGTH'] );
+		}
+
+		// Assert.
+		$alert = (string) $this->textAt( $this->xpath( $html ), '//*[@role="alert"]' );
+		$this->assertStringContainsString( 'The file is larger than this server accepts. The limit is ', $alert );
+	}
+
+	/**
+	 * When the preview shows a row that would change, it should print what differs in each field, even when only the label differs or the change is far into a long text.
+	 *
+	 * Method under test: {@see BackupTab::render()}
+	 */
+	public function test_the_preview_shows_what_differs(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555', 'Old label' );
+		$this->createValue( 'essay', Type::FormattedText, str_repeat( 'a', 300 ) . 'OLDEND' );
+		$json = $this->fileOf(
+			array(
+				$this->rowOf( 'phone', 'short-text', '555', array(), 'New label' ),
+				$this->rowOf( 'essay', 'formatted-text', str_repeat( 'a', 300 ) . 'NEWEND' ),
+			)
+		);
+		$this->request( 'backup-upload', array(), $this->uploadOf( $json ) );
+
+		// Act.
+		$html = $this->submit();
+
+		// Assert.
+		$rows = $this->xpath( $html );
+		$this->assertStringContainsString( 'Old label', (string) $this->textAt( $rows, '//tr[@data-name="phone"]/td[3]' ) );
+		$this->assertStringContainsString( 'New label', (string) $this->textAt( $rows, '//tr[@data-name="phone"]/td[4]' ) );
+		$this->assertStringContainsString( 'OLDEND', (string) $this->textAt( $rows, '//tr[@data-name="essay"]/td[3]' ) );
+		$this->assertStringContainsString( 'NEWEND', (string) $this->textAt( $rows, '//tr[@data-name="essay"]/td[4]' ) );
 	}
 
 	/**
@@ -265,7 +319,25 @@ final class BackupTabTest extends AdminTestCase {
 	 * Method under test: {@see BackupTab::handle()}
 	 */
 	public function test_confirm_ignores_a_token_that_does_not_fit(): void {
-		foreach ( array( 'short', str_repeat( 'a', 21 ), 'aaaaaaaaaaaaaaaaaaa!', '../../etc/passwd/xx', 'aaaaaaaaaaaaaaaaaaaa' ) as $token ) {
+		// Arrange. A real preview, copied under each wrong token, so that only the shape of the token can keep it from being used.
+		$real = 'reusable_values_preview_' . get_current_user_id() . '_' . $this->preview( $this->fileOf( array( $this->rowOf( 'phone', 'short-text', 'x' ) ) ) );
+		$kept = get_transient( $real );
+		$this->assertIsArray( $kept );
+		foreach ( array( 'short', str_repeat( 'a', 21 ), 'aaaaaaaaaaaaaaaaaaa!', '../../etc/passwd/xx' ) as $token ) {
+			$key = 'reusable_values_preview_' . get_current_user_id() . '_' . $token;
+			set_transient( $key, $kept, HOUR_IN_SECONDS );
+			$this->request( 'backup-confirm', array( 'rv_token' => $token, 'rv_names' => array( 'phone' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- A short line.
+
+			// Act.
+			$html = $this->submit();
+
+			// Assert.
+			$this->assertStringContainsString( 'ask for the file again', $html, $token );
+			$this->assertNull( Plugin::store()->find( 'phone' ), $token );
+			$this->assertIsArray( get_transient( $key ), 'The preview under the wrong token was used: ' . $token );
+			delete_transient( $key );
+		}
+		foreach ( array( 'aaaaaaaaaaaaaaaaaaaa' ) as $token ) {
 			// Arrange.
 			$this->request( 'backup-confirm', array( 'rv_token' => $token, 'rv_names' => array( 'phone' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- A short line.
 

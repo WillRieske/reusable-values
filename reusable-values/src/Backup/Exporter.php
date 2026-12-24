@@ -65,9 +65,11 @@ final class Exporter {
 	 * Prints the whole file.
 	 *
 	 * @param callable(string):void $emit Gets each piece of the file.
-	 * @throws DbError When the history or a store item cannot be read. What was printed before is then not a whole file.
+	 * @throws DbError When the values cannot be read, before anything is printed, or when the history or a store item cannot be read. What was printed before is then not a whole file.
 	 */
 	public function write( callable $emit ): void {
+		// Read first, so that a failure can still show an error page, and never passes for a site without values.
+		$values = $this->store->readAllOrFail();
 		$emit(
 			'{"format":' . self::encode( BackupFile::FORMAT )
 			. ',"format_version":' . BackupFile::VERSION
@@ -76,7 +78,7 @@ final class Exporter {
 			. ',"values":['
 		);
 		$first = true;
-		foreach ( $this->store->all() as $stored ) {
+		foreach ( $values as $stored ) {
 			$emit( ( $first ? '' : ',' ) . self::encode( self::valueRow( $stored ) ) );
 			$first = false;
 		}
