@@ -147,6 +147,25 @@ final class InclusionTest extends TestCase {
 		// Arrange.
 		mt_srand( 20261224 );
 		$loops = 0;
+		// Plain search: can a name reach itself by at least one step?
+		$reaches = static function ( array $includes, string $start ): bool {
+			$seen  = array();
+			$queue = $includes[ $start ] ?? array();
+			while ( array() !== $queue ) {
+				$next = array_shift( $queue );
+				if ( $next === $start ) {
+					return true;
+				}
+				if ( isset( $seen[ $next ] ) ) {
+					continue;
+				}
+				$seen[ $next ] = true;
+				foreach ( $includes[ $next ] ?? array() as $more ) {
+					$queue[] = $more;
+				}
+			}
+			return false;
+		};
 
 		// Act & Assert.
 		for ( $round = 0; $round < 300; $round++ ) {
@@ -169,7 +188,7 @@ final class InclusionTest extends TestCase {
 			}
 			foreach ( $names as $start ) {
 				$loop = Inclusion::loopThrough( $includes, $start );
-				$this->assertSame( self::reaches( $includes, $start ), null !== $loop, "Round $round, start $start." );
+				$this->assertSame( $reaches( $includes, $start ), null !== $loop, "Round $round, start $start." );
 				if ( null === $loop ) {
 					continue;
 				}
@@ -183,31 +202,6 @@ final class InclusionTest extends TestCase {
 			}
 		}
 		$this->assertGreaterThan( 50, $loops, 'Too few loops were found to prove anything.' );
-	}
-
-	/**
-	 * Tells whether a name can reach itself by at least one step, by a plain search.
-	 *
-	 * @param array<string,list<string>> $includes The graph.
-	 * @param string                     $start    The name to start from.
-	 */
-	private static function reaches( array $includes, string $start ): bool {
-		$seen  = array();
-		$queue = $includes[ $start ] ?? array();
-		while ( array() !== $queue ) {
-			$next = array_shift( $queue );
-			if ( $next === $start ) {
-				return true;
-			}
-			if ( isset( $seen[ $next ] ) ) {
-				continue;
-			}
-			$seen[ $next ] = true;
-			foreach ( $includes[ $next ] ?? array() as $more ) {
-				$queue[] = $more;
-			}
-		}
-		return false;
 	}
 
 	// endregion loopThrough
