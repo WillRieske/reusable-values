@@ -489,7 +489,11 @@ final class ValueForm {
 			printf(
 				'<input type="text" id="rv-value" name="rv_value" value="%1$s" class="regular-text"%2$s',
 				reusable_values_escape_text( $typed['value'] ),
-				Type::WholeNumber === $type ? ' inputmode="numeric" autocomplete="off"' : ''
+				match ( $type ) {
+					Type::WholeNumber           => ' inputmode="numeric" autocomplete="off"',
+					Type::Email, Type::WebLink  => ' autocapitalize="none" autocomplete="off" spellcheck="false"',
+					default                     => '',
+				}
 			);
 			$this->describe( 'value', $report );
 			echo '>';

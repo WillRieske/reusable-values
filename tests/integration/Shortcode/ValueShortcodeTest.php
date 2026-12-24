@@ -143,6 +143,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 			'an email with text'        => array( Type::Email, 'office@example.com', 'link="yes" text="Write to us"', '<a href="mailto:office@example.com">Write to us</a>' ),
 			'a web link'                => array( Type::WebLink, 'https://example.com/page', 'link="yes"', '<a href="https://example.com/page">https://example.com/page</a>' ),
 			'a web link with text'      => array( Type::WebLink, 'https://example.com/page', 'link="yes" text="Our page"', '<a href="https://example.com/page">Our page</a>' ),
+			'an upper-case scheme'      => array( Type::WebLink, 'HTTPS://Example.org/Page', 'link="yes"', '<a href="https://Example.org/Page">HTTPS://Example.org/Page</a>' ),
 			'text is escaped'           => array( Type::WebLink, 'https://example.com/page', 'link="yes" text="<i>Our</i>"', '<a href="https://example.com/page">&lt;i&gt;Our&lt;/i&gt;</a>' ),
 			'text without link="yes"'   => array( Type::Email, 'office@example.com', 'text="Write to us"', 'office@example.com' ),
 			'another word than yes'     => array( Type::Email, 'office@example.com', 'link="no"', 'office@example.com' ),

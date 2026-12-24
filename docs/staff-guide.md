@@ -44,7 +44,7 @@ meaning.
 | Short text | One line of plain text. | Maximum length (default 200) |
 | Formatted text | Paragraphs, line breaks, bold, italic, links, lists, and other reusable values. | Maximum length (default 10,000) |
 | Email | One valid email address. | None |
-| Web link | One full `https://` or `http://` address. | None |
+| Web link | One full `https://` or `http://` address. The letters of the scheme can be in any case, such as `HTTPS://`; the text is kept as typed, and a link on the page uses the scheme in lower case. | None |
 
 A blank value is refused for every type. Limits can be edited later, but not to bounds that the
 current value breaks. A required value's limits, label and description are set by its code, so the

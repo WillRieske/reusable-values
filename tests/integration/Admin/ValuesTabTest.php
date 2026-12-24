@@ -1487,6 +1487,48 @@ final class ValuesTabTest extends AdminTestCase {
 		$this->assertSame( $typed, Plugin::store()->find( 'phone' )?->value );
 	}
 
+	/**
+	 * When the value field is for an email or a web link, it should stop a phone keyboard from capitalizing, and no other type's field should.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 *
+	 * @param string $type       The type's slug.
+	 * @param bool   $stopsCaps  Whether the field carries autocapitalize="none".
+	 */
+	#[DataProvider( 'provide_capitalizing_types' )]
+	public function test_the_value_field_stops_capitalizing_for_addresses( string $type, bool $stopsCaps ): void {
+		// Arrange.
+		$path = $this->xpath(
+			$this->open(
+				array(
+					'add'  => '1',
+					'type' => $type,
+					'name' => 'a-value',
+				)
+			)
+		);
+
+		// Act.
+		$found = $this->attributeAt( $path, '//input[@name="rv_value"]', 'autocapitalize' );
+
+		// Assert.
+		$this->assertSame( $stopsCaps ? 'none' : null, $found );
+	}
+
+	/**
+	 * Gives each type and whether its value field stops capitalizing.
+	 *
+	 * @return array<string, array{string, bool}>
+	 */
+	public static function provide_capitalizing_types(): array {
+		return array(
+			'email'      => array( 'email', true ),
+			'web link'   => array( 'web-link', true ),
+			'short text' => array( 'short-text', false ),
+			'number'     => array( 'whole-number', false ),
+		);
+	}
+
 	// endregion escaping
 
 	/**

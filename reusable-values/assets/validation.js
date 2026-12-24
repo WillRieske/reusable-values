@@ -9,7 +9,7 @@
 
 	var WHOLE_NUMBER = /^(0|-?[1-9][0-9]{0,14})$/;
 	var EMAIL = /^[A-Za-z0-9.!#$%&'*+\/=?^_\x60{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
-	var WEB_LINK = /^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:[\/?#][A-Za-z0-9\-~+_.?#=!&;,\/:%@$|*'()]*)?$/;
+	var WEB_LINK = /^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:[\/?#][A-Za-z0-9\-~+_.?#=!&;,\/:%@$|*'()]*)?$/i;
 	var NAME = /^[a-z][a-z0-9-]{0,63}$/;
 	var TRIM = /^[ \t\r\n\xa0]+|[ \t\r\n\xa0]+$/g;
 	// Control characters, then the line and paragraph separators, which are built so that this file holds no invisible character.

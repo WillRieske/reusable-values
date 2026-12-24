@@ -14,10 +14,11 @@ namespace ReusableValues\Core;
  */
 final class Validator {
 
+	// The scheme may be in any letter case, because a phone keyboard capitalizes the start of a field. The stored text is never changed.
 	private const WHOLE_NUMBER = '/^(0|-?[1-9][0-9]{0,14})$/D';
 	private const STORED_RANGE = '/^\[(-?(?:0|[1-9][0-9]{0,14})),(-?(?:0|[1-9][0-9]{0,14}))\]$/D';
 	private const EMAIL        = '/^[A-Za-z0-9.!#$%&\'*+\/=?^_\x60{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/D';
-	private const WEB_LINK     = '/^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:[\/?#][A-Za-z0-9\-~+_.?#=!&;,\/:%@$|*\'()]*)?$/D';
+	private const WEB_LINK     = '/^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:[\/?#][A-Za-z0-9\-~+_.?#=!&;,\/:%@$|*\'()]*)?$/Di';
 
 	/**
 	 * Removes disallowed HTML from formatted text.

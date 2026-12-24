@@ -77,7 +77,7 @@ values, connections to other shortcode or audit-log plugins, and scheduled jobs.
 | Short text | One line of plain text. | Maximum length (default 200) |
 | Formatted text | Paragraphs, line breaks, bold, italic, links, lists, and other reusable values. | Maximum length (default 10,000) |
 | Email | One valid email address. | None |
-| Web link | One full `https://` or `http://` address. | None |
+| Web link | One full `https://` or `http://` address; the scheme may be in any letter case, and the stored text is never changed. | None |
 
 - A blank value is refused for every type.
 - Name and type are fixed once the value is created. To change either, create a new value.
