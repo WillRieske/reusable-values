@@ -107,7 +107,8 @@ final class UsageSearch {
 	private function inWidgets( string $name ): array {
 		$active = array();
 		foreach ( wp_get_sidebars_widgets() as $sidebar => $ids ) {
-			if ( 'wp_inactive_widgets' !== $sidebar && is_array( $ids ) ) {
+			// WordPress also parks the widgets of a vanished sidebar in `orphaned_widgets_N`, which no page shows.
+			if ( 'wp_inactive_widgets' !== $sidebar && ! str_starts_with( (string) $sidebar, 'orphaned_widgets' ) && is_array( $ids ) ) {
 				$active = array_merge( $active, array_map( 'strval', $ids ) );
 			}
 		}

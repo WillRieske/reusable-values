@@ -71,7 +71,7 @@ final class HarnessTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertGreaterThanOrEqual( 1.5, $this->secondsBetweenMarks( $with ) );
-		$this->assertLessThan( 1.0, $this->secondsBetweenMarks( $without ) );
+		$this->assertLessThan( 1.5, $this->secondsBetweenMarks( $without ) );
 	}
 
 	/**

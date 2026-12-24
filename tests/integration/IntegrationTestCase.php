@@ -34,7 +34,7 @@ abstract class IntegrationTestCase extends TestCase {
 	/**
 	 * The post types the tests create.
 	 */
-	private const TEST_POST_TYPES = array( 'page', 'post', 'product', 'product_variation', 'shop_coupon', 'wp_block', 'wp_template_part' );
+	private const TEST_POST_TYPES = array( 'page', 'post', 'product', 'product_variation', 'shop_coupon', 'wp_block', 'wp_template', 'wp_template_part' );
 
 	/**
 	 * The users {@see self::asManager()} created, removed after each test.

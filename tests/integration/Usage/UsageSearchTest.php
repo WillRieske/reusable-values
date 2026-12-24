@@ -79,6 +79,8 @@ final class UsageSearchTest extends IntegrationTestCase {
 				update_option( $option, $value );
 			}
 		}
+		// Reset WordPress's in-memory copy of the sidebars, so later tests read the restored option.
+		$GLOBALS['_wp_sidebars_widgets'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Resetting WordPress's own cache is the point.
 		parent::tearDown();
 	}
 
@@ -106,7 +108,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$this->assertSame( 'Page, ' . $expects, $hits[0]->detail );
 		$this->assertSame( 'Post ' . $id, $hits[0]->title );
 		$this->assertNotNull( $hits[0]->url );
-		$this->assertStringContainsString( 'post=' . $id, (string) $hits[0]->url );
+		$this->assertStringEndsWith( 'post.php?post=' . $id . '&action=edit', (string) $hits[0]->url );
 	}
 
 	/**
@@ -159,6 +161,39 @@ final class UsageSearchTest extends IntegrationTestCase {
 		// Assert.
 		$this->assertCount( 3, $hits );
 		$this->assertSame( array( 'content' ), array_values( array_unique( array_map( static fn( UsageHit $hit ): string => $hit->kind, $hits ) ) ) );
+	}
+
+	/**
+	 * When a template part or a template uses the value, find should list it without an edit link, because it has no post edit screen.
+	 *
+	 * Method under test: {@see UsageSearch::find()}
+	 *
+	 * @param string $type The post type.
+	 */
+	#[DataProvider( 'provide_template_types' )]
+	public function test_it_gives_no_link_for_templates( string $type ): void {
+		// Arrange.
+		$this->post( $type, 'publish', '[reusable_value name="prep-hours"]' );
+
+		// Act.
+		$hits = $this->search->find( 'prep-hours' );
+
+		// Assert.
+		$this->assertCount( 1, $hits );
+		$this->assertSame( 'content', $hits[0]->kind );
+		$this->assertNull( $hits[0]->url );
+	}
+
+	/**
+	 * Gives the post types that have no edit link.
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public static function provide_template_types(): array {
+		return array(
+			'template part' => array( 'wp_template_part' ),
+			'template'      => array( 'wp_template' ),
+		);
 	}
 
 	/**
@@ -301,7 +336,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$this->assertCount( 1, $hits );
 		$this->assertSame( 'widget', $hits[0]->kind );
 		$this->assertSame( 'Hours', $hits[0]->title );
-		$this->assertStringNotContainsString( 'inactive', $hits[0]->detail );
+		$this->assertSame( 'Text widget', $hits[0]->detail );
 	}
 
 	/**
@@ -320,6 +355,24 @@ final class UsageSearchTest extends IntegrationTestCase {
 		// Assert.
 		$this->assertCount( 1, $hits );
 		$this->assertSame( 'widget', $hits[0]->kind );
+		$this->assertSame( 'Block widget', $hits[0]->detail );
+	}
+
+	/**
+	 * When a block widget is not in a sidebar, find should call it "Block widget, inactive".
+	 *
+	 * Method under test: {@see UsageSearch::find()}
+	 */
+	public function test_it_labels_an_inactive_block_widget(): void {
+		// Arrange.
+		$this->widgets( 'widget_block', array( 2 => array( 'content' => $this->escapedShortcode() ) ), array( 'wp_inactive_widgets' => array( 'block-2' ) ) );
+
+		// Act.
+		$hits = $this->search->find( 'prep-hours' );
+
+		// Assert.
+		$this->assertCount( 1, $hits );
+		$this->assertSame( 'Block widget, inactive', $hits[0]->detail );
 	}
 
 	/**
@@ -348,7 +401,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertCount( 1, $hits );
-		$this->assertStringContainsString( 'inactive', $hits[0]->detail );
+		$this->assertSame( 'Text widget, inactive', $hits[0]->detail );
 	}
 
 	/**
@@ -360,6 +413,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		return array(
 			'inactive widgets only' => array( array( 'wp_inactive_widgets' => array( 'text-3' ) ) ),
 			'no sidebar at all'     => array( array( 'sidebar-1' => array( 'text-9' ) ) ),
+			'orphaned sidebar'      => array( array( 'orphaned_widgets_1' => array( 'text-3' ) ) ),
 		);
 	}
 
