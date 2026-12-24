@@ -36,6 +36,8 @@ final class HistoryEntry {
 	 * @param Route       $route       How the request arrived.
 	 * @param int|null    $restoreId   The restore number, for entries made by restoring a backup.
 	 * @param string|null $restoreFile The backup file's name, for the same entries.
+	 * @param string|null $storedType  The change type code as stored, when it may differ from the case, as it does for Unknown.
+	 * @param string|null $storedRoute The route code as stored, for the same reason.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -51,8 +53,24 @@ final class HistoryEntry {
 		public readonly string $reason,
 		public readonly Route $route,
 		public readonly ?int $restoreId,
-		public readonly ?string $restoreFile
+		public readonly ?string $restoreFile,
+		private readonly ?string $storedType = null,
+		private readonly ?string $storedRoute = null
 	) {
+	}
+
+	/**
+	 * Gives the change type code as stored, which for an entry of type Unknown is the code this version does not know.
+	 */
+	public function typeCode(): string {
+		return $this->storedType ?? $this->type->value;
+	}
+
+	/**
+	 * Gives the route code as stored, which for an entry of route Unknown is the code this version does not know.
+	 */
+	public function routeCode(): string {
+		return $this->storedRoute ?? $this->route->value;
 	}
 
 	/**
@@ -77,7 +95,9 @@ final class HistoryEntry {
 			(string) $row['reason'],
 			Route::fromStored( (string) $row['route'] ),
 			null === $row['restore_id'] ? null : (int) $row['restore_id'],
-			$row['restore_file']
+			$row['restore_file'],
+			(string) $row['change_type'],
+			(string) $row['route']
 		);
 	}
 }

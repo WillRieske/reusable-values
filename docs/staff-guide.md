@@ -112,7 +112,8 @@ time zone. An old or new value that did not exist shows as `(none)`, and an empt
 
 An entry whose kind of change or route this version of the plugin does not know, for example after
 an older version was installed again, shows as `Unknown`. It stays in the list, in the CSV file and in
-the personal data export, and it cannot be chosen as a filter.
+the personal data export, and it cannot be chosen as a filter. The backup file keeps the original
+codes of such an entry.
 
 The entries of one backup restore share a restore number. The link in their Change column shows only
 that restore.

@@ -463,6 +463,31 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the address asks for the type Unknown, the tab should ignore it and show every entry, because no filter chooses that display-only case.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_a_request_for_the_unknown_type_is_not_a_filter(): void {
+		// Arrange.
+		$known   = $this->entry( 'value', 'phone', 'label', 'a', 'b' );
+		$unknown = $this->entry( 'value', 'email', 'label', 'a', 'b', 'FromANewerVersion', 0, '', '2026-06-01 12:00:00', '', null, null, 'telepathy' );
+
+		// Act.
+		$path = $this->xpath(
+			$this->open(
+				array(
+					'tab'  => 'history',
+					'type' => 'Unknown',
+				)
+			)
+		);
+
+		// Assert.
+		$this->assertSame( 1, $this->countAt( $path, '//tr[@data-entry="' . $known . '"]' ) );
+		$this->assertSame( 1, $this->countAt( $path, '//tr[@data-entry="' . $unknown . '"]' ) );
+	}
+
+	/**
 	 * When entries come from one restore, the tab should link them to a view of that restore only.
 	 *
 	 * Method under test: {@see HistoryTab::render()}

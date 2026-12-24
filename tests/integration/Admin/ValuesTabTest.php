@@ -782,6 +782,48 @@ final class ValuesTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When another save lands right after the row was read, the form should carry the version of the value it shows, so that saving it reports a conflict.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_a_save_that_lands_after_the_row_was_read_does_not_change_the_forms_version(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$shown = (string) $this->history->latestId( ItemKey::value( 'phone' ) );
+		$state = array(
+			'armed' => false,
+			'done'  => false,
+		);
+		$hook  = function ( string $sql ) use ( &$state ): string {
+			if ( $state['done'] ) {
+				return $sql;
+			}
+			if ( $state['armed'] ) {
+				$state['done'] = true; // Before the edit, which runs queries of its own.
+				$this->createOtherEdit( 'phone', '555 0111' );
+				return $sql;
+			}
+			if ( str_contains( $sql, 'SELECT * FROM' ) && str_contains( $sql, 'reusable_values`' ) && str_contains( $sql, "'phone'" ) ) {
+				$state['armed'] = true;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $hook );
+
+		// Act.
+		try {
+			$path = $this->xpath( $this->open( array( 'edit' => 'phone' ) ) );
+		} finally {
+			remove_filter( 'query', $hook );
+		}
+
+		// Assert.
+		$this->assertTrue( $state['done'], 'The other save landed after the row was read.' );
+		$this->assertSame( '555 0100', $this->attributeAt( $path, '//*[@id="rv-value"]', 'value' ) );
+		$this->assertSame( $shown, $this->attributeAt( $path, '//input[@name="rv_version"]', 'value' ), 'The version is the one of the value shown.' );
+	}
+
+	/**
 	 * When someone else changed the markup of a formatted value, the form should show the stored text with its tags, escaped.
 	 *
 	 * Method under test: {@see ValuesTab::render()}

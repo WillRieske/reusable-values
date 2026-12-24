@@ -116,6 +116,26 @@ final class ExporterTest extends AdminTestCase {
 	}
 
 	/**
+	 * When an entry has a change type and route this version does not know, write should keep both codes as stored.
+	 *
+	 * Method under test: {@see Exporter::write()}
+	 */
+	public function test_an_entry_with_unknown_codes_keeps_them_in_the_file(): void {
+		// Arrange.
+		$id = $this->entry( 'value', 'phone', 'value', 'a', 'b', 'FromANewerVersion', 0, '', '2026-06-01 12:00:00', '', null, null, 'telepathy' );
+
+		// Act.
+		$data = json_decode( $this->export(), true );
+
+		// Assert.
+		$this->assertIsArray( $data );
+		$rows = array_values( array_filter( $data['history'], static fn( array $row ): bool => $row['id'] === $id ) );
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'FromANewerVersion', $rows[0]['change_type'] );
+		$this->assertSame( 'telepathy', $rows[0]['route'] );
+	}
+
+	/**
 	 * When a person may not see the store's items, write should give no store entries, and no entries of any source but value, and still every value.
 	 *
 	 * Method under test: {@see Exporter::write()}
