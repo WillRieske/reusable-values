@@ -12,6 +12,10 @@ namespace ReusableValues;
 defined( 'ABSPATH' ) || exit;
 
 use ReusableValues\Core\Validator;
+use ReusableValues\Registry\Reader;
+use ReusableValues\Registry\Registry;
+use ReusableValues\Registry\Sync;
+use ReusableValues\Store\Actor;
 use ReusableValues\Store\Db;
 use ReusableValues\Store\History;
 use ReusableValues\Store\Schema;
@@ -25,7 +29,7 @@ final class Plugin {
 	/**
 	 * The permission to manage values and their history.
 	 */
-	public const CAPABILITY = 'manage_reusable_values';
+	public const CAPABILITY = Access::MANAGE;
 
 	/**
 	 * The value store, built once by {@see self::boot()}.
@@ -35,12 +39,44 @@ final class Plugin {
 	private static ?ValueStore $store = null;
 
 	/**
+	 * The registrations, built once by {@see self::boot()}.
+	 *
+	 * @var Registry|null
+	 */
+	private static ?Registry $registry = null;
+
+	/**
+	 * The reader for code, built once by {@see self::boot()}.
+	 *
+	 * @var Reader|null
+	 */
+	private static ?Reader $reader = null;
+
+	/**
 	 * Gives the value store.
 	 *
 	 * @throws \LogicException When the plugin has not started.
 	 */
 	public static function store(): ValueStore {
 		return self::$store ?? throw new \LogicException( 'The plugin has not started.' );
+	}
+
+	/**
+	 * Gives the registry of required values.
+	 *
+	 * @throws \LogicException When the plugin has not started.
+	 */
+	public static function registry(): Registry {
+		return self::$registry ?? throw new \LogicException( 'The plugin has not started.' );
+	}
+
+	/**
+	 * Gives the reader that code uses to read values.
+	 *
+	 * @throws \LogicException When the plugin has not started.
+	 */
+	public static function reader(): Reader {
+		return self::$reader ?? throw new \LogicException( 'The plugin has not started.' );
 	}
 
 	/**
@@ -53,8 +89,16 @@ final class Plugin {
 		$db          = new Db( $wpdb );
 		$schema      = new Schema( $db );
 		$change_log  = new ChangeLog();
-		self::$store = new ValueStore( $db, new History( $db, $change_log ), $schema, new Validator( new WpHtmlCleaner() ) );
-		( new RouteDetector() )->register();
+		$history     = new History( $db, $change_log );
+		$validator   = new Validator( new WpHtmlCleaner() );
+		self::$store = new ValueStore( $db, $history, $schema, $validator );
+		$detector    = new RouteDetector();
+		$detector->register();
+
+		self::$registry = new Registry( self::$store, $validator );
+		self::$reader   = new Reader( self::$store, $history, self::$registry, $validator );
+		$sync           = new Sync( self::$store, self::$registry );
+		$registry       = self::$registry;
 
 		register_activation_hook(
 			$file,
@@ -78,6 +122,19 @@ final class Plugin {
 			1
 		);
 		add_action( 'cli_init', array( $schema, 'installIfNeeded' ) );
+
+		// Registered values are collected early, so that every later hook can read them.
+		add_action( 'init', array( $registry, 'open' ), 5 );
+		// Only an admin request writes: a manager's admin page, or the command line. The command line has no admin_init, so it syncs after loading.
+		$run_sync = static function () use ( $sync, $detector ): void {
+			if ( Access::isAdminRequest() ) {
+				$sync->run( Actor::system( $detector->route() ) );
+			}
+		};
+		add_action( 'admin_init', $run_sync, 20 );
+		if ( defined( 'WP_CLI' ) && constant( 'WP_CLI' ) ) {
+			add_action( 'wp_loaded', $run_sync );
+		}
 		add_action( 'shutdown', array( $change_log, 'announce' ), 20 );
 	}
 }

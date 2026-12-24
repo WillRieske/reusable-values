@@ -33,4 +33,6 @@ spl_autoload_register(
 	}
 );
 
+require_once __DIR__ . '/functions.php';
+
 \ReusableValues\Plugin::boot( __FILE__ );

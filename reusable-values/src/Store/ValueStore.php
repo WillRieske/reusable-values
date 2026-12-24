@@ -328,6 +328,42 @@ final class ValueStore {
 	}
 
 	/**
+	 * Creates a registered value with its default, or brings an existing one's limits, label and description in line with the code.
+	 *
+	 * It never reads or changes the default or the stored value of an existing row, and it does not judge the stored value by
+	 * the new limits: the reader falls back to the default when they rule it out.
+	 *
+	 * @param Registration $registration What the code registered.
+	 * @param Actor        $actor        Who the history shows, normally System.
+	 */
+	public function register( Registration $registration, Actor $actor ): Outcome {
+		$name = $registration->name;
+		if ( ! Name::isValid( $name ) ) {
+			return Outcome::refused( array( 'name' => 'name_invalid' ) );
+		}
+		return $this->write(
+			array( $name ),
+			$actor,
+			function ( array $rows ) use ( $registration, $name, $actor ): Outcome {
+				$current = $rows[ $name ];
+				if ( null === $current ) {
+					$draft = new Draft( $name, $registration->type, $this->inputOf( $registration->type, $registration->default ), $registration->limits, $registration->label, $registration->description );
+					return $this->add( $draft, ChangeType::Register, $actor, '' );
+				}
+				if ( $registration->type->value !== $current->type ) {
+					return Outcome::refused( array( 'type' => 'type_fixed' ), array(), $current );
+				}
+				$target                = $current->fields();
+				$target['limits']      = $registration->limits->toJson();
+				$target['label']       = Validator::trim( $registration->label );
+				$target['description'] = Validator::trim( $registration->description );
+				$changed               = array_intersect_key( Fields::changed( $current->fields(), $target ), array_flip( array( 'limits', 'label', 'description' ) ) );
+				return $this->change( $current, $changed, ChangeType::RegistrationUpdate, $actor, '' );
+			}
+		);
+	}
+
+	/**
 	 * Compares every value with the history and records the differences, which are changes made directly in the database.
 	 *
 	 * It also puts right any version number that does not match the history, which records nothing.
