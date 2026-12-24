@@ -24,6 +24,7 @@ use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryEntry;
 use ReusableValues\Store\HistoryQuery;
 use ReusableValues\Store\Schema;
+use ReusableValues\Store\StoredValue;
 use ReusableValues\Store\ValueStore;
 use ReusableValues\Tests\Integration\IntegrationTestCase;
 use ReusableValues\WpHtmlCleaner;
@@ -227,13 +228,53 @@ final class OutsideChangeTest extends IntegrationTestCase {
 		$steps[] = $this->store->recordOutsideChanges( $this->actor );
 		$this->store->delete( 'phone', $version( $this->store ), static fn(): array => array(), $this->actor );
 		$steps[] = $this->store->recordOutsideChanges( $this->actor );
-		$this->store->convertAll( static fn(): array => array(), $this->actor );
+		$deleted = $this->entriesOf( 'phone' );
+		$before  = array_values( array_filter( $deleted, static fn( HistoryEntry $e ): bool => 'value' === $e->field && ChangeType::Delete !== $e->type ) );
+		$this->store->restoreVersion( 'phone', $before[ count( $before ) - 1 ]->id, $deleted[ count( $deleted ) - 1 ]->id, $this->actor );
+		$steps[] = $this->store->recordOutsideChanges( $this->actor );
+		$this->store->convertAll( static fn( StoredValue $row ): array => array( 'label' => $row->label . '!' ), $this->actor );
 		$steps[] = $this->store->recordOutsideChanges( $this->actor );
 
 		// Assert.
-		$this->assertSame( array( array(), array(), array(), array(), array() ), $steps );
+		$this->assertSame( array( array(), array(), array(), array(), array(), array() ), $steps );
+		$this->assertNotNull( $this->store->find( 'phone' ) );
 		$types = array_unique( array_map( static fn( HistoryEntry $e ): string => $e->type->value, $this->entriesOf( 'phone' ) ) );
-		$this->assertSame( array( 'Create', 'Edit', 'RestoreVersion', 'Delete' ), array_values( $types ) );
+		$this->assertSame( array( 'Create', 'Edit', 'RestoreVersion', 'Delete', 'Upgrade' ), array_values( $types ) );
+	}
+
+	/**
+	 * When a row has a name of digits only, recordOutsideChanges and convertAll should treat the name as text and not fail.
+	 *
+	 * Method under test: {@see ValueStore::recordOutsideChanges()}
+	 */
+	public function test_a_name_of_digits_is_handled_as_text(): void {
+		// Arrange.
+		global $wpdb;
+		$this->create( 'phone' );
+		$wpdb->insert(
+			$this->db->table( 'values' ),
+			array(
+				'name'        => '2024',
+				'type'        => 'short-text',
+				'value'       => '2024',
+				'limits'      => '{}',
+				'label'       => 'Year',
+				'description' => 'A year.',
+				'version'     => 0,
+				'created_at'  => '2000-01-01 00:00:00',
+				'modified_at' => '2000-01-01 00:00:00',
+			)
+		);
+		$wpdb->update( $this->db->table( 'values' ), array( 'value' => 'changed' ), array( 'name' => 'phone' ) );
+
+		// Act.
+		$changes = $this->store->recordOutsideChanges( $this->actor );
+		$this->store->convertAll( static fn(): array => array(), $this->actor );
+
+		// Assert.
+		$this->assertCount( 6, $changes );
+		$this->assertCount( 5, $this->entriesOf( '2024' ) );
+		$this->assertSame( array(), $this->store->recordOutsideChanges( $this->actor ) );
 	}
 
 	// endregion recordOutsideChanges

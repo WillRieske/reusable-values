@@ -150,6 +150,10 @@ final class WpHtmlCleanerTest extends IntegrationTestCase {
 			'javascript link'   => array( '<a href="javascript:alert(1)">x</a>' ),
 			'image'             => array( '<img src="https://example.test/a.png">' ),
 			'style attribute'   => array( '<p style="color:red">x</p>' ),
+			'unclosed title'    => array( 'Use the <title>' ),
+			'unclosed iframe'   => array( 'Hi <iframe src="https://e.test/x">' ),
+			'unclosed script'   => array( 'Hi <script>' ),
+			'unclosed textarea' => array( 'Hi <textarea>' ),
 		);
 	}
 

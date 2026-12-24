@@ -262,12 +262,20 @@ final class ValueStore {
 		if ( ! Name::isValid( $name ) ) {
 			return Outcome::refused( array( 'name' => 'name_invalid' ) );
 		}
-		$entry = $this->history->entry( $entryId );
+		if ( ! $this->schema->isReady() ) {
+			return Outcome::refused( array( 'form' => 'not_saved' ) );
+		}
+		try {
+			$entry = $this->history->entry( $entryId );
+			$state = null === $entry ? array() : $this->history->stateAt( ItemKey::value( $name ), $entryId );
+		} catch ( DbError $e ) {
+			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
+			return Outcome::refused( array( 'form' => 'not_saved' ) );
+		}
 		if ( null === $entry || 'value' !== $entry->source || $name !== $entry->item ) {
 			return Outcome::refused( array( 'form' => 'nothing_to_restore' ) );
 		}
-		$state = $this->history->stateAt( ItemKey::value( $name ), $entryId );
-		$type  = Type::tryFrom( (string) ( $state['type'] ?? '' ) );
+		$type = Type::tryFrom( (string) ( $state['type'] ?? '' ) );
 		foreach ( Fields::ALL as $field ) {
 			if ( ! isset( $state[ $field ] ) ) {
 				$type = null;
@@ -333,7 +341,7 @@ final class ValueStore {
 		}
 		try {
 			$rows    = $this->readAll();
-			$names   = array_values( array_unique( array_merge( array_keys( $rows ), $this->history->existingValueNames() ) ) );
+			$names   = array_values( array_unique( array_merge( array_map( 'strval', array_keys( $rows ) ), $this->history->existingValueNames() ) ) );
 			$latest  = $this->history->latestOf( array_map( ItemKey::value( ... ), $names ) );
 			$ids     = $this->latestIds();
 			$differs = array();
@@ -366,7 +374,7 @@ final class ValueStore {
 		if ( ! $this->schema->isReady() ) {
 			return;
 		}
-		$names = array_keys( $this->readAll() );
+		$names = array_map( 'strval', array_keys( $this->readAll() ) );
 		if ( array() === $names ) {
 			return;
 		}

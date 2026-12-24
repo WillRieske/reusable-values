@@ -421,6 +421,30 @@ final class ValueStoreTest extends IntegrationTestCase {
 		$this->assertSame( 'plain', $this->store->find( 'a' )?->value );
 	}
 
+	/**
+	 * When a formatted text contains itself or closes a loop through two others, update should refuse it with the loop.
+	 *
+	 * Method under test: {@see ValueStore::update()}
+	 */
+	public function test_update_refuses_a_self_containing_text_and_a_loop_through_two_others(): void {
+		// Arrange.
+		$this->store->create( $this->formatted( 'b', 'See [reusable_value name="c"]' ), $this->actor );
+		$this->store->create( $this->formatted( 'c', 'See [reusable_value name="a"]' ), $this->actor );
+		$this->store->create( $this->formatted( 'a', 'plain' ), $this->actor );
+		$version = $this->versionOf( 'a' );
+
+		// Act.
+		$self   = $this->store->update( $this->formatted( 'a', '[reusable_value name="a"]' ), $version, $this->actor );
+		$closed = $this->store->update( $this->formatted( 'a', 'See [reusable_value name="b"]' ), $version, $this->actor );
+
+		// Assert.
+		$this->assertSame( 'loop', $this->codeOf( $self, 'value' ) );
+		$this->assertSame( array( 'a', 'a' ), $self->loop );
+		$this->assertSame( 'loop', $this->codeOf( $closed, 'value' ) );
+		$this->assertSame( array( 'a', 'b', 'c', 'a' ), $closed->loop );
+		$this->assertSame( 'plain', $this->store->find( 'a' )?->value );
+	}
+
 	// endregion update
 
 	// region delete
@@ -521,6 +545,9 @@ final class ValueStoreTest extends IntegrationTestCase {
 		$first = $this->entryId( 'phone', 'value', 0 );
 		$this->store->update( $this->draft( 'phone', 'two', Type::ShortText, null, 'Telephone' ), $this->versionOf( 'phone' ), $this->actor );
 		$count = count( $this->entriesOf( 'phone' ) );
+		global $wpdb;
+		$wpdb->update( $this->db->table( 'values' ), array( 'modified_at' => '2000-01-01 00:00:00' ), array( 'name' => 'phone' ) );
+		$now = time();
 
 		// Act.
 		$outcome = $this->store->restoreVersion( 'phone', $first, $this->versionOf( 'phone' ), new Actor( 8, 'Sam', Route::Admin ), 'oops' );
@@ -529,6 +556,7 @@ final class ValueStoreTest extends IntegrationTestCase {
 		$this->assertTrue( $outcome->saved );
 		$stored = $this->store->find( 'phone' );
 		$this->assertSame( array( 'one', 'Telephone', 8 ), array( $stored?->value, $stored?->label, $stored?->modifiedBy ) );
+		$this->assertEqualsWithDelta( $now, strtotime( ( $stored->modifiedAt ?? '' ) . ' UTC' ), 5 );
 		$entries = $this->entriesOf( 'phone' );
 		$this->assertCount( $count + 1, $entries );
 		$last = $entries[ $count ];
@@ -678,6 +706,36 @@ final class ValueStoreTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * When an old text contained itself or a loop through two others, restoreVersion should refuse it with the loop.
+	 *
+	 * Method under test: {@see ValueStore::restoreVersion()}
+	 */
+	public function test_restore_version_refuses_a_self_containing_text_and_a_loop_through_two_others(): void {
+		// Arrange.
+		global $wpdb;
+		$this->store->create( $this->formatted( 'a', 'See [reusable_value name="b"]' ), $this->actor );
+		$through_others = $this->entryId( 'a', 'value', 0 );
+		$this->store->update( $this->formatted( 'a', 'plain' ), $this->versionOf( 'a' ), $this->actor );
+		$this->store->create( $this->formatted( 'b', 'See [reusable_value name="c"]' ), $this->actor );
+		$this->store->create( $this->formatted( 'c', 'See [reusable_value name="a"]' ), $this->actor );
+		$wpdb->update( $this->db->table( 'values' ), array( 'value' => '[reusable_value name="a"]' ), array( 'name' => 'a' ) );
+		$this->store->recordOutsideChanges( $this->actor );
+		$self = $this->entryId( 'a', 'value', 2 );
+		$this->store->update( $this->formatted( 'a', 'plain again' ), $this->versionOf( 'a' ), $this->actor );
+
+		// Act.
+		$self_outcome   = $this->store->restoreVersion( 'a', $self, $this->versionOf( 'a' ), $this->actor );
+		$closed_outcome = $this->store->restoreVersion( 'a', $through_others, $this->versionOf( 'a' ), $this->actor );
+
+		// Assert.
+		$this->assertSame( 'loop', $this->codeOf( $self_outcome, 'value' ) );
+		$this->assertSame( array( 'a', 'a' ), $self_outcome->loop );
+		$this->assertSame( 'loop', $this->codeOf( $closed_outcome, 'value' ) );
+		$this->assertSame( array( 'a', 'b', 'c', 'a' ), $closed_outcome->loop );
+		$this->assertSame( 'plain again', $this->store->find( 'a' )?->value );
+	}
+
+	/**
 	 * When the entry belongs to another value or to no state, restoreVersion should refuse with nothing_to_restore.
 	 *
 	 * Method under test: {@see ValueStore::restoreVersion()}
@@ -759,6 +817,54 @@ final class ValueStoreTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertSame( array(), $store->all() );
+		$this->assertSame( 'not_saved', $this->codeOf( $outcome, 'form' ) );
+	}
+
+	/**
+	 * When the history table is missing, update, delete and restoreVersion should be refused with not_saved and not throw.
+	 *
+	 * Method under test: {@see ValueStore::restoreVersion()}
+	 */
+	public function test_every_write_is_refused_while_the_history_table_is_missing(): void {
+		// Arrange.
+		global $wpdb;
+		$this->store->create( $this->draft(), $this->actor );
+		$entry   = $this->entryId( 'phone', 'value', 0 );
+		$version = $this->versionOf( 'phone' );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE %i', $this->db->table( 'history' ) ) );
+		$store = new ValueStore( $this->db, $this->history, new Schema( $this->db ), new Validator( new WpHtmlCleaner() ) );
+
+		// Act.
+		$outcomes = array(
+			$store->update( $this->draft( 'phone', '600' ), $version, $this->actor ),
+			$store->delete( 'phone', $version, static fn(): array => array(), $this->actor ),
+			$store->restoreVersion( 'phone', $entry, $version, $this->actor ),
+		);
+
+		// Assert.
+		foreach ( $outcomes as $outcome ) {
+			$this->assertFalse( $outcome->saved );
+			$this->assertSame( 'not_saved', $this->codeOf( $outcome, 'form' ) );
+		}
+	}
+
+	/**
+	 * When a history read fails while the tables look ready, restoreVersion should be refused with not_saved and not throw.
+	 *
+	 * Method under test: {@see ValueStore::restoreVersion()}
+	 */
+	public function test_restore_version_is_refused_when_the_history_cannot_be_read(): void {
+		// Arrange.
+		$this->store->create( $this->draft(), $this->actor );
+		$entry   = $this->entryId( 'phone', 'value', 0 );
+		$version = $this->versionOf( 'phone' );
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE %i', $this->db->table( 'history' ) ) ); // The store has already remembered that the tables are ready.
+
+		// Act.
+		$outcome = $this->store->restoreVersion( 'phone', $entry, $version, $this->actor );
+
+		// Assert.
 		$this->assertSame( 'not_saved', $this->codeOf( $outcome, 'form' ) );
 	}
 

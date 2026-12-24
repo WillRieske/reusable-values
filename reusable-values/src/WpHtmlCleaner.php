@@ -93,6 +93,10 @@ final class WpHtmlCleaner implements HtmlCleaner {
 			}
 			$tokens[] = array( $type, $text );
 		}
+		if ( $processor->paused_at_incomplete_token() ) {
+			// The reader stops before a tag that never closes, such as a script or an iframe at the end. That text is lost, not kept.
+			$tokens[] = array( '#incomplete' );
+		}
 		return $tokens;
 	}
 }
