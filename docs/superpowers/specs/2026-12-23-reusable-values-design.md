@@ -107,8 +107,9 @@ so the two sets of rules can't drift apart unnoticed.
 
 ### Editing at the same time
 
-Each value carries a version number. If someone else saved a value after the form was opened, the
-save is refused and the form shows the newer value.
+Each value carries a version number: the ID of its latest history entry. It is therefore never used
+twice, even after the value is deleted and brought back. If someone else saved a value after the form
+was opened, the save is refused and the form shows the newer value.
 
 ## Using a value
 
@@ -180,16 +181,23 @@ $percent = reusable_values_get( 'discount-percent' );
 
 - Plugins register on the action `reusable_values_init`, which runs on every request during
   WordPress's `init`. Registering at any other time fails with a developer warning.
-- If the value doesn't exist, the next admin page or command-line request creates it with its
-  default and records that. A visitor's request never writes. Until then, reads return the default.
+- If the value doesn't exist, the next admin request creates it with its default and records that.
+  Until then, reads return the default.
+- **An admin request** is an admin page opened by a logged-in person who can manage values, or a
+  command-line request. A visitor's request never writes. WordPress also marks some background
+  requests that anyone can start as admin (`admin-ajax.php`), so its own `is_admin()` check isn't
+  enough.
+- Registering a name twice in one request with different settings fails with a developer warning, and
+  the first registration is used. Labels and descriptions are compared in the site's language, not
+  the person's, so two people with different languages don't cause an update each.
 - Registering never overwrites a stored value, even if the code's default changes. The value is a
   required value while the registering plugin is active.
 - **If the code's limits, label or description change,** the code wins. Reads and saves use the new
-  limits at once. The next admin page or command-line request updates the stored copy and records
-  each change as `RegistrationUpdate`. If the new limits rule out the stored value, reads return the
+  limits at once. The next admin request updates the stored copy and records each change as
+  `RegistrationUpdate`. If the new limits rule out the stored value, reads return the
   default, as described below.
-- If a value with that name exists with another type, registration fails with an admin notice, and
-  reads return the default.
+- If a value with that name exists with another type, or was deleted with another type, registration
+  fails with an admin notice, and reads return the default.
 - `reusable_values_get()` returns the right PHP type: an integer for a whole number, a two-item
   array for a range, and a string for the rest.
 - If the stored value is missing or breaks its type or limits, the read returns the registered
@@ -208,15 +216,15 @@ Each entry records:
 
 | Field | Holds |
 |---|---|
-| Source and item | Reusable Values, product or coupon, and which one |
-| Field changed | Such as value, label, limits, regular price or discount amount |
-| Old and new value | The full text of both |
+| Source and item | Reusable Values, product, variation or coupon, and which one |
+| Field changed | For a value: type, value, limits, label or description. For WooCommerce: a field listed under **What it shows** |
+| Old and new value | The full text of both, exactly as stored. Either can be marked "none", which isn't the same as blank |
 | Change type | One of the fixed types below |
 | User | The user's ID, and their display name as text so it survives account deletion |
 | Time | UTC, shown in the site's time zone |
 | Reason | Optional, typed by the person saving |
-| Restore number and file name | Only for `RestoreBackup`: shared by every entry from the same restore |
-| Route | How the request arrived: admin page, REST API, command line, scheduled task or code |
+| Restore number and file name | Only for `RestoreBackup`: shared by every entry from the same restore. The number is the ID of that restore's first entry |
+| Route | How the request arrived: admin page, REST API, command line, scheduled task or code. WooCommerce's background queue counts as a scheduled task, however it was started |
 
 Change types are stored as fixed codes and shown as plain labels:
 
@@ -230,17 +238,29 @@ Change types are stored as fixed codes and shown as plain labels:
 | `Register` | A plugin's code creates a required value with its default |
 | `RegistrationUpdate` | A plugin's code changes a required value's limits, label or description |
 | `OutsideChange` | A value no longer matches its last history entry, so something changed it directly in the database |
+| `Upgrade` | A new version of this plugin changes how a value is stored |
 | `WooCommerce` | A product or coupon change is seen as it is saved |
 | `WooCommerceCatchUp` | A product or coupon change is found by the catch-up check |
 | `WooCommerceBaseline` | A product's or coupon's starting values are recorded for the first time |
 
-Restoring a backup file adds one `RestoreBackup` entry for each value it changes, all sharing the
-same restore number and naming the file, so one restore can be viewed as a group.
+Each entry covers one field, so the history alone can say what every value should be:
+
+- Adding a value by any route (`Create`, `Register`, `RestoreBackup`, or bringing back a deleted one)
+  records all five fields, with "none" as the old value.
+- `Delete` records all five, with "none" as the new value.
+- Every other change records only the fields that changed.
+
+The entries made by restoring a backup file share its restore number and name the file, so one
+restore can be viewed as a group.
 
 Each value also stores its own created time, created-by user, modified time and modified-by user.
 
 - **A change and its history entry are saved together** in one database transaction. If the entry
   can't be written, the change isn't made.
+- **One request at a time writes to an item.** Every check, write and recording first locks the item,
+  then reads its latest entry, and holds the lock until its own entries are saved. Several items are
+  locked in a fixed order, so two requests can't block each other for good. The database frees the
+  lock if a request dies.
 - **Outside changes are found and recorded,** as described below.
 - **Nothing is ever pruned.** There is no button, setting or function to edit or remove entries.
   Someone with direct database access still could, and the help says so.
@@ -258,19 +278,26 @@ Each value also stores its own created time, created-by user, modified time and 
 ### Outside changes
 
 Another plugin's code, or anyone with database access, can change this plugin's table directly. That
-can't be prevented, so it is detected. Each value, with its limits, label and description, is
+can't be prevented, so it is detected. Each value, with its type, limits, label and description, is
 compared with what the history says it should be:
 
 - when the Reusable Values page is opened, for every value, before the page shows them
 - before any save, deletion, restore or registration update, for the values it touches
 
 A difference is recorded as `OutsideChange`, with the old and new values, the user unknown and the
-time it was found. A value that was added or removed directly is recorded the same way. Recording it
-raises the value's version number, so a form opened earlier can't overwrite it unseen.
+time it was found. A value that was added or removed directly is recorded the same way. It is saved
+before the write that found it goes ahead, so it stays even if that write is then refused. It gives
+the value a new version number, so a form opened earlier can't overwrite it unseen.
+
+Limits are stored in one fixed format, and are compared by meaning, so `0` and `"0"` are the same
+limit. If a new version of this plugin changes how values are stored, it records an `Upgrade` entry
+with each one, in the same transaction. Upgrades run before any check or write. So the plugin's own
+work is never reported as an outside change.
 
 The change isn't undone, because it may have been deliberate. Administrators see a notice naming the
-value until one of them dismisses it, and the earlier value can be restored from the history. A value
-that breaks its type or limits isn't used in the meantime (see **Reading from code**).
+value until one of them dismisses it, and the earlier value can be restored from the history. If the
+type was changed directly, that restore puts the type back too. A value that breaks its type or limits
+isn't used in the meantime (see **Reading from code**).
 
 This finds accidents and careless code. It doesn't stop someone who edits the history table to match,
 and a change is only noticed at one of the moments above. The help says so.
@@ -286,10 +313,10 @@ This section appears only when WooCommerce is active.
 - **Coupons:** discount type, amount, expiration date and status.
 
 The current price is recorded separately because a scheduled sale changes only that: when the sale
-starts or ends, the regular price, sale price and dates all stay the same. A variable product has
-no price of its own, so its variations are recorded instead. Status shows when an item is
-published, unpublished, trashed, restored or deleted.
-
+starts or ends, the regular price, sale price and dates all stay the same. A variable product has no
+price of its own, so its variations are recorded instead. Only the status of the variable product
+itself is recorded, because WooCommerce saves it again after each change to a variation. Status
+shows when an item is published, unpublished, trashed, restored or deleted.
 Values are read live from WooCommerce, never from a copy. Each row links to WooCommerce's edit
 screen. Coupon rows are labeled with the coupon's code, which only staff can see here. There is no
 edit or restore here: the history shows the old value, and staff change it in
@@ -308,9 +335,10 @@ Only published products and coupons are shown. Anything else follows the unknown
 
 ### Recording changes
 
-1. WooCommerce announces each product or coupon save, and WordPress announces trashing, restoring
-   and deleting. The plugin notes the item, the user and the route. For a deletion it notes the
-   last values first, because they are gone by the end of the request.
+1. WooCommerce announces each product or coupon save. WordPress announces trashing, restoring,
+   deleting and every other change of status, including a scheduled publication. The plugin notes the
+   item, the user and the route. For a deletion it notes the last values first, because they are gone
+   by the end of the request.
 2. At the end of the request it reads the item's stored values and compares them with the last ones
    in the history.
 3. It records one entry for each field that differs.
@@ -318,7 +346,13 @@ Only published products and coupons are shown. Anything else follows the unknown
 **An item with no history yet** has its stored values recorded as `WooCommerceBaseline` before the
 save is written, so its first change keeps the old price. The edit screen saves an item's status
 through WordPress before WooCommerce saves the rest, so this happens ahead of whichever comes first.
-A newly created item has no old values: its first saved values are its baseline.
+For a scheduled publication, WordPress supplies the old status with its announcement. A newly created
+item has no old values: its first saved values are its baseline. The blank placeholder WordPress
+makes when someone opens the Add New screen (`auto-draft`) isn't recorded.
+
+**Two people saving the same item at the same moment** can still be recorded as one change, under
+either name, because each request looks only when it ends. The last price is always right. This is
+accepted, because it is rare and preventing it would mean holding up WooCommerce's own saves.
 
 Waiting until the end matters. At least one bulk-edit plugin saves a placeholder price of
 999,999,999,999,999 and then saves the real price in the same request. Recording each save would
@@ -333,9 +367,17 @@ Changes made without WooCommerce's normal save, such as a direct database edit, 
 Opening the Reusable Values page therefore compares current values with the last recorded ones, in
 batches of 200 so that a large shop doesn't slow the page.
 
-An entry found this way has the change type `WooCommerceCatchUp`, with the user unknown and the time it was
-found. It also shows when the previous check finished. It never guesses who made the change. Only one
-check runs at a time, so two people opening the page together can't record the same change twice.
+An entry found this way has the change type `WooCommerceCatchUp`, with the user unknown and the time
+it was found. It also shows when the previous check finished. It never guesses who made the change.
+
+- Each item is locked while it is compared, so two people opening the page together can't record the
+  same change twice. No lock covers the whole check, so one that stops halfway doesn't block the
+  next, which starts again from the beginning.
+- The plugin notes the time when a save of an item begins. The check leaves an item alone for five
+  minutes after that, so it can't record someone's save as "unknown" before their own request does.
+  WooCommerce's own modified time isn't used, because a change to only a coupon's amount doesn't
+  always update it.
+- An item in the history that no longer exists in WooCommerce is recorded as deleted.
 
 A daily scheduled check was considered and left out. Such changes are rare, and a scheduled job
 would need its own monitoring. The cost is that a missed change is noticed only when someone opens
@@ -355,8 +397,15 @@ asks for the page to be opened straight away.
 - **Restore from backup** first shows a preview of what would be added or changed, and what
   can't be, with reasons. Nothing changes until the person confirms. All chosen changes succeed
   together or none do.
-  - If a value changed after the preview was made, the restore is refused and a new preview is shown.
-    This uses the version number described under **Editing at the same time**.
+  - Each change has a checkbox. Changes to required values start unchecked, because code depends on
+    them. The rest start checked. An unchecked value is left alone.
+  - For a required value, only the value is restored, never its limits, label or description. It must
+    fit the limits set by the code.
+  - A value can't be restored if its type differs from the one on the site or in the history of a
+    deleted value with that name, if it breaks its type or limits, or if it would end up containing
+    itself. That last check looks at all the chosen changes together, as they would be afterwards.
+  - If a value was added, changed or deleted after the preview was made, the restore is refused and a
+    new preview is shown. This uses the version number described under **Editing at the same time**.
   - Values that aren't in the file are left alone.
   - Each restored value is recorded with the change type `RestoreBackup` and the file's name.
   - The history and WooCommerce values in the file are for reference. They are never imported.
@@ -415,16 +464,19 @@ WooCommerce.
 
 ### Storage
 
-Two InnoDB tables, with the site's table prefix:
+Three tables, with the site's table prefix. They are created as InnoDB explicitly, because
+transactions and locks need it:
 
 - `reusable_values`: name (unique), type, value, limits, label, description, version, created time,
   created by, modified time, modified by.
 - `reusable_values_history`: the fields listed under **History**, indexed by item and by time.
+- `reusable_values_items`: one row for each item in the history. It is the row that gets locked, and
+  it holds the time a WooCommerce save of that item last began. It is kept when the item is deleted.
 
 A version number in the site's options drives table upgrades. If the tables are missing or can't be
 created, the page shows an error, and reads return registered defaults.
 
-Deactivating or deleting the plugin keeps both tables, so the history can't be lost by accident. The
+Deactivating or deleting the plugin keeps all three tables, so the history can't be lost by accident. The
 staff guide says how to remove them on purpose.
 
 ### Privacy
@@ -452,26 +504,36 @@ This plugin contains no site's name, values or rules.
 - **Integration tests** on real WordPress, MariaDB and WooCommerce:
   - a failed history write leaves the value unchanged
   - two people saving the same value
-  - a required value is created by an admin request, never by a visitor's
+  - a required value is created by an admin request, never by a visitor's, including a visitor's
+    request to `admin-ajax.php`
+  - a name registered twice with different settings keeps the first and records nothing extra
   - `reusable_values_changed` runs once per request, after the changes are saved
   - a stored value outside newly tightened limits gives the default and the notice
   - changed limits, label and description in code update the stored copy once, record it as "System",
     and leave the value alone
   - the usage search tells apart names that start the same
   - a value used only in a synced pattern, a template part or a block widget can't be deleted
-  - restore, delete and bring back
-  - restoring a backup file: the preview, all or nothing, and refusal when a value changed after the
-    preview
+  - restore, delete and bring back, after which a form opened before the deletion is still refused
+  - restoring a backup file: the preview, all or nothing, and refusal when a value was added, changed
+    or deleted after the preview
+  - a restore leaves required values alone unless they are checked, and never changes their limits
+  - a restore of two values that would contain each other is refused
   - missing tables and damaged stored values
-  - a value, limit, label or description changed directly in the database is recorded once as
-    `OutsideChange`, on opening the page and before a save, with WooCommerce on or off
+  - a value, type, limit, label or description changed directly, even before the value's first edit,
+    in the database is recorded once as `OutsideChange`, on opening the page and before a save, with
+    WooCommerce on or off
   - a value added or removed directly in the database is recorded, and a removed required value is
     created again only after that
-  - normal saves, restores and registration updates never produce an `OutsideChange` entry
+  - normal saves, restores, registration updates and table upgrades never produce an `OutsideChange`
+    entry
+  - two requests that find the same outside change, or the same WooCommerce change, record it once
+  - the catch-up check run between someone's save and the end of their request doesn't record it
   - a placeholder price saved and replaced in one request records only the real change
   - a direct database price edit is found by the catch-up check
-  - the first price or status change to an item with no history, made before the first check, records
-    both the old and new values
+  - the first price or status change to an item with no history, made before the first check,
+    records both the old and new values, for a product, a variation and a coupon - a scheduled
+    publication is recorded, a new product has no blank first entry, and a change to a
+    variation adds no price entry for its parent
   - WooCommerce saves still succeed when the history can't be written
 - **Browser tests** for blocked invalid input, the delete popup (including Cancel and Escape), the help link, and use by keyboard.
 - **Security tests** for permissions, form tokens, escaping, and coupon codes never appearing in
@@ -496,8 +558,11 @@ under **Recording changes**.
 | The usage search is fast enough | About 1 second for 5,000 posts of 20 KB, and 5 to 6 seconds for 20,000. The design now loads the list after the screen opens. |
 
 Recording an item's old values just before its first save was added afterwards. WooCommerce announces
-that moment (`woocommerce_before_product_object_save` and the same for variations and coupons), as
-read in its 11.1 source, but it hasn't been run yet.
+that moment with `woocommerce_before_product_object_save` for products and variations. Coupons have no
+announcement of their own: they use `woocommerce_before_data_object_save`, which other WooCommerce
+data uses too, so the plugin must check that the item is a coupon. This was read in the 11.1 source.
+It hasn't been run yet, and neither have the locks or the five-minute wait. All three must be tried on
+the throwaway site before the plan is written.
 
 The admin saves called WooCommerce's own save functions rather than clicking through a browser. The
 browser tests cover that.
