@@ -35,6 +35,7 @@ The complete history is part of the plugin. It needs no add-on, subscription or 
 | History | The permanent list of changes. |
 | Source | Where a value lives: this plugin, or WooCommerce. |
 | Catch-up check | The comparison that runs when the page is opened, to record WooCommerce changes that weren't seen as they happened. |
+| Outside change | A change to this plugin's own values made directly in the database, not through the plugin. |
 | Site plugin | A small plugin for one site that registers required values and reads them. |
 
 ## Goals
@@ -222,6 +223,7 @@ Change types are stored as fixed codes and shown as plain labels:
 | `RestoreBackup` | A value is added or changed by restoring a backup file |
 | `Register` | A plugin's code creates a required value with its default |
 | `RegistrationUpdate` | A plugin's code changes a required value's limits, label or description |
+| `OutsideChange` | A value no longer matches its last history entry, so something changed it directly in the database |
 | `WooCommerce` | A product or coupon change is seen as it is saved |
 | `WooCommerceCatchUp` | A product or coupon change is found by the catch-up check |
 | `WooCommerceBaseline` | A product's or coupon's starting values are recorded for the first time |
@@ -233,6 +235,7 @@ Each value also stores its own created time, created-by user, modified time and 
 
 - **A change and its history entry are saved together** in one database transaction. If the entry
   can't be written, the change isn't made.
+- **Outside changes are found and recorded,** as described below.
 - **Nothing is ever pruned.** There is no button, setting or function to edit or remove entries.
   Someone with direct database access still could, and the help says so.
 - **Deleting a value keeps its history,** and the value can be brought back from it.
@@ -245,6 +248,26 @@ Each value also stores its own created time, created-by user, modified time and 
   too.
 - The history can be filtered by item, source, change type, user and date, and downloaded as CSV. Cells that a
   spreadsheet could run as a formula are neutralized.
+
+### Outside changes
+
+Another plugin's code, or anyone with database access, can change this plugin's table directly. That
+can't be prevented, so it is detected. Each value, with its limits, label and description, is
+compared with what the history says it should be:
+
+- when the Reusable Values page is opened, for every value, before the page shows them
+- before any save, deletion, restore or registration update, for the values it touches
+
+A difference is recorded as `OutsideChange`, with the old and new values, the user unknown and the
+time it was found. A value that was added or removed directly is recorded the same way. Recording it
+raises the value's version number, so a form opened earlier can't overwrite it unseen.
+
+The change isn't undone, because it may have been deliberate. Administrators see a notice naming the
+value until one of them dismisses it, and the earlier value can be restored from the history. A value
+that breaks its type or limits isn't used in the meantime (see **Reading from code**).
+
+This finds accidents and careless code. It doesn't stop someone who edits the history table to match,
+and a change is only noticed at one of the moments above. The help says so.
 
 ## WooCommerce
 
@@ -433,6 +456,11 @@ This plugin contains no site's name, values or rules.
   - restoring a backup file: the preview, all or nothing, and refusal when a value changed after the
     preview
   - missing tables and damaged stored values
+  - a value, limit, label or description changed directly in the database is recorded once as
+    `OutsideChange`, on opening the page and before a save, with WooCommerce on or off
+  - a value added or removed directly in the database is recorded, and a removed required value is
+    created again only after that
+  - normal saves, restores and registration updates never produce an `OutsideChange` entry
   - a placeholder price saved and replaced in one request records only the real change
   - a direct database price edit is found by the catch-up check
   - the first price or status change to an item with no history, made before the first check, records
