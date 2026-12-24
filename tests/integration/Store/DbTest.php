@@ -592,6 +592,7 @@ final class DbTest extends IntegrationTestCase {
 		$this->assertSame( $wpdb->prefix . 'reusable_values', $this->db->table( 'values' ) );
 		$this->assertSame( $wpdb->prefix . 'reusable_values_history', $this->db->table( 'history' ) );
 		$this->assertSame( $wpdb->prefix . 'reusable_values_items', $this->db->table( 'items' ) );
+		$this->assertSame( $wpdb->posts, $this->db->table( 'posts' ) );
 		$this->expectException( \InvalidArgumentException::class );
 		$this->db->table( 'other' );
 	}

@@ -76,7 +76,7 @@ final class CouponShortcodeTest extends WooCommerceTestCase {
 	#[DataProvider( 'discounts' )]
 	public function test_a_coupon_shows_its_discount( string $type, string $amount, string $expected ): void {
 		// Arrange.
-		$id = $this->makeCouponOf( $type, $amount );
+		$id = $this->makeCoupon( $amount, 'publish', $type );
 
 		// Act.
 		$html = do_shortcode( '[reusable_coupon_discount id="' . $id . '"]' );
@@ -112,7 +112,7 @@ final class CouponShortcodeTest extends WooCommerceTestCase {
 	 */
 	public function test_a_coupon_with_no_stored_amount_shows_zero(): void {
 		// Arrange.
-		$id = $this->makeCouponOf( 'percent', '' );
+		$id = $this->makeCoupon( '', 'publish', 'percent' );
 
 		// Act.
 		$html = do_shortcode( '[reusable_coupon_discount id="' . $id . '"]' );
@@ -128,7 +128,7 @@ final class CouponShortcodeTest extends WooCommerceTestCase {
 	 */
 	public function test_an_empty_amount_shows_nothing(): void {
 		// Arrange.
-		$id    = $this->makeCouponOf( 'percent', '20' );
+		$id    = $this->makeCoupon( '20', 'publish', 'percent' );
 		$empty = static fn(): string => '';
 		add_filter( 'woocommerce_coupon_get_amount', $empty );
 
@@ -153,7 +153,7 @@ final class CouponShortcodeTest extends WooCommerceTestCase {
 	 */
 	public function test_the_coupons_code_is_never_shown(): void {
 		// Arrange.
-		$id   = $this->makeCouponOf( 'percent', '20' );
+		$id   = $this->makeCoupon( '20', 'publish', 'percent' );
 		$code = (string) get_the_title( $id );
 
 		// Act.
@@ -231,7 +231,7 @@ final class CouponShortcodeTest extends WooCommerceTestCase {
 	 */
 	public function test_brackets_never_appear_in_the_output(): void {
 		// Arrange.
-		$id = $this->makeCouponOf( 'fixed_cart', '20' );
+		$id = $this->makeCoupon( '20', 'publish', 'fixed_cart' );
 		add_filter( 'woocommerce_currency_symbol', static fn(): string => '[reusable_coupon_discount id="1"]' );
 
 		// Act.
@@ -247,36 +247,6 @@ final class CouponShortcodeTest extends WooCommerceTestCase {
 	// endregion handle
 
 	/**
-	 * Gives the visible text of some HTML.
-	 *
-	 * @param string $html The HTML.
-	 */
-	private function text( string $html ): string {
-		return trim( html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-	}
-
-	/**
-	 * Makes a published coupon with a discount type and amount.
-	 *
-	 * @param string $type   The discount type.
-	 * @param string $amount The amount.
-	 * @param string $status The status.
-	 * @return positive-int
-	 */
-	private function makeCouponOf( string $type, string $amount, string $status = 'publish' ): int {
-		$coupon = new \WC_Coupon();
-		$coupon->set_code( 'CODE' . strtoupper( wp_generate_password( 6, false ) ) );
-		$coupon->set_discount_type( $type );
-		$coupon->set_amount( $amount );
-		$coupon->set_status( $status );
-		$id = $coupon->save();
-		$this->assertPositive( $id );
-		$this->forgetHistory();
-
-		return $id;
-	}
-
-	/**
 	 * Makes the item a test needs and gives the text for the ID attribute.
 	 *
 	 * @param string $kind The kind of item.
@@ -284,14 +254,14 @@ final class CouponShortcodeTest extends WooCommerceTestCase {
 	private function idOfKind( string $kind ): string {
 		switch ( $kind ) {
 			case 'weird-type':
-				$id = $this->makeCouponOf( 'percent', '20' );
+				$id = $this->makeCoupon( '20', 'publish', 'percent' );
 				update_post_meta( $id, 'discount_type', 'weird' );
 				wp_cache_flush();
 				return (string) $id;
 			case 'draft':
-				return (string) $this->makeCouponOf( 'percent', '20', 'draft' );
+				return (string) $this->makeCoupon( '20', 'draft', 'percent' );
 			case 'trash':
-				return (string) $this->makeCouponOf( 'percent', '20', 'trash' );
+				return (string) $this->makeCoupon( '20', 'trash', 'percent' );
 			case 'product':
 				return (string) $this->makeProduct( '10' );
 			case 'unknown':

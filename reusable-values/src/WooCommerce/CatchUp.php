@@ -208,11 +208,10 @@ final class CatchUp {
 	 * @throws DbError When the items cannot be listed.
 	 */
 	private function checkGone( string $source, int $after, int &$recorded, bool &$failed ): string {
-		global $wpdb;
 		$rows   = $this->db->rows(
 			"SELECT i.source AS source, i.item AS item FROM %i i LEFT JOIN %i p ON p.ID = CAST( i.item AS UNSIGNED ) AND p.post_type = CASE i.source WHEN 'product' THEN 'product' WHEN 'variation' THEN 'product_variation' ELSE 'shop_coupon' END WHERE i.source IN ( 'coupon', 'product', 'variation' ) AND p.ID IS NULL AND EXISTS ( SELECT 1 FROM %i x WHERE x.source = i.source AND x.item = i.item ) AND NOT EXISTS ( SELECT 1 FROM %i s WHERE s.source = i.source AND s.item = i.item AND s.field = 'status' AND s.new_value = %s AND s.id = ( SELECT MAX( m.id ) FROM %i m WHERE m.source = i.source AND m.item = i.item AND m.field = 'status' ) ) AND ( i.source > %s OR ( i.source = %s AND CAST( i.item AS UNSIGNED ) > %d ) ) ORDER BY i.source, CAST( i.item AS UNSIGNED ) LIMIT %d",
 			$this->db->table( 'items' ),
-			$wpdb->posts,
+			$this->db->table( 'posts' ),
 			$this->db->table( 'history' ),
 			$this->db->table( 'history' ),
 			Recorder::GONE,
@@ -259,9 +258,7 @@ final class CatchUp {
 				if ( array() === $latest || Recorder::GONE === ( $latest['status'] ?? null ) ) {
 					return 0;
 				}
-				$gone           = array_fill_keys( WooCommerceSource::fields( $key->source ), null );
-				$gone['status'] = Recorder::GONE;
-				return $this->append( $key, Fields::changed( $latest, $gone ), $route );
+				return $this->append( $key, Fields::changed( $latest, WooCommerceSource::goneFields( $key->source ) ), $route );
 			}
 		);
 	}

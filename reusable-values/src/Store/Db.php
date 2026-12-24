@@ -95,11 +95,12 @@ final class Db {
 	/**
 	 * Gives a table's full name.
 	 *
-	 * @param string $which `values`, `history` or `items`.
+	 * @param string $which `values`, `history`, `items`, or `posts` (WordPress's own table, for the code that must join it).
 	 * @throws \InvalidArgumentException For any other name.
 	 */
 	public function table( string $which ): string {
 		return match ( $which ) {
+			'posts'   => $this->wpdb->posts,
 			'values'  => $this->wpdb->prefix . 'reusable_values',
 			'history' => $this->wpdb->prefix . 'reusable_values_history',
 			'items'   => $this->wpdb->prefix . 'reusable_values_items',

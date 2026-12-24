@@ -156,12 +156,13 @@ abstract class WooCommerceTestCase extends IntegrationTestCase {
 	 *
 	 * @param string $amount The amount.
 	 * @param string $status The status.
+	 * @param string $type   The discount type.
 	 * @return positive-int
 	 */
-	protected function makeCoupon( string $amount = '5', string $status = 'publish' ): int {
+	protected function makeCoupon( string $amount = '5', string $status = 'publish', string $type = 'fixed_cart' ): int {
 		$coupon = new \WC_Coupon();
 		$coupon->set_code( 'CODE' . strtoupper( wp_generate_password( 6, false ) ) );
-		$coupon->set_discount_type( 'fixed_cart' );
+		$coupon->set_discount_type( $type );
 		$coupon->set_amount( $amount );
 		$coupon->set_status( $status );
 		$id = $coupon->save();
@@ -169,6 +170,15 @@ abstract class WooCommerceTestCase extends IntegrationTestCase {
 		$this->forgetHistory();
 
 		return $id;
+	}
+
+	/**
+	 * Gives the visible text of some HTML.
+	 *
+	 * @param string $html The HTML.
+	 */
+	protected function text( string $html ): string {
+		return trim( html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 	}
 
 	/**

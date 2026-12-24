@@ -234,9 +234,9 @@ final class PriceShortcodeTest extends WooCommerceTestCase {
 	 *
 	 * Method under test: {@see PriceShortcode::handle()}
 	 *
-	 * @param list<array{0:string,1:string}> $variations The regular and sale price of each variation.
-	 * @param string                         $atts       The attributes after the ID.
-	 * @param string                         $expected   The text shown.
+	 * @param list<array{0:string,1:string,2?:string}> $variations The regular and sale price of each variation, and `future` when the sale starts later.
+	 * @param string                                   $atts       The attributes after the ID.
+	 * @param string                                   $expected   The text shown.
 	 */
 	#[DataProvider( 'variablePrices' )]
 	public function test_a_variable_product_shows_its_range( array $variations, string $atts, string $expected ): void {
@@ -253,7 +253,7 @@ final class PriceShortcodeTest extends WooCommerceTestCase {
 	/**
 	 * Gives variations, the attributes and the text shown.
 	 *
-	 * @return array<string, array{0: list<array{0:string,1:string}>, 1: string, 2: string}>
+	 * @return array<string, array{0: list<array{0:string,1:string,2?:string}>, 1: string, 2: string}>
 	 */
 	public static function variablePrices(): array {
 		return array(
@@ -266,6 +266,9 @@ final class PriceShortcodeTest extends WooCommerceTestCase {
 			'sale prices of the sales only' => array( array( array( '10', '8' ), array( '20.50', '' ) ), 'show="sale"', '$8' ),
 			'two sales'                     => array( array( array( '10', '8' ), array( '20.50', '19' ) ), 'show="sale"', '$8 – $19' ),
 			'no sale on any variation'      => array( array( array( '10', '' ), array( '20.50', '' ) ), 'show="sale"', '' ),
+			'a sale that has not started'   => array( array( array( '10', '8', 'future' ), array( '20.50', '' ) ), 'show="sale"', '' ),
+			'a later sale, current prices'  => array( array( array( '10', '8', 'future' ), array( '20.50', '' ) ), '', '$10 – $20.50' ),
+			'one sale on, one not started'  => array( array( array( '10', '8', 'future' ), array( '20.50', '19' ) ), 'show="sale"', '$19' ),
 		);
 	}
 
@@ -439,15 +442,6 @@ final class PriceShortcodeTest extends WooCommerceTestCase {
 	}
 
 	/**
-	 * Gives the visible text of some HTML.
-	 *
-	 * @param string $html The HTML.
-	 */
-	private function text( string $html ): string {
-		return trim( html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-	}
-
-	/**
 	 * Makes a product on sale now.
 	 *
 	 * @param string $regular The regular price.
@@ -470,7 +464,7 @@ final class PriceShortcodeTest extends WooCommerceTestCase {
 	/**
 	 * Makes a published variable product with a variation for each pair of prices.
 	 *
-	 * @param list<array{0:string,1:string}> $variations The regular and the sale price of each variation.
+	 * @param list<array{0:string,1:string,2?:string}> $variations The regular and the sale price of each variation, and `future` as a third item when the sale starts later.
 	 * @return positive-int The parent's ID.
 	 */
 	private function makeVariableWith( array $variations ): int {
@@ -485,6 +479,10 @@ final class PriceShortcodeTest extends WooCommerceTestCase {
 			$variation->set_regular_price( $prices[0] );
 			if ( '' !== $prices[1] ) {
 				$variation->set_sale_price( $prices[1] );
+			}
+			if ( 'future' === ( $prices[2] ?? '' ) ) {
+				$variation->set_date_on_sale_from( time() + 2 * DAY_IN_SECONDS );
+				$variation->set_date_on_sale_to( time() + 9 * DAY_IN_SECONDS );
 			}
 			$variation->set_status( 'publish' );
 			$variation->save();
