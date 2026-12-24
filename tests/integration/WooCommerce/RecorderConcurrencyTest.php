@@ -93,14 +93,14 @@ final class RecorderConcurrencyTest extends WooCommerceTestCase {
 		$this->assertLessThan( 2.0, (float) $result['acted_after'] );
 		$this->assertLessThan( 5.5, (float) $result['ended_after'] );
 		$this->assertSame( array(), $this->entriesOf( 'product', $id ) );
-		$this->assertContains(
-			array(
-				'event'  => 'recorder_skipped',
-				'reason' => 'not_saved',
-				'item'   => 'product:' . $id,
-			),
-			$this->logged()
+		$lines = array_values(
+			array_filter(
+				$this->logged(),
+				static fn( array $line ): bool => 'lock_failed' === ( $line['event'] ?? '' ) && array( 'product:' . $id ) === ( $line['items'] ?? null )
+			)
 		);
+		$this->assertCount( 2, $lines, 'Db::locked() logs each refused attempt, with the item: the baseline at the start and the recording at the end.' );
+		$this->assertNotContains( 'not_saved', array_column( $this->logged(), 'reason' ), 'The recorder adds no second line for the same item.' );
 		$this->assertSame( $this->defaultLockWait(), $result['lock_wait'] );
 	}
 

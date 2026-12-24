@@ -146,6 +146,13 @@ final class ValueStore {
 	}
 
 	/**
+	 * Tells whether a read of the values table failed earlier in this request, so that an empty list from {@see self::all()} means "unknown", not "none".
+	 */
+	public function readFailed(): bool {
+		return $this->readFailed;
+	}
+
+	/**
 	 * Drops the request's copy of {@see self::all()}, and forgets that a read failed, so that the next read asks the database again.
 	 */
 	public function forget(): void {

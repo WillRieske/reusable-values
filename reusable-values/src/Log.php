@@ -22,7 +22,7 @@ final class Log {
 	 * @var array<string,string>
 	 */
 	public const EVENTS = array(
-		'lock_failed'          => 'A change was not saved because its locks could not be taken: the wait ran out, or other code had a transaction open (reason transaction_open).',
+		'lock_failed'          => 'The locks for a write could not be taken, so that write did not run: the wait ran out, or other code had a transaction open (reason transaction_open).',
 		'write_failed'         => 'A change was not saved because a database write failed, or the tables could not be created. Nothing was kept.',
 		'read_failed'          => 'A read from the plugin tables failed. The caller went on with nothing.',
 		'restore_failed'       => 'A value of a backup file could not be restored, and the whole restore was undone.',

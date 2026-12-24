@@ -65,7 +65,8 @@ final class Reader {
 		$default      = null === $registration ? null : new ReadValue( $registration->default, $registration->type, $registration->limits );
 
 		if ( null === $row ) {
-			if ( null !== $registration && $this->wasRemoved( $name ) ) {
+			// A failed read already logged itself, and says nothing about whether the row exists.
+			if ( null !== $registration && ! $this->store->readFailed() && $this->wasRemoved( $name ) ) {
 				$this->report( $name, 'missing' );
 			}
 			return $default;
@@ -123,7 +124,7 @@ final class Reader {
 			$registration = $this->registry->get( $name );
 			$row          = $rows[ $name ] ?? null;
 			$problem      = null === $row
-				? ( null !== $registration && $this->wasRemoved( $name ) ? 'missing' : null )
+				? ( null !== $registration && ! $this->store->readFailed() && $this->wasRemoved( $name ) ? 'missing' : null )
 				: $this->problemOf( $row, $registration );
 			if ( null !== $problem ) {
 				$problems[ $name ] = $problem;

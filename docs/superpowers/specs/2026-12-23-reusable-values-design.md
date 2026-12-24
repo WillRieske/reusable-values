@@ -245,8 +245,8 @@ Change types are stored as fixed codes and shown as plain labels:
 
 A row whose stored change type or route this version does not know, for example after the plugin was
 downgraded, is shown with the label "Unknown" in the History tab, the CSV file and the personal data
-export, and is never hidden. Unknown is for display only: it is not a filter choice, and the plugin
-never writes it.
+export, and is never hidden. The backup file keeps the code as it was stored, so nothing is lost.
+Unknown is for display only: it is not a filter choice, and the plugin never writes it.
 
 Each entry covers one field, so the history alone can say what every value should be:
 
@@ -497,7 +497,7 @@ transactions and locks need it:
 A version number in the site's options drives table upgrades. If the tables are missing or can't be
 created, the page shows an error, and reads return registered defaults. A request tries to create them
 once, and a failed read of the values is remembered for the rest of the request, so that a broken
-database costs one failing query and one log line, not one for each shortcode. Every failure is logged
+database costs one failing query and one log line, not one for each shortcode. Each failed attempt to write is logged
 as one line: the tag `reusable_values` and a JSON object with an `event` and its details. The events are
 listed in the plugin's `Log::EVENTS` constant. A save that stops because another plugin has a
 transaction open is logged as `lock_failed` with the reason `transaction_open`.

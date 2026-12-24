@@ -593,9 +593,8 @@ final class RecorderTest extends WooCommerceTestCase {
 
 		// Assert.
 		$this->assertSame( '20', $this->storedMeta( $id, '_regular_price' ) );
-		$events = array_column( $this->logged(), 'event' );
-		$this->assertContains( 'recorder_skipped', $events );
-		$this->assertContains( 'write_failed', $events );
+		$this->assertCount( 2, $this->failuresOf( 'write_failed', $id ), 'Db::locked() logs each failed attempt, with the item: the baseline at the start and the recording at the end.' );
+		$this->assertNotContains( 'not_saved', array_column( $this->logged(), 'reason' ) );
 	}
 
 	/**
@@ -649,9 +648,8 @@ final class RecorderTest extends WooCommerceTestCase {
 		// Assert.
 		$this->assertSame( '20', $this->storedMeta( $id, '_regular_price' ) );
 		$this->assertSame( 0, $this->countRows( 'history' ) );
-		$events = array_column( $this->logged(), 'event' );
-		$this->assertContains( 'write_failed', $events );
-		$this->assertContains( 'recorder_skipped', $events );
+		$this->assertCount( 2, $this->failuresOf( 'write_failed', $id ), 'Db::locked() logs each failed attempt, with the item: the baseline at the start and the recording at the end.' );
+		$this->assertNotContains( 'not_saved', array_column( $this->logged(), 'reason' ) );
 	}
 
 	/**
@@ -683,6 +681,22 @@ final class RecorderTest extends WooCommerceTestCase {
 	}
 
 	// endregion failures
+
+	/**
+	 * Lists the logged lines of one event that name a product.
+	 *
+	 * @param string $event The event name.
+	 * @param int    $id    The product ID.
+	 * @return list<array<string,mixed>>
+	 */
+	private function failuresOf( string $event, int $id ): array {
+		return array_values(
+			array_filter(
+				$this->logged(),
+				static fn( array $line ): bool => ( $line['event'] ?? '' ) === $event && in_array( 'product:' . $id, (array) ( $line['items'] ?? array() ), true )
+			)
+		);
+	}
 
 	// region announcement
 

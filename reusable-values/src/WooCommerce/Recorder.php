@@ -183,7 +183,7 @@ final class Recorder {
 			}
 			$waited = 0.0;
 			$tried  = 0;
-			foreach ( $pending as $text => $note ) {
+			foreach ( $pending as $note ) {
 				if ( $waited >= self::BUDGET ) {
 					Log::event(
 						'recorder_skipped',
@@ -197,7 +197,8 @@ final class Recorder {
 				++$tried;
 				$asked   = microtime( true );
 				$working = null;
-				$done    = $this->db->locked(
+				// A null result needs no line here: Db::locked() logged the cause and names the item.
+				$this->db->locked(
 					array( $note[0] ),
 					function () use ( $note, &$working ): bool {
 						$working = microtime( true );
@@ -209,15 +210,6 @@ final class Recorder {
 				$wait = ( $working ?? microtime( true ) ) - $asked;
 				if ( $wait >= self::FREE_LOCK ) {
 					$waited += $wait;
-				}
-				if ( null === $done ) {
-					Log::event(
-						'recorder_skipped',
-						array(
-							'reason' => 'not_saved', // Db::locked() logged the cause.
-							'item'   => $text,
-						)
-					);
 				}
 			}
 		} catch ( \Throwable $e ) {

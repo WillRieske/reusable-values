@@ -322,6 +322,47 @@ final class ReaderTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * When the values table cannot be read but the history can, stored and findProblems should give the default, report no missing row and log only the failed read.
+	 *
+	 * Method under test: {@see Reader::stored()}, {@see Reader::findProblems()}
+	 */
+	public function test_a_failed_read_of_the_values_is_not_a_missing_row(): void {
+		// Arrange.
+		$this->save( 'prep-hours', Type::WholeNumber, '20' );
+		$this->store->forget();
+		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$table  = ( new Db( $GLOBALS['wpdb'] ) )->table( 'values' );
+		$refuse = static function ( mixed $query ) use ( $table ): mixed {
+			if ( is_string( $query ) && 1 === preg_match( '/^\s*SELECT .* FROM `' . preg_quote( $table, '/' ) . '`/s', $query ) ) {
+				return 'SELECT * FROM rv_no_such_table';
+			}
+			return $query;
+		};
+		add_filter( 'query', $refuse );
+
+		// Act.
+		$events = array();
+		try {
+			$results = $this->loggedEvents(
+				fn(): array => array(
+					$this->reader->stored( 'prep-hours' ),
+					$this->reader->stored( 'prep-hours' ),
+					$this->reader->findProblems(),
+				),
+				$events
+			);
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+
+		// Assert.
+		$this->assertSame( '10', $results[0]?->stored );
+		$this->assertSame( array(), $results[2] );
+		$this->assertSame( array(), $this->reader->problems() );
+		$this->assertSame( array( 'read_failed' ), array_column( $events, 'event' ), 'One line for the failed read, none for a row that was never found missing.' );
+	}
+
+	/**
 	 * When a registered value was deleted through the plugin, stored should give the default with no problem.
 	 *
 	 * Method under test: {@see Reader::stored()}
