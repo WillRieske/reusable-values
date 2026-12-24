@@ -92,8 +92,9 @@ The same rules run twice:
 
 - **In the browser,** as the person types. The message sits beside the field and says what is
   accepted ("Enter a whole number from 0 to 100"). Save stays disabled until every field is valid.
-- **On the server,** on every write: the form, a restore, an import and calls from other plugins.
-  This is the check that counts, because the browser's can be bypassed.
+- **On the server,** on every write: the form, restoring an earlier value, restoring a backup file,
+  and the default a plugin registers. This is the check that counts, because the browser's can be
+  bypassed.
 
 Input is refused, never silently corrected, with two exceptions: spaces around a value are trimmed,
 and formatted text has disallowed HTML removed. If anything was removed, the person sees the result
@@ -121,10 +122,11 @@ save is refused and the form shows the newer value.
 
 ### Where a value is used
 
-The edit screen lists the published, draft, private and scheduled content that contains the value's
-shortcode, and the values that include it. It reads the name inside each shortcode it finds, so
-`prep-hours` doesn't match `prep-hours-online`. The search starts when the screen is opened and fills in when it finishes, so a large site
-doesn't delay editing. Delete stays disabled until then. A value found in use can't be deleted.
+The edit screen lists the published, draft, private and scheduled content, and the widgets, that
+contain the value's shortcode, and the values that include it. It reads the name inside each
+shortcode it finds, so `prep-hours` doesn't match `prep-hours-online`. The search starts when the
+screen is opened and fills in when it finishes, so a large site doesn't delay editing. Delete stays
+disabled until then. A value found in use can't be deleted.
 
 ### Deleting a value
 
@@ -137,9 +139,11 @@ For a value that is in use or required, Delete is disabled and the reason is sho
 
 ### Limits of the usage search
 
-The search covers post content and excerpts of every public content type, and text widgets. It
-can't see shortcodes stored elsewhere, such as theme settings or encoded page-builder fields. The
-edit screen says so, and so does the delete popup.
+The search covers post content and excerpts of every public content type, synced patterns, block
+theme templates and template parts, and text and block widgets. Patterns and templates are named
+here because WordPress doesn't count them as public, though shortcodes in them work. It can't see
+shortcodes stored elsewhere, such as theme settings or encoded page-builder fields. The edit screen
+says so, and so does the delete popup.
 
 ### Where the shortcode works
 
@@ -155,12 +159,12 @@ these places, because that would run every plugin's shortcodes there.
 
 ```php
 reusable_values_register( 'discount-percent', array(
-	'type'    => 'whole-number',
-	'default' => 10,
-	'min'     => 0,
-	'max'     => 100,
-	'label'   => 'Discount (%)',
-	'help'    => 'Changes what customers are charged at checkout.',
+	'type'        => 'whole-number',
+	'default'     => 10,
+	'min'         => 0,
+	'max'         => 100,
+	'label'       => 'Discount (%)',
+	'description' => 'Changes what customers are charged at checkout.',
 ) );
 
 $percent = reusable_values_get( 'discount-percent' );
@@ -199,6 +203,7 @@ Each entry records:
 | User | The user's ID, and their display name as text so it survives account deletion |
 | Time | UTC, shown in the site's time zone |
 | Reason | Optional, typed by the person saving |
+| Restore number and file name | Only for `RestoreBackup`: shared by every entry from the same restore |
 | Route | How the request arrived: admin page, REST API, command line, scheduled task or code |
 
 Change types are stored as fixed codes and shown as plain labels:
@@ -211,7 +216,6 @@ Change types are stored as fixed codes and shown as plain labels:
 | `RestoreVersion` | An earlier value is restored from the history, including after a deletion |
 | `RestoreBackup` | A value is added or changed by restoring a backup file |
 | `Register` | A plugin's code creates a required value with its default |
-| `CodeUpdate` | A plugin's code changes a value |
 | `WooCommerce` | A product or coupon change is seen as it is saved |
 | `WooCommerceCatchUp` | A product or coupon change is found by the catch-up check |
 | `WooCommerceBaseline` | A product's or coupon's starting values are recorded for the first time |
@@ -229,7 +233,9 @@ Each value also stores its own created time, created-by user, modified time and 
 - **Restoring** writes the old value as a new change, checked against the current type and limits.
   It never removes later entries.
 - A save that changes nothing records nothing.
-- A change made by code with no logged-in user shows "System", with the route.
+- Other plugins can register and read values but can't change them. Version 1 has no function for it.
+- An entry with no logged-in user, such as a value registered from the command line, shows "System",
+  with the route.
 - The history can be filtered by item, source, change type, user and date, and downloaded as CSV. Cells that a
   spreadsheet could run as a formula are neutralized.
 
@@ -273,6 +279,11 @@ Only published products and coupons are shown. Anything else follows the unknown
    in the history.
 3. It records one entry for each field that differs.
 
+**An item with no history yet** has its stored values recorded as `WooCommerceBaseline` before the
+save is written, so its first change keeps the old price. The edit screen saves an item's status
+through WordPress before WooCommerce saves the rest, so this happens ahead of whichever comes first.
+A newly created item has no old values: its first saved values are its baseline.
+
 Waiting until the end matters. At least one bulk-edit plugin saves a placeholder price of
 999,999,999,999,999 and then saves the real price in the same request. Recording each save would
 fill the history with prices that were never real.
@@ -294,17 +305,22 @@ A daily scheduled check was considered and left out. Such changes are rare, and 
 would need its own monitoring. The cost is that a missed change is noticed only when someone opens
 the page, and several missed changes appear as one.
 
-The first check records starting values, so the history begins when the plugin is installed.
+The first check records starting values for every item not yet in the history. Until it finishes, a
+change made without WooCommerce's normal save can't be noticed, so a notice shown after activation
+asks for the page to be opened straight away.
 
 ## Backup and restore
 
 - **Database backups** include everything, because values and history are ordinary database tables.
   This is the only way to restore the history itself.
-- **Download backup** saves one JSON file with every value and its limits, the full history, and
-  the current WooCommerce values. The file states its format version and creation time.
+- **Download backup** saves one JSON file with every value (its name, type, value, limits, label and
+  description), the full history, and the current WooCommerce values. The file states its format
+  version and creation time.
 - **Restore from backup** first shows a preview of what would be added or changed, and what
   can't be, with reasons. Nothing changes until the person confirms. All chosen changes succeed
   together or none do.
+  - If a value changed after the preview was made, the restore is refused and a new preview is shown.
+    This uses the version number described under **Editing at the same time**.
   - Values that aren't in the file are left alone.
   - Each restored value is recorded with the change type `RestoreBackup` and the file's name.
   - The history and WooCommerce values in the file are for reference. They are never imported.
@@ -403,10 +419,15 @@ This plugin contains no site's name, values or rules.
   - `reusable_values_changed` runs once per request, after the changes are saved
   - a stored value outside newly tightened limits gives the default and the notice
   - the usage search tells apart names that start the same
-  - restore, delete and bring back, import preview and all-or-nothing import
+  - a value used only in a synced pattern, a template part or a block widget can't be deleted
+  - restore, delete and bring back
+  - restoring a backup file: the preview, all or nothing, and refusal when a value changed after the
+    preview
   - missing tables and damaged stored values
   - a placeholder price saved and replaced in one request records only the real change
   - a direct database price edit is found by the catch-up check
+  - the first price or status change to an item with no history, made before the first check, records
+    both the old and new values
   - WooCommerce saves still succeed when the history can't be written
 - **Browser tests** for blocked invalid input, the delete popup (including Cancel and Escape), the help link, and use by keyboard.
 - **Security tests** for permissions, form tokens, escaping, and coupon codes never appearing in
@@ -429,6 +450,10 @@ under **Recording changes**.
 | Trashing and deleting | Not announced as a WooCommerce save. The design now uses WordPress's own announcements. |
 | Shortcodes work in page builders, widgets and products | Mostly: see **Where the shortcode works** |
 | The usage search is fast enough | About 1 second for 5,000 posts of 20 KB, and 5 to 6 seconds for 20,000. The design now loads the list after the screen opens. |
+
+Recording an item's old values just before its first save was added afterwards. WooCommerce announces
+that moment (`woocommerce_before_product_object_save` and the same for variations and coupons), as
+read in its 11.1 source, but it hasn't been run yet.
 
 The admin saves called WooCommerce's own save functions rather than clicking through a browser. The
 browser tests cover that.
