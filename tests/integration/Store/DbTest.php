@@ -93,21 +93,35 @@ final class DbTest extends IntegrationTestCase {
 		);
 
 		// Act.
-		$result = $db->locked(
-			array( ItemKey::value( 'a' ) ),
-			function () use ( $db, &$ran_on ): bool {
-				$db->insert( 'history', $this->entry( 'unsaved' ) );
-				$db->onCommit(
-					static function () use ( &$ran_on ): void {
-						$ran_on[] = 'inside';
-					}
-				);
-				throw new DbError( 'Something failed.' );
-			}
+		$events = array();
+		$result = $this->loggedEvents(
+			fn(): mixed => $db->locked(
+				array( ItemKey::value( 'a' ) ),
+				function () use ( $db, &$ran_on ): bool {
+					$db->insert( 'history', $this->entry( 'unsaved' ) );
+					$db->onCommit(
+						static function () use ( &$ran_on ): void {
+							$ran_on[] = 'inside';
+						}
+					);
+					throw new DbError( 'Something failed.' );
+				}
+			),
+			$events
 		);
 
 		// Assert.
 		$this->assertNull( $result ); // @phpstan-ignore method.alreadyNarrowedType (The work always throws, so PHPStan knows the result; the test proves it at run time.)
+		$this->assertSame(
+			array(
+				array(
+					'event'   => 'write_failed',
+					'items'   => array( 'value:a' ),
+					'message' => 'Something failed.',
+				),
+			),
+			$events
+		);
 		$this->assertSame( 0, $this->count_entries( 'unsaved' ) );
 		$this->assertSame( array( 'outside' ), $ran_on, 'A callback queued inside a failed transaction must be dropped.' );
 	}
@@ -219,18 +233,35 @@ final class DbTest extends IntegrationTestCase {
 		$db->insert( 'history', $this->entry( 'theirs' ) );
 
 		// Act.
-		$result     = $db->locked(
-			array( ItemKey::value( 'a' ) ),
-			static function () use ( &$ran ): bool {
-				$ran = true;
-				return true;
-			}
+		$events     = array();
+		$result     = $this->loggedEvents(
+			static function () use ( $db, &$ran ): mixed {
+				return $db->locked(
+					array( ItemKey::value( 'a' ) ),
+					static function () use ( &$ran ): bool {
+						$ran = true;
+						return true;
+					}
+				);
+			},
+			$events
 		);
 		$still_busy = $db->isBusy();
 		$wpdb->query( 'ROLLBACK' );
 
 		// Assert.
 		$this->assertNull( $result );
+		$this->assertSame(
+			array(
+				array(
+					'event'   => 'lock_failed',
+					'reason'  => 'transaction_open',
+					'items'   => array( 'value:a' ),
+					'message' => 'Another transaction is open on this connection.',
+				),
+			),
+			$events
+		);
 		$this->assertFalse( $ran );
 		$this->assertTrue( $still_busy );
 		$this->assertSame( 0, $this->count_entries( 'theirs' ), 'Their transaction was committed by locked().' );
@@ -349,19 +380,28 @@ final class DbTest extends IntegrationTestCase {
 		$ran     = false;
 
 		// Act.
-		$result  = $db->locked(
-			array( new ItemKey( 'product', '1' ) ),
-			static function () use ( &$ran ): bool {
-				$ran = true;
-				return true;
+		$events  = array();
+		$result  = $this->loggedEvents(
+			static function () use ( $db, &$ran ): mixed {
+				return $db->locked(
+					array( new ItemKey( 'product', '1' ) ),
+					static function () use ( &$ran ): bool {
+						$ran = true;
+						return true;
+					},
+					1
+				);
 			},
-			1
+			$events
 		);
 		$elapsed = microtime( true ) - $started;
 		$this->finishWp( $holder );
 
 		// Assert.
 		$this->assertNull( $result );
+		$this->assertCount( 1, $events );
+		$this->assertSame( 'lock_failed', $events[0]['event'] );
+		$this->assertSame( array( 'product:1' ), $events[0]['items'] );
 		$this->assertFalse( $ran );
 		$this->assertLessThan( 1.8, $elapsed );
 		$this->assertSame( $before, $db->single( 'SELECT @@SESSION.innodb_lock_wait_timeout' ) );

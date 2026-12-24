@@ -214,7 +214,7 @@ final class Recorder {
 					Log::event(
 						'recorder_skipped',
 						array(
-							'reason' => $this->db->isBusy() ? 'transaction_open' : 'not_saved',
+							'reason' => 'not_saved', // Db::locked() logged the cause.
 							'item'   => $text,
 						)
 					);

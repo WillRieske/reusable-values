@@ -111,7 +111,8 @@ final class Db {
 	 * Locks the items in a fixed order, runs the work in one transaction and commits.
 	 *
 	 * Returns null when a lock or a write failed: nothing was saved, and the reason was logged. It also
-	 * returns null at once while other code has a transaction open, because starting ours would commit theirs.
+	 * returns null at once while other code has a transaction open, because starting ours would commit theirs;
+	 * that case is logged as lock_failed with the reason transaction_open.
 	 *
 	 * @template T
 	 * @param list<ItemKey> $items       The items to lock.
@@ -126,10 +127,11 @@ final class Db {
 		if ( $this->ownsTransaction ) {
 			throw new \LogicException( 'Db::locked() was called inside itself.' );
 		}
+		$items = $this->inLockOrder( $items );
 		if ( $this->isBusy() ) {
+			$this->logFailure( true, $items, 'Another transaction is open on this connection.', 'transaction_open' );
 			return null;
 		}
-		$items                 = $this->inLockOrder( $items );
 		$was                   = null;
 		$locking               = true;
 		$result                = null;
@@ -159,13 +161,7 @@ final class Db {
 			$this->assertSameConnection();
 		} catch ( DbError $e ) {
 			$this->wpdb->query( 'ROLLBACK' );
-			Log::event(
-				$locking ? 'lock_failed' : 'write_failed',
-				array(
-					'items'   => array_map( 'strval', $items ),
-					'message' => $e->getMessage(),
-				)
-			);
+			$this->logFailure( $locking, $items, $e->getMessage() );
 			$this->afterCommit = array();
 			return null;
 		} catch ( \Throwable $e ) {
@@ -186,6 +182,27 @@ final class Db {
 			$callback();
 		}
 		return $result;
+	}
+
+	/**
+	 * Logs why {@see self::locked()} saved nothing.
+	 *
+	 * @param bool          $locking Whether the failure came before the work ran, while taking locks.
+	 * @param list<ItemKey> $items   The items.
+	 * @param string        $message What went wrong.
+	 * @param string|null   $reason  A short code for the reason, when the message is not the database's own.
+	 */
+	private function logFailure( bool $locking, array $items, string $message, ?string $reason = null ): void {
+		$context = array( 'items' => array_map( 'strval', $items ) );
+		if ( null !== $reason ) {
+			$context = array( 'reason' => $reason ) + $context;
+		}
+		$context['message'] = $message;
+		if ( $locking ) {
+			Log::event( 'lock_failed', $context );
+			return;
+		}
+		Log::event( 'write_failed', $context );
 	}
 
 	/**

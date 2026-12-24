@@ -17,9 +17,27 @@ defined( 'ABSPATH' ) || exit;
 final class Log {
 
 	/**
+	 * Every event the plugin writes, with what it means. A fitness test keeps this list and the calls to {@see self::event()} in step.
+	 *
+	 * @var array<string,string>
+	 */
+	public const EVENTS = array(
+		'lock_failed'          => 'A change was not saved because its locks could not be taken: the wait ran out, or other code had a transaction open (reason transaction_open).',
+		'write_failed'         => 'A change was not saved because a database write failed, or the tables could not be created. Nothing was kept.',
+		'read_failed'          => 'A read from the plugin tables failed. The caller went on with nothing.',
+		'restore_failed'       => 'A value of a backup file could not be restored, and the whole restore was undone.',
+		'value_unusable'       => 'A stored value did not meet its type and limits, so the reader gave the registered default instead.',
+		'recorder_skipped'     => 'A WooCommerce save was not recorded in the history. The catch-up check finds it later.',
+		'catch_up_failed'      => 'A batch of the WooCommerce catch-up check could not be read or saved.',
+		'usage_failed'         => 'The search for where a value is used failed.',
+		'backup_export_failed' => 'A backup file could not be made.',
+		'history_csv_failed'   => 'The history could not be exported as a CSV file.',
+	);
+
+	/**
 	 * Writes one line to the error log: "reusable_values " and a JSON object with the event and the context.
 	 *
-	 * The events are lock_failed, write_failed, value_unusable, recorder_skipped and catch_up_failed.
+	 * The event is one of the names in {@see self::EVENTS}.
 	 *
 	 * @param string               $event   The event name.
 	 * @param array<string, mixed> $context What to record with it.

@@ -277,6 +277,43 @@ abstract class IntegrationTestCase extends TestCase {
 	}
 
 	/**
+	 * Runs code while the error log goes to a file, and decodes every line this plugin wrote.
+	 *
+	 * @template T
+	 * @param callable(): T             $work   The code.
+	 * @param list<array<string,mixed>> $events Filled with the decoded event of each line, in order.
+	 * @param-out list<array<string,mixed>> $events
+	 * @return T What the code returned.
+	 */
+	protected function loggedEvents( callable $work, array &$events ): mixed {
+		$file     = (string) tempnam( sys_get_temp_dir(), 'rvlog' );
+		$previous = (string) ini_get( 'error_log' );
+		ini_set( 'error_log', $file ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Put back below.
+		try {
+			$result = $work();
+		} finally {
+			ini_set( 'error_log', $previous ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Put back.
+		}
+		$events = array();
+		foreach ( explode( "\n", (string) file_get_contents( $file ) ) as $line ) {
+			if ( 1 === preg_match( '/reusable_values (\{.*\})$/', $line, $found ) ) {
+				$decoded = json_decode( $found[1], true );
+				if ( is_array( $decoded ) ) {
+					/**
+					 * The context keys are strings, because each line is a JSON object.
+					 *
+					 * @var array<string,mixed> $decoded
+					 */
+					$events[] = $decoded;
+				}
+			}
+		}
+		unlink( $file );
+
+		return $result;
+	}
+
+	/**
 	 * Lets the scripts that wait on a start file go on, by creating the file.
 	 *
 	 * @param string $start_file The path the scripts got in the environment variable START_FILE.

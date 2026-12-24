@@ -120,6 +120,10 @@ A site copies a tagged release of this plugin unchanged. A small plugin for the 
 
 This repository contains no site's name, values or rules.
 
+## The error log
+
+When a save fails, or a read or a WooCommerce save cannot be completed, the plugin writes one line to PHP's error log: the tag `reusable_values`, a space, and a JSON object with an `event` and what it concerns. The events and their meanings are listed in the constant `ReusableValues\Log::EVENTS`. A save that was stopped because another plugin had a database transaction open is logged as `lock_failed` with the reason `transaction_open`.
+
 ## Privacy
 
 The history stores the ID and display name of the person who made each change. The entries are part of

@@ -76,5 +76,35 @@ final class LogTest extends IntegrationTestCase {
 		$this->assertSame( 1, substr_count( $text, "\n" ), $text );
 	}
 
+	/**
+	 * When the context cannot be encoded as JSON, event should still write one line that names the event and says why.
+	 *
+	 * Method under test: {@see Log::event()}
+	 */
+	public function test_a_context_that_cannot_be_encoded_still_gives_a_line(): void {
+		// Arrange.
+		$events   = array();
+		$resource = fopen( 'php://memory', 'r' );
+
+		// Act.
+		$this->loggedEvents(
+			static function () use ( $resource ): void {
+				Log::event( 'read_failed', array( 'handle' => $resource ) );
+			},
+			$events
+		);
+
+		// Assert.
+		$this->assertSame(
+			array(
+				array(
+					'event'     => 'read_failed',
+					'log_error' => 'The context could not be encoded.',
+				),
+			),
+			$events
+		);
+	}
+
 	// endregion event
 }

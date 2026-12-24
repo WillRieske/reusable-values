@@ -673,7 +673,13 @@ final class RecorderTest extends WooCommerceTestCase {
 			$this->assertSame( ChangeType::WooCommerceBaseline, $entry->type );
 			$this->assertNotSame( '20', $entry->newValue );
 		}
-		$this->assertNotContains( 'lock_failed', array_column( $this->logged(), 'event' ) );
+		$reasons = array();
+		foreach ( $this->logged() as $line ) {
+			if ( 'lock_failed' === $line['event'] ) {
+				$reasons[] = $line['reason'] ?? '';
+			}
+		}
+		$this->assertSame( array( 'transaction_open' ), $reasons, 'Db::locked() logs the cause once.' );
 	}
 
 	// endregion failures
