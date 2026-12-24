@@ -116,6 +116,12 @@ save is refused and the form shows the newer value.
 
 - Output is escaped for its type. Email and web link show as plain text, or as a link with
   `link="yes"` and optional `text="..."`.
+- A whole number can be shown as a range that ends at it. With `prep-hours` at 10,
+  `[reusable_value name="prep-hours" range_below="2"]` shows `8–10`. When the value changes, the
+  range moves with it. `range_below` takes a whole number of 1 or more. If it isn't one, if the value
+  isn't a whole number, or if the lower end would be below 1 or below the value's minimum, the plain
+  value is shown, and people who can manage values see a short warning. This is the only arithmetic
+  the shortcode does.
 - An unknown name shows nothing to visitors. People who can manage values see a short warning in
   its place.
 - Formatted text may contain other `[reusable_value]` shortcodes. No other shortcode in it runs. A
@@ -440,7 +446,8 @@ This plugin contains no site's name, values or rules.
 ## Testing
 
 - **Unit tests** for the core, including property tests: any accepted input reads back as the same
-  value, and any chain of included values ends.
+  value, any chain of included values ends, and `range_below` never shows a range that is backward
+  or starts below 1.
 - **Shared validation examples** run against both the PHP and JavaScript rules.
 - **Integration tests** on real WordPress, MariaDB and WooCommerce:
   - a failed history write leaves the value unchanged
