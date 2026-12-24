@@ -1,6 +1,6 @@
 # Reusable Values: design
 
-**Status:** approved
+**Status:** plan written (`2026-12-24-reusable-values-plugin.md`)
 
 Written 2026-12-23. This is the design of the general plugin. Anything specific to one site belongs
 in that site's own small plugin (see **Site plugins**).
