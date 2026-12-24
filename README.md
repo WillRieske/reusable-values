@@ -1,0 +1,154 @@
+# Reusable Values
+
+A WordPress plugin for text and numbers that a site uses in more than one place, such as a phone
+number, a number of hours or a price. Change a value once and every page that shows it changes. Every
+change is kept in a permanent history: what changed, when, who changed it, and the reason they gave.
+WooCommerce prices and coupons are recorded in the same history.
+
+## What it does
+
+- Stores typed values: whole numbers, number ranges, short text, formatted text, email addresses and
+  web links. Each type has its own rules, and input is refused rather than silently corrected.
+- Shows a value anywhere shortcodes work, with the `[reusable_value]` shortcode.
+- Keeps a history of every change that cannot be edited or deleted from the admin page, with
+  restoring an earlier value, bringing back a deleted one, filtering, and a CSV download.
+- Records WooCommerce product and variation prices, sale dates and status, and coupon discounts,
+  and shows them in the same history. It never changes them.
+- Downloads a backup file of the values and restores from one, after a preview.
+- Lets other plugins register required values and read them from code.
+- Takes part in WordPress's personal data export and erasure tools, because the history keeps staff
+  display names.
+
+Staff instructions are in [`docs/staff-guide.md`](docs/staff-guide.md) and in the **Help** tab of the
+**Reusable Values** admin page.
+
+## Requirements
+
+- PHP 8.2 or later
+- WordPress 6.8 or later
+- MySQL or MariaDB with InnoDB tables
+- WooCommerce is optional. Without it, the WooCommerce tab and the history of prices are not shown.
+
+## Installing
+
+The plugin is the folder `reusable-values/`. Copy it, unchanged, into `wp-content/plugins/` and
+activate it. A site's own needs go in a separate small plugin (see [Site plugins](#site-plugins)),
+never in the copy.
+
+The permission to manage values is `manage_reusable_values`. It is given to administrators when the
+plugin is activated, and a site plugin can give it to other roles.
+
+Deactivating or deleting the plugin keeps its three database tables, so the history cannot be lost by
+accident. The staff guide says how to remove them on purpose.
+
+## Shortcodes
+
+| Shortcode | Shows |
+|---|---|
+| `[reusable_value name="prep-hours"]` | The value. Email and web link values can be shown as a link with `link="yes"` and an optional `text="..."`. |
+| `[reusable_value name="prep-hours" range_below="2"]` | A whole number as a range that ends at it, such as `8–10`. |
+| `[reusable_product_price id="123"]` | A WooCommerce product's price. Add `show="regular"` or `show="sale"` for those prices. |
+| `[reusable_coupon_discount id="456"]` | A WooCommerce coupon's discount, such as `20%` or `$20`. |
+
+An unknown name shows nothing to visitors. People who can manage values see a short warning in its
+place.
+
+## Using values from code
+
+Register a required value on the `reusable_values_init` action, then read it. A site plugin must also
+work when this plugin is switched off, so it checks that the functions exist and uses its own default:
+
+```php
+add_action(
+	'reusable_values_init',
+	static function (): void {
+		if ( ! function_exists( 'reusable_values_register' ) ) {
+			return;
+		}
+		reusable_values_register(
+			'discount-percent',
+			array(
+				'type'        => 'whole-number',
+				'default'     => 10,
+				'min'         => 0,
+				'max'         => 100,
+				'label'       => 'Discount (%)',
+				'description' => 'Changes what customers are charged at checkout.',
+			)
+		);
+	}
+);
+
+$percent = function_exists( 'reusable_values_get' )
+	? reusable_values_get( 'discount-percent' )
+	: 10;
+```
+
+- `reusable_values_register( string $name, array $args ): bool` registers a value. Call it only from
+  a callback on the `reusable_values_init` action, which runs on every request during `init`. At any
+  other time it fails with a developer warning and returns `false`.
+- `reusable_values_get( string $name )` reads a value as PHP data: an integer for a whole number, a
+  list of two integers for a range, and a string for the rest. A registered value that is missing or
+  unusable gives its registered default. A name that is neither registered nor stored gives `null`.
+- Registering never overwrites a stored value. The value is a required value while the registering
+  plugin is active, and cannot be deleted.
+
+### The `reusable_values_changed` action
+
+`reusable_values_changed` runs once at the end of any request that recorded changes, from values or
+from WooCommerce, after they are saved. It gets a list of changes. Each change is an array with the
+keys `source` (`value`, `product`, `variation` or `coupon`), `item` (a value's name, or a post's ID
+as text), `field`, `old`, `new` (text, or `null` for none) and `change_type`. A site plugin can use it
+to clear a page cache:
+
+```php
+add_action(
+	'reusable_values_changed',
+	static function ( array $changes ): void {
+		// Clear the page cache here.
+	}
+);
+```
+
+## Site plugins
+
+A site copies a tagged release of this plugin unchanged. A small plugin for the site can:
+
+- register required values and read them in place of constants in code
+- give the permission `manage_reusable_values` to more roles
+- clear the site's page cache when `reusable_values_changed` runs
+
+This repository contains no site's name, values or rules.
+
+## Privacy
+
+The history stores the ID and display name of the person who made each change. The entries are part of
+WordPress's personal data export. An erasure request removes nothing and says that the entries are
+kept as an audit record. Suggested text for a site's privacy policy is added to WordPress's privacy
+policy guide.
+
+## Development
+
+The development tools run in Docker, so the host needs no PHP. From the repository's root:
+
+```bash
+docker compose run --rm -T php composer check
+node --test tests/js/validation.test.js tests/js/admin.test.js tests/js/catch-up.test.js
+```
+
+`composer check` runs the coding standard (phpcs), static analysis (phpstan) and the unit and fitness
+tests. The integration tests run on a throwaway WordPress site with WooCommerce:
+
+```bash
+docker compose up -d --wait wordpress
+docker compose run --rm -T cli sh /app/docker/setup.sh
+docker compose run --rm -T cli php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist
+docker compose run --rm -T cli sh /app/docker/run-without-woocommerce.sh
+```
+
+The last command runs the same suite with WooCommerce deactivated. `docker compose down -v` removes the
+site. Commits run the checks through pre-commit hooks, and the integration suite runs before a push.
+
+## License
+
+GPL-2.0-or-later. See [`LICENSE`](LICENSE).

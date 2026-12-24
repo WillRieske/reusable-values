@@ -178,16 +178,39 @@ check of the store's prices can run.
 
 ## Backups
 
-- **Database backups** include everything, because values and history are ordinary database tables.
-  This is the only way to restore the history itself.
-- **Download backup** saves one file with every value, the full history, and the current WooCommerce
-  values. The file states its format version and creation time.
-- **Restore from backup** first shows a preview of what would be added or changed, and what cannot
-  be, with reasons. Nothing changes until you confirm. All chosen changes succeed together or none do.
-  Changes to required values start unchecked, because code depends on them. The history and
-  WooCommerce values in the file are for reference and are never imported.
+Database backups include everything, because values and history are ordinary database tables. They
+are the only way to restore the history itself. The **Backup** tab adds a file of the values that you
+can download and restore from. It has two parts.
 
-The file contains staff names and coupon details. Store it privately.
+### Download a backup
+
+Choose **Download the backup file**. The file holds every value with its type, limits, label and
+description, and the whole history of values, products and coupons that you may see, and the current
+WooCommerce values. It states its format version and when it was created. Coupon codes are not in it.
+The file contains staff names, so store it privately.
+
+### Restore from a backup file
+
+1. Under **Restore from a backup file**, choose a file you downloaded here, and choose **Show the
+   preview**. The page says how large a file the server accepts. A file that is not a backup of this
+   plugin, is damaged, is too big (32 MB is the most), or was made by a newer version of the plugin is
+   refused with the reason.
+2. The preview lists each value in the file: **Would be added**, **Would be changed**, **The same as on
+   the site**, or **Cannot be restored**, with the reason, such as a type that differs from the
+   site's. Changes to required values start unchecked, because code depends on them, and only their
+   value is restored. Values that would contain each other if all were restored start unchecked too.
+   **Nothing has been changed yet.**
+3. Check the values to restore, and choose **Restore the checked values**. All of them succeed
+   together or none do. Choose **Cancel** to leave without changing anything. Each restored value
+   shows in the History tab as a restore from a backup file, with the file's name, and the entries of
+   one restore share a restore number.
+
+Values on the site that the file lacks are left alone. The history and the WooCommerce values in the
+file are for reading and are never imported.
+
+A preview is kept for one hour and can be used once. If it has expired, choose the file and **Show the
+preview** again. If any value was added, changed or deleted after the preview was made, nothing is
+restored: the page shows a new preview, and you check it and restore again.
 
 ### Removing the plugin's tables on purpose
 

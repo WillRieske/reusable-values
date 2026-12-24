@@ -225,6 +225,7 @@ final class Plugin {
 			static fn(): ?string => $schema->isReady() ? null : __( 'The plugin\'s database tables are missing or are not InnoDB tables, and they could not be created. Look for write_failed in the PHP error log for the reason, and ask your host or developer to check the database user\'s permissions.', 'reusable-values' )
 		);
 		self::$page->register();
+		( new Privacy( $history, $view ) )->register();
 		$usage = self::$usage;
 		( new UsageAjax( static fn( string $name ): array => $usage->find( $name ) ) )->register();
 		( new CatchUpAjax(

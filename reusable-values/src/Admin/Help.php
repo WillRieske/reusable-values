@@ -145,9 +145,10 @@ final class Help {
 	 * Backups.
 	 */
 	private static function backups(): string {
-		return '<p>' . __( 'Database backups include everything, because values and history are ordinary database tables. They are the only way to restore the history itself.', 'reusable-values' ) . '</p>'
-			. '<p>' . __( 'Download backup saves one file with every value, the full history and the current WooCommerce values. Restore from backup first shows a preview of what would be added or changed, and what cannot be, with reasons. Nothing changes until you confirm, and all chosen changes succeed together or none do. The history in the file is for reference and is never imported.', 'reusable-values' ) . '</p>'
-			. '<p>' . __( 'The file contains staff names. Store it privately.', 'reusable-values' ) . '</p>';
+		return '<p>' . __( 'Database backups include everything, because values and history are ordinary database tables. They are the only way to restore the history itself. The Backup tab adds a file of the values that you can download and restore from.', 'reusable-values' ) . '</p>'
+			. '<p>' . __( 'Download the backup file saves every value with its type, limits, label and description, the whole history that you may see, and the current WooCommerce values. Coupon codes are not in it. The file contains staff names, so store it privately.', 'reusable-values' ) . '</p>'
+			. '<p>' . __( 'To restore, choose a file you downloaded here and choose Show the preview. The preview says for each value whether it would be added or changed, is the same as on the site, or cannot be restored, with the reason. Nothing changes until you check the values and choose Restore the checked values, and then all of them succeed together or none do. Required values and values that would contain each other start unchecked. Values the file lacks are left alone, and the history and WooCommerce values in the file are never imported.', 'reusable-values' ) . '</p>'
+			. '<p>' . __( 'A preview is kept for one hour and can be used once. If any value changed after the preview was made, nothing is restored: you see a new preview and restore again.', 'reusable-values' ) . '</p>';
 	}
 
 	/**
