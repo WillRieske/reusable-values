@@ -241,13 +241,15 @@ final class BackupTab implements Tab {
 	/**
 	 * Gives the size of the largest file this tab can take, as text: the smallest of `upload_max_filesize`, `post_max_size` and the plugin's own limit.
 	 *
-	 * Where `upload_max_filesize` is the smallest, it is given as the server writes it.
+	 * Where `upload_max_filesize` is the smallest, it is given as the server writes it. It does not use `wp_max_upload_size()`, whose filter holds the media library's limits, which do not apply here. PHP takes a `post_max_size` of 0 as no limit.
 	 */
 	private static function uploadLimit(): string {
-		$ini  = (string) ini_get( 'upload_max_filesize' );
-		$most = min( wp_convert_hr_to_bytes( $ini ), wp_max_upload_size(), BackupFile::MAX_BYTES );
+		$ini    = (string) ini_get( 'upload_max_filesize' );
+		$upload = wp_convert_hr_to_bytes( $ini );
+		$post   = wp_convert_hr_to_bytes( (string) ini_get( 'post_max_size' ) );
+		$most   = min( $upload, $post > 0 ? $post : $upload, BackupFile::MAX_BYTES );
 
-		return $most >= wp_convert_hr_to_bytes( $ini ) ? $ini : (string) size_format( $most );
+		return $most >= $upload ? $ini : (string) size_format( $most );
 	}
 
 	/**
@@ -261,12 +263,17 @@ final class BackupTab implements Tab {
 		if ( ob_get_level() > 0 ) {
 			ob_clean();
 		}
-		( $this->sendHeader )( 'Content-Type: application/json; charset=utf-8' );
-		( $this->sendHeader )( 'Content-Disposition: attachment; filename="reusable-values-backup-' . gmdate( 'Ymd-His' ) . '.json"' );
-		( $this->sendHeader )( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
-		( $this->sendHeader )( 'X-Content-Type-Options: nosniff' );
-		$out  = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The response itself, not a file.
-		$emit = static function ( string $text ) use ( $out ): void {
+		$started = false;
+		$out     = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The response itself, not a file.
+		$emit    = function ( string $text ) use ( $out, &$started ): void {
+			if ( ! $started ) {
+				// Only now, because the exporter reads the values first: if that fails, the page can still say so.
+				$started = true;
+				( $this->sendHeader )( 'Content-Type: application/json; charset=utf-8' );
+				( $this->sendHeader )( 'Content-Disposition: attachment; filename="reusable-values-backup-' . gmdate( 'Ymd-His' ) . '.json"' );
+				( $this->sendHeader )( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
+				( $this->sendHeader )( 'X-Content-Type-Options: nosniff' );
+			}
 			if ( false !== $out ) {
 				fwrite( $out, $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- The response itself, not a file.
 			}
@@ -274,13 +281,24 @@ final class BackupTab implements Tab {
 		try {
 			$this->exporter->write( $emit );
 		} catch ( DbError $e ) {
-			// The headers are gone and the file ends here, so it is not valid JSON, and a restore refuses it.
+			// Once the file has begun it ends here, so it is not valid JSON, and a restore refuses it.
 			Log::event( 'backup_export_failed', array( 'message' => $e->getMessage() ) );
 		}
 		if ( false !== $out ) {
 			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- As above.
 		}
+		if ( ! $started ) {
+			$this->error = self::unreadableText();
+			return;
+		}
 		( $this->finish )();
+	}
+
+	/**
+	 * Gives the message for values that the database could not give.
+	 */
+	private static function unreadableText(): string {
+		return __( 'The values could not be read. Try again, and check the database if it keeps happening.', 'reusable-values' );
 	}
 
 	/**
@@ -364,7 +382,7 @@ final class BackupTab implements Tab {
 			$preview = RestorePreview::of( $file, $this->store, $this->history );
 		} catch ( DbError $e ) {
 			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
-			$this->error = ( $this->error ?? '' ) . ' ' . __( 'The values could not be read. Try again, and check the database if it keeps happening.', 'reusable-values' );
+			$this->error = ( $this->error ?? '' ) . ' ' . self::unreadableText();
 			return;
 		}
 		$token   = wp_generate_password( 20, false );
@@ -660,13 +678,24 @@ final class BackupTab implements Tab {
 		if ( $longest <= self::SHORT ) {
 			return array( $old, $new );
 		}
-		$at = 0;
-		while ( $at < $longest && mb_substr( $old, $at, 1, 'UTF-8' ) === mb_substr( $new, $at, 1, 'UTF-8' ) ) {
-			++$at;
+		// Find the first byte that differs, then step back to the start of its character. Comparing character by character takes seconds on a long text.
+		$byte = strspn( $old ^ $new, "\0" );
+		while ( $byte > 0 && ( self::isInsideCharacter( $old, $byte ) || self::isInsideCharacter( $new, $byte ) ) ) {
+			--$byte;
 		}
-		$start = max( 0, $at - self::CONTEXT );
+		$start = max( 0, mb_strlen( substr( $old, 0, $byte ), 'UTF-8' ) - self::CONTEXT );
 
 		return array( self::window( $old, $start ), self::window( $new, $start ) );
+	}
+
+	/**
+	 * Tells whether a byte of a UTF-8 text continues a character that began before it.
+	 *
+	 * @param string $text The text.
+	 * @param int    $at   The position of the byte.
+	 */
+	private static function isInsideCharacter( string $text, int $at ): bool {
+		return $at < strlen( $text ) && 0x80 === ( ord( $text[ $at ] ) & 0xC0 );
 	}
 
 	/**

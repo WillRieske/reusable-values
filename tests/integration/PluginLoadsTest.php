@@ -9,11 +9,12 @@ declare( strict_types=1 );
 
 namespace ReusableValues\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\Group;
 use ReflectionClass;
 use ReusableValues\Plugin;
 
 /**
- * The plugin needs no WooCommerce, so this test has no group.
+ * The plugin needs no WooCommerce, so the tests here are not in the `woocommerce` group.
  */
 final class PluginLoadsTest extends IntegrationTestCase {
 
@@ -39,13 +40,14 @@ final class PluginLoadsTest extends IntegrationTestCase {
 	/**
 	 * When WooCommerce is not active, the price and discount shortcodes should still exist, show nothing to visitors, warn managers, and leave no catch-up check.
 	 *
+	 * It runs only with WooCommerce off: phpunit.integration.xml.dist leaves its group out of the ordinary run.
+	 *
 	 * Method under test: {@see Plugin::boot()}
 	 */
+	#[Group( 'without-woocommerce' )]
 	public function test_the_woocommerce_shortcodes_are_safe_without_woocommerce(): void {
 		// Arrange.
-		if ( class_exists( 'WooCommerce' ) ) {
-			$this->markTestSkipped( 'WooCommerce is active; run this without it.' );
-		}
+		$this->assertFalse( class_exists( 'WooCommerce' ), 'WooCommerce is active; run this through docker/run-without-woocommerce.sh.' );
 
 		// Act.
 		$visitor = array( do_shortcode( '[reusable_product_price id="1"]' ), do_shortcode( '[reusable_coupon_discount id="1"]' ) );

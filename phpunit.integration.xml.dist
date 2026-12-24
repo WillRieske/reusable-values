@@ -14,4 +14,10 @@
             <directory>tests/integration</directory>
         </testsuite>
     </testsuites>
+    <!-- `exclude-group woocommerce` on the command line replaces this list, so the run without WooCommerce includes this group. -->
+    <groups>
+        <exclude>
+            <group>without-woocommerce</group>
+        </exclude>
+    </groups>
 </phpunit>

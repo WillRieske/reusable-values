@@ -1447,7 +1447,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 - It includes that someone with database access can edit the history, and that a direct change is noticed only when the page is opened or the value is saved.
 - `docs/staff-guide.md` has a `##` heading with the same title for each section, and the longer text, plus how to remove the tables on purpose.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   - Page and form: no permission stops with `wp_die`; a missing or wrong nonce changes nothing; add, edit and delete through posted forms; each refusal shows its message in the right element and keeps what was typed; the conflict screen shows the stored text only under fields that differ, with the line "Someone else saved this field. Saving now replaces it."; a required value's form has no limits inputs, and posted limits are ignored; escaping of `<script>` in every field, in the list, form, popup and notices; delete refused by the server when the value is in use; the version travels through the form.
   - Add form: with no `type` it shows only name and type and no editor; with `type=formatted` it prints one `wp_editor()` and no other type's fields; the type choice has a **Show fields** button.
@@ -1459,9 +1459,9 @@ private function begin( int $id, ?string $oldStatus = null ): void {
   - Notices: each kind, dismissal, and none for an editor. One case for `Reader::problems()` and one for `Sync::failures()` (each fed through its constructor callable). The WooCommerce request shows only when the callable returns true.
   - `HelpMatchesGuideTest` compares the constant list `Help::TITLES` (section slug to English title, readable without WordPress) with the guide's `##` headings.
   - `MessagesTest` holds a literal list of the codes in Task 2's table, Task 5's refusal list, and the codes that Tasks 12 and 13 add. It asserts `Messages::CODES` has the same members. It asserts that `text()` returns a non-empty string for each code, that every key of `Messages::templates()` is in `CODES`, and that `Messages::CODES` isn't empty (so a silent early stop is caught).
-- [ ] **Step 2: Run and see them fail.**
-- [ ] **Step 3: Write the code** to the rules above. Output is escaped where it is printed. Read each posted key by name with `wp_unslash()`. Update `tests/bootstrap.php` as described under Interfaces.
-- [ ] **Step 4: Open the page in the test site.** Empty the log first (`docker compose exec wordpress sh -c ': > /tmp/wp-debug.log'`). Log in and load the page:
+- [x] **Step 2: Run and see them fail.**
+- [x] **Step 3: Write the code** to the rules above. Output is escaped where it is printed. Read each posted key by name with `wp_unslash()`. Update `tests/bootstrap.php` as described under Interfaces.
+- [x] **Step 4: Open the page in the test site.** Empty the log first (`docker compose exec wordpress sh -c ': > /tmp/wp-debug.log'`). Log in and load the page:
 
   ```bash
   curl -s -o /dev/null -c jar.txt -b "wordpress_test_cookie=WP%20Cookie%20check" -d "log=admin&pwd=password&wp-submit=Log+In" http://localhost:8095/wp-login.php
@@ -1469,7 +1469,9 @@ private function begin( int $id, ?string $oldStatus = null ): void {
   ```
 
   Check that the page loads and that `/tmp/wp-debug.log` has no PHP notices (`docker compose exec wordpress cat /tmp/wp-debug.log`). Delete `jar.txt` afterward.
-- [ ] **Step 5: Run, see them pass, `composer check`, and commit** `feat: add the admin page for adding, editing and deleting values`.
+- [x] **Step 5: Run, see them pass, `composer check`, and commit** `feat: add the admin page for adding, editing and deleting values`.
+
+> **As built (`7b70353`):** diverged — `Page` gets its setup step through `Page::setup()`; adds `UsageHit::$valueName`, `History::latestEntryOf()`, `Reader::findProblems()` and `Plugin::page()`; the delete window has its own token field, `rv_delete_nonce`; a delete is refused when the usage search fails; the dismiss link returns to the plugin page; reason: the notices must not log on every admin page, two token fields on one page shared an id, and a failed search must not look like an unused value.
 
 ---
 
@@ -1524,7 +1526,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 - **Bring back** shows under the same rule, except that the item must not exist (an entry of a deleted item).
 - Product and coupon entries, and other fields, get no button. The confirmation form (nonce, version, reason) shows the current value and the value to restore.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   - `CsvCell`: text starting with `=`, `+`, `-`, `@`, tab or a line break gets a leading `'`. The only exception matches `\A-\d+(\.\d+)?\z`. Provider cases that get the `'`: `-5+2`, `-5.`, `=1+1`, `+5`, `\r=1` and `-5\n=cmd`. Cases left unchanged: `-5`, `-5.25`, `0`, `a=b` and ordinary text.
   - History: filters by source, item, change type, user and date; 50 rows a page by ID; "none" and blank look different; System and deleted users in the user choices; the change type's plain label; the route; restores grouped by a link that filters to their number.
@@ -1538,8 +1540,8 @@ private function begin( int $id, ?string $oldStatus = null ): void {
   - Catch-up requests: nonce and both permissions; returns `next`, `recorded` and `failed`.
   - Catch-up script (`tests/js/catch-up.test.js`, run with Node): it finishes after three batches; it stops on the second batch when `failed` is true and announces "The check could not finish. Open the page again to retry."; it stops on a network error with the same text; it never retries by itself; `recorded` is the total of all batches.
 
-- [ ] **Step 2: Run and see them fail.**
-- [ ] **Step 3: Write the code.**
+- [x] **Step 2: Run and see them fail.**
+- [x] **Step 3: Write the code.**
 
   - `HistoryTab::handle()` clears output buffers, sends the CSV headers, calls `HistoryCsv::write()` in chunks through `php://output`, then calls the injected `$finish` callable. The default `$finish` is `exit`. All of this happens before any page output.
   - The catch-up starts from `admin.js` when any tab of the page opens and WooCommerce data is visible to the person. The loop is `runCatchUp( post, onStatus )` in `assets/catch-up.js`. The ajax answer holds `next`, `recorded` and `failed`. The script stops when `next` is empty, when `failed` is true, or when a request fails. After a stop with `failed` or a failed request it announces "The check could not finish. Open the page again to retry." It never retries by itself.
@@ -1547,7 +1549,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
   - Add the History and WooCommerce tabs to `Plugin::boot()`.
   - Update `Help::sections()` and `docs/staff-guide.md` for **Restore this value**, **Bring back**, the History filters and the WooCommerce tab.
   - Change the Node test command in `.pre-commit-config.yaml` (the `js` hook) and in `.github/workflows/ci.yml` (the `js` job) to `node --test tests/js/validation.test.js tests/js/catch-up.test.js`.
-- [ ] **Step 4: Run, see them pass, `composer check`, `node --test tests/js/validation.test.js tests/js/catch-up.test.js`, and check the tabs in the test site.** Empty the log first (`docker compose exec wordpress sh -c ': > /tmp/wp-debug.log'`). Log in and load a tab:
+- [x] **Step 4: Run, see them pass, `composer check`, `node --test tests/js/validation.test.js tests/js/catch-up.test.js`, and check the tabs in the test site.** Empty the log first (`docker compose exec wordpress sh -c ': > /tmp/wp-debug.log'`). Log in and load a tab:
 
   ```bash
   curl -s -o /dev/null -c jar.txt -b "wordpress_test_cookie=WP%20Cookie%20check" -d "log=admin&pwd=password&wp-submit=Log+In" http://localhost:8095/wp-login.php
@@ -1555,6 +1557,8 @@ private function begin( int $id, ?string $oldStatus = null ): void {
   ```
 
   Check that `/tmp/wp-debug.log` has no PHP notices. Delete `jar.txt` afterward. Then commit `feat: add the history, restoring and WooCommerce tabs`.
+
+> **As built (`61189ce`):** diverged — adds `Source::titles()`, `History::recentItems()` and a header-only or marked-incomplete CSV; the CSV's first column is `Entry ID`; the item filter holds `source:item` and lists the 200 items with the newest entries; `ValueForm` needed no change; the integration tests were written after the code and checked by breaking it; reason: a title query for each item was slow, a file that starts with `ID` can be misread by Excel, and an item number alone can't tell a product from a coupon.
 
 ---
 
@@ -1624,7 +1628,7 @@ Format rules:
 - `BackupFile::MAX_BYTES` is the only size limit. `parse()` calls `wp_raise_memory_limit( 'admin' )` before `json_decode`.
 - A restore reads only `values`. It never imports `history` or `woocommerce`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   - Export: valid JSON with every value and entry (test with 2,500 entries). Without `manage_woocommerce`, the file has no `woocommerce` entries and no history entries with a source other than `value`, and still has every value entry. No coupon code anywhere in the file. Permission and nonce. A value with empty limits writes `{}`. A value with damaged limits (not JSON) and one with invalid UTF-8 in its text still export, and the output is valid JSON.
   - Parse (`BackupFileTest`): not JSON, another format name, a newer `format_version`, missing keys, wrong types, a name listed twice, and more than `MAX_BYTES` (a string built in memory) are each refused with a message. Unknown extra keys are ignored. A file of about 6 MB parses. `[]` and `null` bounds in limits are accepted. A file with one damaged row (unknown type, bad limits, or invalid name) still parses, and that row is `cannot` with the matching reason.
@@ -1643,15 +1647,17 @@ Format rules:
     - A finished restore redirects with the notice key `backup-restored` and an integer count.
   - Round trip: export, delete two values, change one, restore, and the values match the file.
 
-- [ ] **Step 2: Run and see them fail.**
-- [ ] **Step 3: Write the code.**
+- [x] **Step 2: Run and see them fail.**
+- [x] **Step 3: Write the code.**
   - The exporter prints piece by piece, never holding the whole history.
   - The upload is read from its temporary file, checked with the `$isUploaded` callable, and never moved into the uploads folder. The tab maps `UPLOAD_ERR_INI_SIZE` and `UPLOAD_ERR_FORM_SIZE` to the message that names the limit.
   - The parsed rows, the file name (`sanitize_file_name`, 255 characters) and `seenLatestId` go in a transient `reusable_values_preview_{user ID}_{random 20 characters}` for one hour. The confirm form carries only the random part and the checked names. Both are validated as the tests above say.
   - `RestorePreview::of()` runs `checkBackupItem()` on every row. It then runs the loop check once over the default-checked `add` and `change` rows (one map: all stored includes, formatted values only, overlaid with those values). A row in a loop keeps its status, becomes unchecked, and gets a `note` naming the others.
   - `restoreBackup()` runs in one `write()` over the chosen names. After settling, it compares `latestIdOfSource( 'value' )` with `$seenLatestId`. It calls `checkBackupItem()` on every chosen row. It builds one map as above, overlaid with the chosen values, and runs `Inclusion::loopThrough()` for each chosen name. A loop returns `errors['form']` = `loop` and `$loop`. Only then does it write, using one `RestoreGroup`.
   - `Plugin.php` adds the tab to `Page`. `BackupTab::actions()` lists its upload, confirm and download actions.
-- [ ] **Step 4: Run, see them pass, `composer check`, and commit** `feat: add backup and restore`.
+- [x] **Step 4: Run, see them pass, `composer check`, and commit** `feat: add backup and restore`.
+
+> **As built (`e87eadf`):** diverged — `RestorePreview::of()` takes no validator; a restore skips the loop check of each single add, because the whole set was checked; the preview lists each field that differs; adds `ValueStore::readAllOrFail()`; the download sends its headers only once the values are read; reason: the order of writing could refuse a valid restore, "Would be changed" could show the same text twice, and a failed read could pass for an empty site.
 
 ---
 
@@ -1763,3 +1769,6 @@ Format rules:
 | 8 | `956d96e` | the three-second budget counts only time spent waiting for locks; an item that is gone and was never recorded is skipped; restoring from the trash gives WooCommerce's previous status, not always draft; the skipped-items log line is `recorder_skipped` with `time_budget` and `items_left`; reason: counting all work dropped items from a large import with nobody holding a lock, and WordPress's cleanup of abandoned drafts would have filled the history. |
 | 9 | `21d22f9` | both shortcodes are registered without WooCommerce too, where they follow the unknown-item rule; the discount type is read from the stored meta; the gone phase skips deleted items in SQL; adds `CatchUpStep`, `ShownItem` and `Plugin::catchUp()`; a caller must stop at the first failed step; reason: a page never shows raw shortcode text, WooCommerce hides an unknown discount type, and the check would have slowed down with every deleted item. |
 | 10 | `d9d8364` | a post without a title is listed as "(no title)" too; post links are built directly, and templates, template parts and values have none; widgets in an orphaned sidebar count as inactive; adds `Plugin::usage()`; reason: `get_edit_post_link()` returns nothing when the current user can't edit the post, and WordPress treats orphaned sidebars as inactive. |
+| 11 | `7b70353` | `Page` gets its setup step through `Page::setup()`; adds `UsageHit::$valueName`, `History::latestEntryOf()`, `Reader::findProblems()` and `Plugin::page()`; the delete window has its own token field, `rv_delete_nonce`; a delete is refused when the usage search fails; the dismiss link returns to the plugin page; reason: the notices must not log on every admin page, two token fields on one page shared an id, and a failed search must not look like an unused value. |
+| 12 | `61189ce` | adds `Source::titles()`, `History::recentItems()` and a header-only or marked-incomplete CSV; the CSV's first column is `Entry ID`; the item filter holds `source:item` and lists the 200 items with the newest entries; `ValueForm` needed no change; the integration tests were written after the code and checked by breaking it; reason: a title query for each item was slow, a file that starts with `ID` can be misread by Excel, and an item number alone can't tell a product from a coupon. |
+| 13 | `e87eadf` | `RestorePreview::of()` takes no validator; a restore skips the loop check of each single add, because the whole set was checked; the preview lists each field that differs; adds `ValueStore::readAllOrFail()`; the download sends its headers only once the values are read; reason: the order of writing could refuse a valid restore, "Would be changed" could show the same text twice, and a failed read could pass for an empty site. |

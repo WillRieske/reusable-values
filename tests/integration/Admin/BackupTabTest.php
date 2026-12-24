@@ -232,6 +232,27 @@ final class BackupTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When two very long texts differ near the end, inside characters that share their first byte, the preview should show whole characters.
+	 *
+	 * Method under test: {@see BackupTab::render()}
+	 */
+	public function test_the_preview_of_long_texts_keeps_characters_whole(): void {
+		// Arrange. The letters é and è share their first byte.
+		$start = str_repeat( 'é', 9000 );
+		$this->createValue( 'essay', Type::FormattedText, $start . 'é-old' );
+		$json = $this->fileOf( array( $this->rowOf( 'essay', 'formatted-text', $start . 'è-new' ) ) );
+		$this->request( 'backup-upload', array(), $this->uploadOf( $json ) );
+
+		// Act.
+		$html = $this->submit();
+
+		// Assert. The window starts 40 characters before the first difference.
+		$rows = $this->xpath( $html );
+		$this->assertStringContainsString( '...' . str_repeat( 'é', 41 ) . '-old', (string) $this->textAt( $rows, '//tr[@data-name="essay"]/td[3]' ) );
+		$this->assertStringContainsString( '...' . str_repeat( 'é', 40 ) . 'è-new', (string) $this->textAt( $rows, '//tr[@data-name="essay"]/td[4]' ) );
+	}
+
+	/**
 	 * When the file is not one PHP received as an upload, handle should refuse it and read nothing.
 	 *
 	 * Method under test: {@see BackupTab::handle()}
@@ -311,6 +332,31 @@ final class BackupTabTest extends AdminTestCase {
 		$path = $this->xpath( $html );
 		$this->assertSame( 'multipart/form-data', $this->attributeAt( $path, '//form[.//input[@type="file"]]', 'enctype' ) );
 		$this->assertSame( 1, $this->countAt( $path, '//input[@name="rv_action"][@value="backup-download"]' ) );
+	}
+
+	/**
+	 * When a site limits the size of media uploads, the tab should still state its own limit, because it never applies that one.
+	 *
+	 * Method under test: {@see BackupTab::render()}
+	 */
+	public function test_the_stated_limit_ignores_the_media_limit(): void {
+		// Arrange.
+		$plain = $this->show();
+		$none  = static fn(): int => 0;
+		add_filter( 'upload_size_limit', $none );
+
+		// Act.
+		try {
+			$limited = $this->show();
+		} finally {
+			remove_filter( 'upload_size_limit', $none );
+		}
+
+		// Assert.
+		$sentence = '/This server accepts files of up to [^<]+/';
+		$this->assertSame( 1, preg_match( $sentence, $plain, $before ) );
+		$this->assertSame( 1, preg_match( $sentence, $limited, $after ) );
+		$this->assertSame( $before, $after );
 	}
 
 	/**
@@ -591,6 +637,32 @@ final class BackupTabTest extends AdminTestCase {
 		$this->assertContains( 'Content-Type: application/json; charset=utf-8', $this->headers );
 		$this->assertMatchesRegularExpression( '/^Content-Disposition: attachment; filename="reusable-values-backup-\d{8}-\d{6}\.json"$/m', implode( "\n", $this->headers ) );
 		$this->assertInstanceOf( BackupFile::class, BackupFile::parse( $out ) );
+	}
+
+	/**
+	 * When the values cannot be read, handle should send no file, and the page should say why.
+	 *
+	 * Method under test: {@see BackupTab::handle()}
+	 */
+	public function test_download_shows_an_error_when_the_values_cannot_be_read(): void {
+		// Arrange.
+		global $wpdb;
+		$this->createValue( 'phone', Type::ShortText, '555' );
+		$this->request( 'backup-download', array() );
+		$table = ( new Db( $wpdb ) )->table( 'values' );
+		$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table, $table . '_away' ) );
+
+		// Act.
+		try {
+			$html = $this->submit();
+		} finally {
+			$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table . '_away', $table ) );
+		}
+
+		// Assert.
+		$this->assertSame( array(), $this->headers );
+		$this->assertSame( 0, $this->finished );
+		$this->assertStringContainsString( 'The values could not be read.', (string) $this->textAt( $this->xpath( $html ), '//*[@role="alert"]' ) );
 	}
 
 	// endregion handle
