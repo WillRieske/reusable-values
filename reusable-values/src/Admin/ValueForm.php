@@ -468,13 +468,13 @@ final class ValueForm {
 			printf(
 				'<label for="rv-value">%1$s</label> <input type="text" id="rv-value" name="rv_value" value="%2$s" class="small-text" inputmode="numeric" autocomplete="off"',
 				esc_html__( 'From', 'reusable-values' ),
-				esc_attr( $typed['value'] )
+				reusable_values_escape_text( $typed['value'] )
 			);
 			$this->describe( 'value', $report );
 			printf(
 				'> <label for="rv-value-to">%1$s</label> <input type="text" id="rv-value-to" name="rv_value_to" value="%2$s" class="small-text" inputmode="numeric" autocomplete="off"',
 				esc_html__( 'To', 'reusable-values' ),
-				esc_attr( $typed['value_to'] )
+				reusable_values_escape_text( $typed['value_to'] )
 			);
 			$this->describe( 'value', $report );
 			echo '>';
@@ -488,7 +488,7 @@ final class ValueForm {
 		} else {
 			printf(
 				'<input type="text" id="rv-value" name="rv_value" value="%1$s" class="regular-text"%2$s',
-				esc_attr( $typed['value'] ),
+				reusable_values_escape_text( $typed['value'] ),
 				Type::WholeNumber === $type ? ' inputmode="numeric" autocomplete="off"' : ''
 			);
 			$this->describe( 'value', $report );
@@ -514,13 +514,13 @@ final class ValueForm {
 			printf(
 				'<label for="rv-min">%1$s</label> <input type="text" id="rv-min" name="rv_min" value="%2$s" class="small-text" inputmode="numeric" autocomplete="off"',
 				esc_html__( 'Minimum', 'reusable-values' ),
-				esc_attr( $typed['min'] )
+				reusable_values_escape_text( $typed['min'] )
 			);
 			$this->describe( 'limits', $report );
 			printf(
 				'> <label for="rv-max">%1$s</label> <input type="text" id="rv-max" name="rv_max" value="%2$s" class="small-text" inputmode="numeric" autocomplete="off"',
 				esc_html__( 'Maximum', 'reusable-values' ),
-				esc_attr( $typed['max'] )
+				reusable_values_escape_text( $typed['max'] )
 			);
 			$this->describe( 'limits', $report );
 			echo '>';
@@ -529,7 +529,7 @@ final class ValueForm {
 			printf(
 				'<label for="rv-max-length">%1$s</label> <input type="text" id="rv-max-length" name="rv_max_length" value="%2$s" class="small-text" inputmode="numeric" autocomplete="off"',
 				esc_html__( 'Maximum length', 'reusable-values' ),
-				esc_attr( $typed['max_length'] )
+				reusable_values_escape_text( $typed['max_length'] )
 			);
 			$this->describe( 'limits', $report );
 			echo '>';
@@ -554,7 +554,7 @@ final class ValueForm {
 		printf(
 			'<input type="text" id="rv-%1$s" name="rv_%1$s" value="%2$s" class="regular-text"%3$s',
 			esc_attr( $field ),
-			esc_attr( $text ),
+			reusable_values_escape_text( $text ),
 			'label' === $field ? ' maxlength="200"' : ''
 		);
 		$this->describe( $field, $report );
@@ -604,8 +604,8 @@ final class ValueForm {
 		if ( $type->isNumeric() || $type->isText() ) {
 			printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html__( 'Limits', 'reusable-values' ), esc_html( array() === $parts ? __( 'No limits', 'reusable-values' ) : ucfirst( implode( ', ', $parts ) ) ) );
 		}
-		printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html__( 'Label', 'reusable-values' ), esc_html( $required->label ) );
-		printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html__( 'Description', 'reusable-values' ), esc_html( $required->description ) );
+		printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html__( 'Label', 'reusable-values' ), reusable_values_escape_text( $required->label ) );
+		printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html__( 'Description', 'reusable-values' ), reusable_values_escape_text( $required->description ) );
 		printf( '<tr><td colspan="2"><p class="description rv-required-note">%s</p></td></tr>', esc_html__( 'Plugin code sets these, so they can\'t be edited here. You can change the value.', 'reusable-values' ) );
 	}
 
@@ -689,7 +689,7 @@ final class ValueForm {
 	 */
 	private function close( string $field, string $help, array $report, array $stale ): void {
 		if ( '' !== $help ) {
-			printf( '<p class="description" id="rv-%1$s-help">%2$s</p>', esc_attr( $field ), esc_html( $help ) );
+			printf( '<p class="description" id="rv-%1$s-help">%2$s</p>', esc_attr( $field ), reusable_values_escape_text( $help ) );
 		}
 		printf( '<p class="rv-error" id="rv-%1$s-error">%2$s</p>', esc_attr( $field ), esc_html( $report['fields'][ $field ] ?? '' ) );
 		if ( isset( $stale[ $field ] ) ) {
@@ -698,7 +698,7 @@ final class ValueForm {
 				esc_attr( $field ),
 				esc_html__( 'Someone else saved this field. Saving now replaces it.', 'reusable-values' ),
 				esc_html__( 'What they saved:', 'reusable-values' ),
-				esc_html( $stale[ $field ] )
+				reusable_values_escape_text( $stale[ $field ] )
 			);
 		}
 		echo '</td></tr>';

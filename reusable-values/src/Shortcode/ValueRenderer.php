@@ -73,7 +73,7 @@ final class ValueRenderer {
 	/**
 	 * Gives the text people see in tables and the history, such as `8–10` for a range.
 	 *
-	 * Callers escape the result with `esc_html()`.
+	 * Callers escape the result with `reusable_values_escape_text()`.
 	 *
 	 * @param Type   $type   The value's type.
 	 * @param string $stored The stored text.
@@ -120,7 +120,7 @@ final class ValueRenderer {
 				Type::FormattedText => $this->formatted( $value->stored ),
 				Type::Email         => $this->address( $value->stored, 'mailto:' . $value->stored, $atts ),
 				Type::WebLink       => $this->address( $value->stored, $value->stored, $atts ),
-				default             => self::withoutBrackets( esc_html( self::plain( $value->type, $value->stored ) ) ),
+				default             => self::withoutBrackets( reusable_values_escape_text( self::plain( $value->type, $value->stored ) ) ),
 			};
 		}
 
@@ -150,12 +150,14 @@ final class ValueRenderer {
 	 * @param array<int|string,mixed> $atts  The shortcode's attributes.
 	 */
 	private function address( string $shown, string $href, array $atts ): string {
-		$text = isset( $atts['text'] ) && is_string( $atts['text'] ) && '' !== $atts['text'] ? $atts['text'] : $shown;
-		$safe = self::withoutBrackets( esc_html( $text ) );
+		// The text attribute is written in the page, where an entity stands for its character; the stored text is shown as typed.
+		$safe = isset( $atts['text'] ) && is_string( $atts['text'] ) && '' !== $atts['text']
+			? self::withoutBrackets( reusable_values_escape_text( html_entity_decode( $atts['text'], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) )
+			: self::withoutBrackets( reusable_values_escape_text( $shown ) );
 		$link = isset( $atts['link'] ) && is_string( $atts['link'] ) && 'yes' === strtolower( $atts['link'] );
 		$url  = $link ? esc_url( $href ) : '';
 		if ( '' === $url ) {
-			return $link ? $safe : self::withoutBrackets( esc_html( $shown ) );
+			return $link ? $safe : self::withoutBrackets( reusable_values_escape_text( $shown ) );
 		}
 
 		return '<a href="' . self::withoutBrackets( $url ) . '">' . $safe . '</a>';

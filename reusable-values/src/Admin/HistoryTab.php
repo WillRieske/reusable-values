@@ -534,20 +534,20 @@ final class HistoryTab implements Tab {
 		echo '<table class="form-table" role="presentation"><tbody>';
 		printf( '<tr><th scope="row">%1$s</th><td><code>%2$s</code></td></tr>', esc_html__( 'Value', 'reusable-values' ), esc_html( $entry->item ) );
 		if ( null !== $current ) {
-			printf( '<tr><th scope="row">%1$s</th><td class="rv-current-value">%2$s</td></tr>', esc_html__( 'Current value', 'reusable-values' ), esc_html( $this->view->currentText( $current ) ) );
+			printf( '<tr><th scope="row">%1$s</th><td class="rv-current-value">%2$s</td></tr>', esc_html__( 'Current value', 'reusable-values' ), reusable_values_escape_text( $this->view->currentText( $current ) ) );
 		} else {
 			printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html__( 'Current value', 'reusable-values' ), esc_html__( 'The value was deleted.', 'reusable-values' ) );
 		}
 		printf(
 			'<tr><th scope="row">%1$s</th><td class="rv-restore-value">%2$s <span class="description">(%3$s)</span></td></tr>',
 			esc_html__( 'Value to restore', 'reusable-values' ),
-			esc_html( $this->view->newText( $entry ) ),
+			reusable_values_escape_text( $this->view->newText( $entry ) ),
 			esc_html( $this->view->whenText( $entry ) )
 		);
 		printf(
 			'<tr><th scope="row"><label for="rv-restore-reason">%1$s</label></th><td><input type="text" id="rv-restore-reason" name="rv_reason" class="regular-text" value="%2$s"><p class="description">%3$s</p></td></tr>',
 			esc_html__( 'Reason', 'reusable-values' ),
-			esc_attr( $reason ),
+			reusable_values_escape_text( $reason ),
 			esc_html__( 'Optional. It is kept in the history with this change.', 'reusable-values' )
 		);
 		echo '</tbody></table>';
@@ -824,8 +824,8 @@ final class HistoryTab implements Tab {
 			);
 		}
 		echo '</td>';
-		printf( '<td>%1$s<br><span class="description">%2$s</span></td>', esc_html( $this->view->userLabel( $entry ) ), esc_html( EntryView::routeLabel( $entry->route ) ) );
-		printf( '<td class="rv-reason">%s</td>', esc_html( $this->view->reason( $entry ) ) );
+		printf( '<td>%1$s<br><span class="description">%2$s</span></td>', reusable_values_escape_text( $this->view->userLabel( $entry ) ), esc_html( EntryView::routeLabel( $entry->route ) ) );
+		printf( '<td class="rv-reason">%s</td>', reusable_values_escape_text( $this->view->reason( $entry ) ) );
 		echo '<td>';
 		$offer = EntryView::offer( $entry, $this->currentFor( $entry ) );
 		if ( null !== $offer ) {
@@ -846,10 +846,10 @@ final class HistoryTab implements Tab {
 	 */
 	private function cell( ?string $stored, string $shown ): string {
 		if ( null === $stored || '' === $stored ) {
-			return '<em class="rv-none">' . esc_html( $shown ) . '</em>';
+			return '<em class="rv-none">' . reusable_values_escape_text( $shown ) . '</em>';
 		}
 
-		return esc_html( $shown );
+		return reusable_values_escape_text( $shown );
 	}
 
 	/**

@@ -1443,6 +1443,50 @@ final class ValuesTabTest extends AdminTestCase {
 		);
 	}
 
+	/**
+	 * When a value, label and description hold entity-like text, the edit form, the list and the value's history should show the typed characters, and saving the form unchanged should change nothing.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_entity_like_text_shows_as_typed_and_saves_unchanged(): void {
+		// Arrange.
+		$typed = 'Tom &amp; Jo &#91;x&#93;';
+		$this->createValue( 'phone', Type::ShortText, $typed, $typed, array(), $typed );
+		$before = count( $this->history->page( new HistoryQuery(), 50 ) );
+
+		// Act.
+		$edit = $this->open( array( 'edit' => 'phone' ) );
+		$path = $this->xpath( $edit );
+		$list = $this->xpath( $this->open( array() ) );
+		$post = $this->form(
+			'edit',
+			array(
+				'rv_name'        => 'phone',
+				'rv_type'        => 'short-text',
+				'rv_version'     => (string) $this->attributeAt( $path, '//input[@name="rv_version"]', 'value' ),
+				'rv_value'       => (string) $this->attributeAt( $path, '//input[@name="rv_value"]', 'value' ),
+				'rv_max_length'  => '200',
+				'rv_label'       => (string) $this->attributeAt( $path, '//input[@name="rv_label"]', 'value' ),
+				'rv_description' => (string) $this->textAt( $path, '//textarea[@name="rv_description"]' ),
+			)
+		);
+		try {
+			$this->open( array( 'edit' => 'phone' ), $post );
+			$this->fail( 'The request did not redirect.' );
+		} catch ( RedirectException $redirect ) {
+			$url = $redirect->url;
+		}
+
+		// Assert.
+		$this->assertSame( $typed, $this->attributeAt( $path, '//input[@name="rv_value"]', 'value' ) );
+		$this->assertSame( $typed, $this->attributeAt( $path, '//input[@name="rv_label"]', 'value' ) );
+		$this->assertStringContainsString( $typed, (string) $this->textAt( $path, '//*[@id="rv-value-help"]' ) );
+		$this->assertStringContainsString( $typed, (string) $this->textAt( $list, '//tr[@data-name="phone"]' ) );
+		$this->assertStringContainsString( 'notice=unchanged', $url );
+		$this->assertCount( $before, $this->history->page( new HistoryQuery(), 50 ) );
+		$this->assertSame( $typed, Plugin::store()->find( 'phone' )?->value );
+	}
+
 	// endregion escaping
 
 	/**

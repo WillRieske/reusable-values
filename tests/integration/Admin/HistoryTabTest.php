@@ -72,6 +72,25 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When an entry holds entity-like text in its values, reason and user name, the tab should show the typed characters.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_entity_like_text_is_shown_as_typed(): void {
+		// Arrange.
+		$typed = 'Tom &amp; Jo &#91;x&#93;';
+		$id    = $this->entry( 'value', 'phone', 'label', $typed, $typed . '!', 'Edit', 7, $typed, '2026-06-01 12:00:00', $typed );
+
+		// Act.
+		$html = $this->open( array( 'tab' => 'history' ) );
+		$text = (string) $this->textAt( $this->xpath( $html ), '//tr[@data-entry="' . $id . '"]' );
+
+		// Assert.
+		$this->assertSame( 4, substr_count( $text, $typed ) );
+		$this->assertSame( 1, substr_count( $text, $typed . '!' ) );
+	}
+
+	/**
 	 * When a change type is chosen, the tab should list only entries of that type.
 	 *
 	 * Method under test: {@see HistoryTab::render()}

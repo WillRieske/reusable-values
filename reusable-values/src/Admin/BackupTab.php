@@ -615,10 +615,10 @@ final class BackupTab implements Tab {
 			printf( ' <span class="rv-tag rv-tag-required">%s</span>', esc_html__( 'Required', 'reusable-values' ) );
 		}
 		if ( '' !== $row->label ) {
-			printf( '<br>%s', esc_html( self::short( $row->label ) ) );
+			printf( '<br>%s', reusable_values_escape_text( self::short( $row->label ) ) );
 		}
 		if ( '' !== $row->description ) {
-			printf( '<br><span class="description">%s</span>', esc_html( self::short( $row->description ) ) );
+			printf( '<br><span class="description">%s</span>', reusable_values_escape_text( self::short( $row->description ) ) );
 		}
 		echo '</td><td>';
 		echo esc_html( self::statusText( $row ) );
@@ -637,7 +637,7 @@ final class BackupTab implements Tab {
 		}
 		echo '</td>';
 		if ( array() === $row->changes ) {
-			printf( '<td>%s</td><td>%s</td></tr>', esc_html( self::short( $row->old ) ), esc_html( self::short( $row->new ) ) );
+			printf( '<td>%s</td><td>%s</td></tr>', reusable_values_escape_text( self::short( $row->old ) ), reusable_values_escape_text( self::short( $row->new ) ) );
 			return;
 		}
 		$old = '';
@@ -645,8 +645,8 @@ final class BackupTab implements Tab {
 		foreach ( $row->changes as $change ) {
 			$texts = self::excerpts( $change['old'], $change['new'] );
 			$name  = esc_html( self::fieldName( $change['field'] ) );
-			$old  .= sprintf( '<div><strong>%s</strong> %s</div>', $name, esc_html( $texts[0] ) );
-			$new  .= sprintf( '<div><strong>%s</strong> %s</div>', $name, esc_html( $texts[1] ) );
+			$old  .= sprintf( '<div><strong>%s</strong> %s</div>', $name, reusable_values_escape_text( $texts[0] ) );
+			$new  .= sprintf( '<div><strong>%s</strong> %s</div>', $name, reusable_values_escape_text( $texts[1] ) );
 		}
 		printf( '<td>%s</td><td>%s</td></tr>', $old, $new ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped parts.
 	}

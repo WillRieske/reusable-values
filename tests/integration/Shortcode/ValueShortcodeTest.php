@@ -215,6 +215,64 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 		$this->assertStringNotContainsString( 'PROBE-RAN', $third );
 	}
 
+	/**
+	 * When a plain-text value holds text that looks like an HTML entity, the output should encode the ampersand so that people see the typed characters.
+	 *
+	 * Method under test: {@see ValueRenderer::render()}
+	 *
+	 * @param Type   $type     The type.
+	 * @param string $input    The text as typed.
+	 * @param string $atts     The attributes after the name.
+	 * @param string $expected The HTML.
+	 */
+	#[DataProvider( 'entityLikeText' )]
+	public function test_text_that_looks_like_an_entity_is_shown_as_typed( Type $type, string $input, string $atts, string $expected ): void {
+		// Arrange.
+		$this->save( 'a-value', $type, $input );
+
+		// Act.
+		$html = do_shortcode( '[reusable_value name="a-value"' . $atts . ']' );
+
+		// Assert.
+		$this->assertSame( $expected, $html );
+	}
+
+	/**
+	 * Gives plain-text values that hold entity-like text, and the HTML that shows them as typed.
+	 *
+	 * @return array<string, array{0: Type, 1: string, 2: string, 3: string}>
+	 */
+	public static function entityLikeText(): array {
+		return array(
+			'short text with an entity'       => array( Type::ShortText, 'Tom &amp; Jo', '', 'Tom &amp;amp; Jo' ),
+			'short text with a bracket code'  => array( Type::ShortText, '&#91;x&#93;', '', '&amp;#91;x&amp;#93;' ),
+			'a web link as text'              => array( Type::WebLink, 'https://example.org/?a=1&amp;b=2', '', 'https://example.org/?a=1&amp;amp;b=2' ),
+			// The text attribute is written in the page, where an entity means its character.
+			'an email with its own link text' => array( Type::Email, 'office@example.com', ' link="yes" text="Tom &amp; &#91;y&#93;"', '<a href="mailto:office@example.com">Tom &amp; &#x5B;y&#x5D;</a>' ),
+		);
+	}
+
+	/**
+	 * When a plain-text value holds an encoded bracket, the real result of do_shortcode() processed again and again should never run the shortcode inside it.
+	 *
+	 * Method under test: {@see ValueRenderer::render()}
+	 */
+	public function test_an_encoded_bracket_in_plain_text_never_becomes_a_shortcode(): void {
+		// Arrange.
+		$this->probe( 'rv_probe' );
+		$this->save( 'a-value', Type::ShortText, '&#91;rv_probe&#93;' );
+
+		// Act.
+		$first  = do_shortcode( '[reusable_value name="a-value"]' );
+		$second = do_shortcode( $first );
+		$third  = do_shortcode( apply_filters( 'the_content', $second ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's own hook.
+
+		// Assert.
+		$this->assertSame( '&amp;#91;rv_probe&amp;#93;', $first );
+		$this->assertStringNotContainsString( 'PROBE-RAN', $second );
+		$this->assertStringNotContainsString( 'PROBE-RAN', $third );
+	}
+
 	// endregion render
 
 	// region range_below

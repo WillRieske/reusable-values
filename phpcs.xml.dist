@@ -37,6 +37,15 @@
 		</properties>
 	</rule>
 
+	<!-- reusable_values_escape_text() encodes every ampersand, which esc_html() and esc_attr() do not, so stored plain text shows as typed. -->
+	<rule ref="WordPress.Security.EscapeOutput">
+		<properties>
+			<property name="customEscapingFunctions" type="array">
+				<element value="reusable_values_escape_text"/>
+			</property>
+		</properties>
+	</rule>
+
 	<!-- Class names follow PSR-4, so file names are the class names. -->
 	<rule ref="WordPress.Files.FileName">
 		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>

@@ -34,5 +34,6 @@ spl_autoload_register(
 );
 
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/escape.php';
 
 \ReusableValues\Plugin::boot( __FILE__ );

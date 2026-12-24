@@ -156,7 +156,7 @@ final class WooCommerceTab implements Tab {
 		echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" class="search-form rv-search">';
 		printf( '<input type="hidden" name="page" value="%1$s"><input type="hidden" name="tab" value="%2$s">', esc_attr( Page::SLUG ), esc_attr( $this->slug() ) );
 		printf( '<label class="screen-reader-text" for="rv-store-search">%s</label>', esc_html__( 'Search by name or number', 'reusable-values' ) );
-		printf( '<input type="search" id="rv-store-search" name="s" value="%s"> ', esc_attr( $find ) );
+		printf( '<input type="search" id="rv-store-search" name="s" value="%s"> ', reusable_values_escape_text( $find ) );
 		printf( '<button type="submit" class="button">%s</button>', esc_html__( 'Search by name or number', 'reusable-values' ) );
 		echo '</form>';
 	}

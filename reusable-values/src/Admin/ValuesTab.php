@@ -254,7 +254,7 @@ final class ValuesTab implements Tab {
 		$typed['type'] = $stored->type;
 		$required      = $this->registry->get( $stored->name );
 
-		printf( '<h2>%s</h2>', esc_html( '' === $stored->label ? $stored->name : $stored->label ) );
+		printf( '<h2>%s</h2>', reusable_values_escape_text( '' === $stored->label ? $stored->name : $stored->label ) );
 		$this->form->render( 'edit', $typed, $outcome, $stored, $version, $required );
 		$this->printShortcode( $stored->name );
 		$this->printUsage( $stored, $version, null !== $required );
@@ -329,7 +329,7 @@ final class ValuesTab implements Tab {
 		echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" class="search-form rv-search">';
 		printf( '<input type="hidden" name="page" value="%s">', esc_attr( Page::SLUG ) );
 		printf( '<label class="screen-reader-text" for="rv-search">%s</label>', esc_html__( 'Search values', 'reusable-values' ) );
-		printf( '<input type="search" id="rv-search" name="s" value="%s"> ', esc_attr( $find ) );
+		printf( '<input type="search" id="rv-search" name="s" value="%s"> ', reusable_values_escape_text( $find ) );
 		printf( '<button type="submit" class="button">%s</button> ', esc_html__( 'Search values', 'reusable-values' ) );
 		printf( '<a class="button button-primary page-title-action" href="%s">%s</a>', esc_url( Page::url( array( 'add' => '1' ) ) ), esc_html__( 'Add value', 'reusable-values' ) );
 		echo '</form>';
@@ -370,7 +370,7 @@ final class ValuesTab implements Tab {
 		printf(
 			'<th scope="row" class="column-label"><a class="rv-edit-link" href="%1$s">%2$s</a>',
 			esc_url( Page::url( array( 'edit' => $name ) ) ),
-			esc_html( '' === $stored->label ? $name : $stored->label )
+			reusable_values_escape_text( '' === $stored->label ? $name : $stored->label )
 		);
 		if ( null !== $this->registry->get( $name ) ) {
 			printf( ' <span class="rv-tag rv-tag-required">%s</span>', esc_html__( 'Required', 'reusable-values' ) );
@@ -384,8 +384,8 @@ final class ValuesTab implements Tab {
 		if ( mb_strlen( $text, 'UTF-8' ) > self::SHORT ) {
 			$text = mb_substr( $text, 0, self::SHORT, 'UTF-8' ) . '…';
 		}
-		printf( '<td>%s</td>', esc_html( $text ) );
-		printf( '<td>%s</td>', esc_html( null === $type ? $stored->type : ValueForm::typeLabel( $type ) ) );
+		printf( '<td>%s</td>', reusable_values_escape_text( $text ) );
+		printf( '<td>%s</td>', reusable_values_escape_text( null === $type ? $stored->type : ValueForm::typeLabel( $type ) ) );
 		echo '<td>' . $this->changedText( $entry ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		printf(
 			'<td><button type="button" class="button rv-copy" data-shortcode="%1$s">%2$s<span class="screen-reader-text"> %3$s</span></button></td>',
@@ -413,7 +413,7 @@ final class ValuesTab implements Tab {
 			/* translators: 1: the date and time, 2: the person's name. */
 			esc_html__( '%1$s by %2$s', 'reusable-values' ),
 			'<time datetime="' . esc_attr( str_replace( ' ', 'T', $entry->createdAt ) . 'Z' ) . '">' . esc_html( (string) $when ) . '</time>',
-			esc_html( $who )
+			reusable_values_escape_text( $who )
 		);
 	}
 
@@ -481,11 +481,11 @@ final class ValuesTab implements Tab {
 				(int) $entry->id,
 				esc_html( $this->view->whenText( $entry ) ),
 				esc_html( $this->view->fieldLabel( $entry ) ),
-				esc_html( $this->view->oldText( $entry ) ),
-				esc_html( $this->view->newText( $entry ) ),
+				reusable_values_escape_text( $this->view->oldText( $entry ) ),
+				reusable_values_escape_text( $this->view->newText( $entry ) ),
 				esc_html( EntryView::typeLabel( $entry->type ) ),
-				esc_html( $this->view->userLabel( $entry ) ),
-				esc_html( $this->view->reason( $entry ) )
+				reusable_values_escape_text( $this->view->userLabel( $entry ) ),
+				reusable_values_escape_text( $this->view->reason( $entry ) )
 			);
 			if ( null !== $offer ) {
 				printf( '<a class="button rv-offer" href="%1$s">%2$s</a>', esc_url( EntryView::offerUrl( $entry, $offer ) ), esc_html( 'restore' === $offer ? __( 'Restore this value', 'reusable-values' ) : __( 'Bring back', 'reusable-values' ) ) );
@@ -547,10 +547,10 @@ final class ValuesTab implements Tab {
 		printf( '<h2 id="rv-delete-title">%s</h2><div id="rv-delete-text">', esc_html__( 'Delete this value?', 'reusable-values' ) );
 		printf(
 			'<p><strong>%1$s</strong> <code>%2$s</code></p><p>%3$s <span class="rv-delete-current">%4$s</span></p>',
-			esc_html( '' === $stored->label ? $stored->name : $stored->label ),
+			reusable_values_escape_text( '' === $stored->label ? $stored->name : $stored->label ),
 			esc_html( $stored->name ),
 			esc_html__( 'Current value:', 'reusable-values' ),
-			esc_html( $shown )
+			reusable_values_escape_text( $shown )
 		);
 		printf( '<p>%s</p>', esc_html__( 'Its history is kept, and you can bring the value back from there.', 'reusable-values' ) );
 		echo '<ul id="rv-delete-usage-list"></ul>';
