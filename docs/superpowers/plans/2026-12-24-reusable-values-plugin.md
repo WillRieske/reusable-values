@@ -1686,14 +1686,16 @@ Format rules:
 - The eraser returns `items_removed` false, `items_retained` true (false when the person has no entries), `messages` with one string, and `done` true. Without all four keys WordPress reports an error.
 - Call `wp_add_privacy_policy_content()` on `admin_init`. It does nothing useful before that.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - The exporter returns a person's entries in pages of 100 with `done`, and nothing for an unknown address. With 250 entries, pages 1 to 3 together hold each entry once, and `done` is true only on page 3. The data has the shape above, `item_id`s are unique, and one coupon entry's code appears nowhere in the output.
   - The eraser removes nothing and returns `items_retained` true with a message, or false when there are none. The response has all four keys.
   - Policy text: run `do_action( 'admin_init' )` as an administrator, then check that `WP_Privacy_Policy_Content::get_suggested_policy_text()` contains the plugin's text.
   - `DocsTest`: the README names both functions, both actions and all three shortcodes. The `Stable tag:` line of `readme.txt`, the `Version:` line of `reusable-values.php` and the `REUSABLE_VALUES_VERSION` constant are equal.
-- [ ] **Step 2: Run and see them fail.**
-- [ ] **Step 3: Write the code and the documents.** README: what it does, requirements, installing by copying `reusable-values/`, the shortcodes, using values from code (the spec's example, with the `function_exists` fallback), the `reusable_values_changed` payload, site plugins, development commands, license. It says that deactivating or deleting the plugin keeps the tables. Suggested privacy-policy text goes through `wp_add_privacy_policy_content()` on `admin_init`. Check every statement in the staff guide against the finished screens.
-- [ ] **Step 4: Run, see them pass, `composer check`, and commit** `feat: add personal data export and the documentation`.
+- [x] **Step 2: Run and see them fail.**
+- [x] **Step 3: Write the code and the documents.** README: what it does, requirements, installing by copying `reusable-values/`, the shortcodes, using values from code (the spec's example, with the `function_exists` fallback), the `reusable_values_changed` payload, site plugins, development commands, license. It says that deactivating or deleting the plugin keeps the tables. Suggested privacy-policy text goes through `wp_add_privacy_policy_content()` on `admin_init`. Check every statement in the staff guide against the finished screens.
+- [x] **Step 4: Run, see them pass, `composer check`, and commit** `feat: add personal data export and the documentation`.
+
+> **As built (`eff7e04`):** diverged — every exported value is escaped, entities included, because WordPress strips tags from the export; each entry also gives the name saved with it; the eraser reports a failed read and does not throw; entries of a deleted account can't be found by email, and the policy text says so; the policy test fires only this plugin's `admin_init` callback; reason: the export must show what was stored, one plugin's failure must not end everyone's erasure request, and WooCommerce's own callbacks stop with an error outside a real admin request.
 
 ---
 
@@ -1728,7 +1730,7 @@ Format rules:
 - Each spec uses one `test.describe` per feature. Each test has a doc comment "When …, the page should …" with `Rule under test: …`.
 - Axe runs with `.include( '#wpbody-content .wrap' )`.
 
-- [ ] **Step 1: Write the browser tests.**
+- [x] **Step 1: Write the browser tests.**
 
   - `helpers.js` has one `wp( script )` function that runs `docker compose run --rm -T cli php -d memory_limit=512M /usr/local/bin/wp --allow-root eval-file /app/tests/browser/scripts/<script>` (the same form as Task 1 Step 3). It signs in once with a saved state kept in `test-results/`.
   - `reset.php` repeats `IntegrationTestCase::setUp()`: it empties the three tables, deletes the options `reusable_values_%` except the database version, and deletes the posts of the test types. It also sets `show_avatars` to 0. `seed.php` creates what the specs need: a published page that uses a value, products, a coupon, and a synced pattern if a spec uses one.
@@ -1743,15 +1745,17 @@ Format rules:
   - WooCommerce through the real edit screens: a new product has no blank first entry; changing its price records the old and new price and the person's name; a coupon's amount likewise; quick edit too.
   - History: filter, restore an earlier value, download the CSV. Backup: download, change a value, restore with the preview.
 
-- [ ] **Step 2: Write `SecurityTest`.**
+- [x] **Step 2: Write `SecurityTest`.**
   - For every form action, ajax action and download: no permission and a bad nonce are both refused and change nothing. One data provider covers the full list. It is built from `Page::tabs()` and each tab's `actions()`, plus every `wp_ajax_reusable_values_*` key in `$wp_filter`. Each case asserts that the tables and options are unchanged and that no data appears in the response.
   - A second test fails when a `check_admin_referer(` or `check_ajax_referer(` call exists in `src/` for a name that is not in that list, so a new action can't be missed.
   - For every type, `"><script>alert(1)</script>` is either refused or shown escaped in each HTML place: the shortcode output, the list, the form, the history (including the `reason` field), the notices, the backup preview (use a hostile file) and the personal-data export.
   - The CSV is not HTML. Assert that the cell is quoted with the quote doubled (`"""><script>alert(1)</script>"`), and that the response has `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. For the backup file, assert the same two headers and that the text is JSON-escaped.
   - A coupon's code is absent from the public pages, the shortcode output, the one backup file, the CSV and the personal-data export.
-- [ ] **Step 3: Run them,** fix what they find in the plugin (each fix with its own test), and add the CI `browser` job. It has `permissions: contents: read`. It copies the `integration` job's site steps, then runs `npm ci`, `npx playwright install --with-deps chromium` and `npx playwright test`. On failure it uploads `playwright-report/`.
-- [ ] **Step 4: Run every suite from a clean site:** `docker compose down -v`; `docker compose run --rm -T php composer install`; `docker compose run --rm -T cli sh /app/docker/setup.sh`; `docker compose run --rm -T php composer check`; the integration command from Task 1; `node --test tests/js/validation.test.js tests/js/catch-up.test.js`; `npm ci`; `npx playwright install chromium`; `npx playwright test`. All pass.
-- [ ] **Step 5: Commit** `test: add browser and security tests`.
+- [x] **Step 3: Run them,** fix what they find in the plugin (each fix with its own test), and add the CI `browser` job. It has `permissions: contents: read`. It copies the `integration` job's site steps, then runs `npm ci`, `npx playwright install --with-deps chromium` and `npx playwright test`. On failure it uploads `playwright-report/`.
+- [x] **Step 4: Run every suite from a clean site:** `docker compose down -v`; `docker compose run --rm -T php composer install`; `docker compose run --rm -T cli sh /app/docker/setup.sh`; `docker compose run --rm -T php composer check`; the integration command from Task 1; `node --test tests/js/validation.test.js tests/js/catch-up.test.js`; `npm ci`; `npx playwright install chromium`; `npx playwright test`. All pass.
+- [x] **Step 5: Commit** `test: add browser and security tests`.
+
+> **As built (`f459a21`):** diverged — `reset.php` deletes the posts before it empties the tables; the scan for unguarded actions also reads `wp_verify_nonce()`; adds `HistoryTab::ARGUMENTS`; the Store tab shows coupon codes to staff, so the coupon check leaves it out; the fixes are a stylesheet rule that hides **Try again** and a help link that waits for WordPress to open the panel; reason: deleting a product writes history, the ajax classes verify tokens themselves, and the browser tests found both faults.
 
 ## Divergence index
 
@@ -1772,3 +1776,13 @@ Format rules:
 | 11 | `7b70353` | `Page` gets its setup step through `Page::setup()`; adds `UsageHit::$valueName`, `History::latestEntryOf()`, `Reader::findProblems()` and `Plugin::page()`; the delete window has its own token field, `rv_delete_nonce`; a delete is refused when the usage search fails; the dismiss link returns to the plugin page; reason: the notices must not log on every admin page, two token fields on one page shared an id, and a failed search must not look like an unused value. |
 | 12 | `61189ce` | adds `Source::titles()`, `History::recentItems()` and a header-only or marked-incomplete CSV; the CSV's first column is `Entry ID`; the item filter holds `source:item` and lists the 200 items with the newest entries; `ValueForm` needed no change; the integration tests were written after the code and checked by breaking it; reason: a title query for each item was slow, a file that starts with `ID` can be misread by Excel, and an item number alone can't tell a product from a coupon. |
 | 13 | `e87eadf` | `RestorePreview::of()` takes no validator; a restore skips the loop check of each single add, because the whole set was checked; the preview lists each field that differs; adds `ValueStore::readAllOrFail()`; the download sends its headers only once the values are read; reason: the order of writing could refuse a valid restore, "Would be changed" could show the same text twice, and a failed read could pass for an empty site. |
+| 14 | `eff7e04` | every exported value is escaped, entities included, because WordPress strips tags from the export; each entry also gives the name saved with it; the eraser reports a failed read and does not throw; entries of a deleted account can't be found by email, and the policy text says so; the policy test fires only this plugin's `admin_init` callback; reason: the export must show what was stored, one plugin's failure must not end everyone's erasure request, and WooCommerce's own callbacks stop with an error outside a real admin request. |
+| 15 | `f459a21` | `reset.php` deletes the posts before it empties the tables; the scan for unguarded actions also reads `wp_verify_nonce()`; adds `HistoryTab::ARGUMENTS`; the Store tab shows coupon codes to staff, so the coupon check leaves it out; the fixes are a stylesheet rule that hides **Try again** and a help link that waits for WordPress to open the panel; reason: deleting a product writes history, the ajax classes verify tokens themselves, and the browser tests found both faults. |
+
+## Resume State
+
+- Last completed task: Task 15: Browser and security tests
+- Commit SHA: f459a21
+- Checkboxes: 75/75 ticked
+- Next task: none (plan complete)
+- Known-failing tests / caveats: the CI jobs have not run on GitHub yet; the branch review and the release come next

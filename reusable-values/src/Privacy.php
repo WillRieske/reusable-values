@@ -210,12 +210,12 @@ final class Privacy {
 			array( __( 'Reason', 'reusable-values' ), $this->view->reason( $entry ) ),
 			array( __( 'Name saved with the entry', 'reusable-values' ), $entry->userName ),
 		);
-		// WordPress runs the export through wp_kses(), which strips tags, so the text is escaped to arrive as it was stored.
+		// WordPress runs the export through wp_kses(), which strips tags, so the text is escaped to arrive as it was stored. esc_html() would leave a stored `&amp;` alone, and the reader would see `&`.
 		$pairs = array();
 		foreach ( $cells as list( $name, $value ) ) {
 			$pairs[] = array(
 				'name'  => $name,
-				'value' => esc_html( $value ),
+				'value' => htmlspecialchars( $value, ENT_QUOTES, 'UTF-8', true ),
 			);
 		}
 

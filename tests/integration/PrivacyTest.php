@@ -229,14 +229,14 @@ final class PrivacyTest extends AdminTestCase {
 	}
 
 	/**
-	 * When a value holds markup, the export should carry it as escaped text, so that WordPress's own filtering does not strip it.
+	 * When a value holds markup or entities, the export should carry it as escaped text, so that WordPress's own filtering does not strip it.
 	 *
 	 * Method under test: {@see Privacy::export()}
 	 */
 	public function test_markup_in_a_value_is_escaped(): void {
 		// Arrange.
 		$id = $this->person( 'html@example.test' );
-		$this->entry( 'value', 'phone', 'value', '<b>bold</b> a < b', '<i>new</i>', 'Edit', $id );
+		$this->entry( 'value', 'phone', 'value', '<b>bold</b> a < b', '<i>Tom &amp; Ann</i>', 'Edit', $id );
 
 		// Act.
 		$result = ( $this->exporter() )( 'html@example.test', 1 );
@@ -244,7 +244,7 @@ final class PrivacyTest extends AdminTestCase {
 		// Assert.
 		$pairs = array_column( $result['data'][0]['data'], 'value', 'name' );
 		$this->assertSame( '&lt;b&gt;bold&lt;/b&gt; a &lt; b', $pairs['Old value'] );
-		$this->assertSame( '&lt;i&gt;new&lt;/i&gt;', $pairs['New value'] );
+		$this->assertSame( '&lt;i&gt;Tom &amp;amp; Ann&lt;/i&gt;', $pairs['New value'] );
 		$this->assertSame( '<b>bold</b> a < b', wp_specialchars_decode( $pairs['Old value'], ENT_QUOTES ) );
 	}
 
