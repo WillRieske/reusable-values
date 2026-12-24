@@ -21,9 +21,9 @@ final class EnumsTest extends TestCase {
 	// region ChangeType
 
 	/**
-	 * When the change types are listed, they should be exactly the twelve codes of the spec's table, each equal to its name.
+	 * When the change types are listed, the ones that can be written should be exactly the twelve codes of the spec's table, each equal to its name.
 	 *
-	 * Method under test: {@see ChangeType::cases()}
+	 * Method under test: {@see ChangeType::writable()}
 	 */
 	public function test_change_types_are_the_twelve_codes(): void {
 		// Arrange.
@@ -43,12 +43,30 @@ final class EnumsTest extends TestCase {
 		);
 
 		// Act.
-		$names  = array_map( static fn ( ChangeType $item ): string => $item->name, ChangeType::cases() );
-		$values = array_map( static fn ( ChangeType $item ): string => $item->value, ChangeType::cases() );
+		$names  = array_map( static fn ( ChangeType $item ): string => $item->name, ChangeType::writable() );
+		$values = array_map( static fn ( ChangeType $item ): string => $item->value, ChangeType::writable() );
 
 		// Assert.
 		$this->assertSame( $expected, $names );
 		$this->assertSame( $expected, $values );
+		$this->assertSame( array_merge( ChangeType::writable(), array( ChangeType::Unknown ) ), ChangeType::cases(), 'Unknown is the one display-only case, after the others.' );
+	}
+
+	/**
+	 * When a stored code is read, fromStored should give its case, or Unknown for a code this version does not know.
+	 *
+	 * Method under test: {@see ChangeType::fromStored()}
+	 */
+	public function test_a_stored_change_type_code_that_is_not_known_reads_as_unknown(): void {
+		// Arrange & Act.
+		$known   = ChangeType::fromStored( 'RestoreVersion' );
+		$unknown = ChangeType::fromStored( 'FromANewerVersion' );
+		$empty   = ChangeType::fromStored( '' );
+
+		// Assert.
+		$this->assertSame( ChangeType::RestoreVersion, $known );
+		$this->assertSame( ChangeType::Unknown, $unknown );
+		$this->assertSame( ChangeType::Unknown, $empty );
 	}
 
 	// endregion ChangeType
@@ -56,7 +74,7 @@ final class EnumsTest extends TestCase {
 	// region Route
 
 	/**
-	 * When the routes are listed, they should be exactly the five of the spec, with lower-case values.
+	 * When the routes are listed, the ones that can be written should be exactly the five of the spec, with lower-case values.
 	 *
 	 * Method under test: {@see Route::cases()}
 	 */
@@ -73,11 +91,30 @@ final class EnumsTest extends TestCase {
 		// Act.
 		$actual = array();
 		foreach ( Route::cases() as $item ) {
-			$actual[ $item->name ] = $item->value;
+			if ( Route::Unknown !== $item ) {
+				$actual[ $item->name ] = $item->value;
+			}
 		}
 
 		// Assert.
 		$this->assertSame( $expected, $actual );
+		$this->assertSame( Route::Unknown, Route::cases()[5], 'Unknown is the one display-only case, after the others.' );
+		$this->assertCount( 6, Route::cases() );
+	}
+
+	/**
+	 * When a stored code is read, fromStored should give its route, or Unknown for a code this version does not know.
+	 *
+	 * Method under test: {@see Route::fromStored()}
+	 */
+	public function test_a_stored_route_code_that_is_not_known_reads_as_unknown(): void {
+		// Arrange & Act.
+		$known   = Route::fromStored( 'cli' );
+		$unknown = Route::fromStored( 'telepathy' );
+
+		// Assert.
+		$this->assertSame( Route::Cli, $known );
+		$this->assertSame( Route::Unknown, $unknown );
 	}
 
 	// endregion Route

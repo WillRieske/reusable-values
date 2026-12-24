@@ -36,6 +36,13 @@ final class Schema {
 	private ?bool $ready = null;
 
 	/**
+	 * Whether {@see self::installIfNeeded()} tried and failed in this request. It does not try again, because each try runs failing statements and writes a log line.
+	 *
+	 * @var bool
+	 */
+	private bool $installFailed = false;
+
+	/**
 	 * Creates the schema helper.
 	 *
 	 * @param Db $db The database.
@@ -100,12 +107,16 @@ final class Schema {
 	}
 
 	/**
-	 * Installs when the stored version is older or a table is missing. It always checks the tables again.
+	 * Installs when the stored version is older or a table is missing. It checks the tables again, unless an install already failed in this request: then it does nothing, so that each admin request makes one try at most.
+	 * {@see self::install()} itself always tries.
 	 */
 	public function installIfNeeded(): void {
+		if ( $this->installFailed ) {
+			return;
+		}
 		$this->ready = null;
-		if ( (int) get_option( self::OPTION, 0 ) < self::VERSION || ! $this->isReady() ) {
-			$this->install();
+		if ( ( (int) get_option( self::OPTION, 0 ) < self::VERSION || ! $this->isReady() ) && ! $this->install() ) {
+			$this->installFailed = true;
 		}
 	}
 

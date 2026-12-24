@@ -128,6 +128,32 @@ final class HistoryCsvTest extends AdminTestCase {
 		$this->assertCount( 1, $this->rowsOf( substr( $out, 3 ) ) );
 	}
 
+	/**
+	 * When an entry has a change type and a route this version does not know, write should still print it, as Unknown.
+	 *
+	 * Method under test: {@see HistoryCsv::write()}
+	 */
+	public function test_an_entry_with_unknown_codes_is_still_written(): void {
+		// Arrange.
+		$this->entry( 'value', 'phone', 'value', 'a', 'b', 'FromANewerVersion', 0, '', '2026-06-01 12:00:00', '', null, null, 'telepathy' );
+		$printed = '';
+
+		// Act.
+		$this->csv()->write(
+			new HistoryQuery( array( 'value' ) ),
+			static function ( string $text ) use ( &$printed ): void {
+				$printed .= $text;
+			}
+		);
+
+		// Assert.
+		$rows = $this->rowsOf( substr( $printed, 3 ) );
+		$this->assertCount( 2, $rows );
+		$this->assertSame( 'Unknown', $rows[1][9] );
+		$this->assertSame( 'Unknown', $rows[1][12] );
+		$this->assertSame( 'b', $rows[1][8] );
+	}
+
 	// endregion write
 
 	// region handle

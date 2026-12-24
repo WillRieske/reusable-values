@@ -291,6 +291,74 @@ final class SchemaTest extends IntegrationTestCase {
 		$this->assertTrue( ( new Schema( $this->db ) )->isReady() );
 	}
 
+	/**
+	 * When the tables cannot be created, installIfNeeded should try once in the request and log the failure once.
+	 *
+	 * Method under test: {@see Schema::installIfNeeded()}
+	 */
+	public function test_install_if_needed_does_not_retry_a_failed_install_in_the_same_request(): void {
+		// Arrange.
+		$this->drop_tables();
+		delete_option( 'reusable_values_db_version' );
+		$schema   = new Schema( $this->db );
+		$attempts = 0;
+		$refuse   = static function ( mixed $query ) use ( &$attempts ): mixed {
+			if ( is_string( $query ) && 1 === preg_match( '/^\s*CREATE TABLE/i', $query ) ) {
+				++$attempts;
+				return 'SELECT * FROM rv_no_such_table';
+			}
+			return $query;
+		};
+		add_filter( 'query', $refuse );
+
+		// Act.
+		$events = array();
+		try {
+			$this->loggedEvents(
+				static function () use ( $schema ): void {
+					$schema->installIfNeeded();
+					$schema->installIfNeeded();
+					$schema->installIfNeeded();
+				},
+				$events
+			);
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+
+		// Assert.
+		$this->assertSame( 1, $attempts );
+		$this->assertCount( 1, $events );
+		$this->assertSame( 'write_failed', $events[0]['event'] );
+		$this->assertFalse( $schema->isReady() );
+	}
+
+	/**
+	 * When an earlier install failed in the request, install should still try again, because activation asks for it by name.
+	 *
+	 * Method under test: {@see Schema::install()}
+	 */
+	public function test_install_itself_always_tries_again(): void {
+		// Arrange.
+		$this->drop_tables();
+		delete_option( 'reusable_values_db_version' );
+		$schema = new Schema( $this->db );
+		$refuse = static fn( mixed $query ): mixed => is_string( $query ) && 1 === preg_match( '/^\s*CREATE TABLE/i', $query ) ? 'SELECT * FROM rv_no_such_table' : $query;
+		add_filter( 'query', $refuse );
+		$events = array();
+		try {
+			$this->loggedEvents( static fn(): bool => $schema->install(), $events );
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+
+		// Act.
+		$result = $schema->install();
+
+		// Assert.
+		$this->assertTrue( $result );
+	}
+
 	// endregion installIfNeeded
 
 	// region activation

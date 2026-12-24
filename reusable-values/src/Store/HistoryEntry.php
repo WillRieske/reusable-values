@@ -58,6 +58,8 @@ final class HistoryEntry {
 	/**
 	 * Builds an entry from a row of the history table.
 	 *
+	 * A change type or route code this version does not know becomes the display-only Unknown, so that the row stays visible.
+	 *
 	 * @param array<string,?string> $row The row, with every column of the table.
 	 */
 	public static function fromRow( array $row ): self {
@@ -68,12 +70,12 @@ final class HistoryEntry {
 			(string) $row['field'],
 			$row['old_value'],
 			$row['new_value'],
-			ChangeType::from( (string) $row['change_type'] ),
+			ChangeType::fromStored( (string) $row['change_type'] ),
 			null === $row['user_id'] ? null : (int) $row['user_id'],
 			(string) $row['user_name'],
 			(string) $row['created_at'],
 			(string) $row['reason'],
-			Route::from( (string) $row['route'] ),
+			Route::fromStored( (string) $row['route'] ),
 			null === $row['restore_id'] ? null : (int) $row['restore_id'],
 			$row['restore_file']
 		);

@@ -188,6 +188,29 @@ final class PrivacyTest extends AdminTestCase {
 	}
 
 	/**
+	 * When a person's entry has a change type and a route this version does not know, the export should still include it, as Unknown.
+	 *
+	 * Method under test: {@see Privacy::export()}
+	 */
+	public function test_an_entry_with_unknown_codes_still_exports(): void {
+		// Arrange.
+		$id = $this->person( 'one@example.test' );
+		$this->entry( 'value', 'phone', 'value', 'a', 'b', 'FromANewerVersion', $id, 'One Person', '2026-06-01 12:00:00', '', null, null, 'telepathy' );
+
+		// Act.
+		$result = ( $this->exporter() )( 'one@example.test', 1 );
+
+		// Assert.
+		$this->assertCount( 1, $result['data'] );
+		$pairs = array();
+		foreach ( $result['data'][0]['data'] as $pair ) {
+			$pairs[ $pair['name'] ] = $pair['value'];
+		}
+		$this->assertSame( 'Unknown', $pairs['Change'] );
+		$this->assertSame( 'Unknown', $pairs['Route'] );
+	}
+
+	/**
 	 * When a person has an entry, the export should include the display name saved with it, even when it differs from the current one.
 	 *
 	 * Method under test: {@see Privacy::export()}

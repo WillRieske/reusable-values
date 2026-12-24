@@ -51,11 +51,6 @@ use ReusableValues\WooCommerce\WooCommerceSource;
 final class Plugin {
 
 	/**
-	 * The permission to manage values and their history.
-	 */
-	public const CAPABILITY = Access::MANAGE;
-
-	/**
 	 * The value store, built once by {@see self::boot()}.
 	 *
 	 * @var ValueStore|null
@@ -250,7 +245,7 @@ final class Plugin {
 				$schema->install();
 				$role = get_role( 'administrator' );
 				if ( null !== $role ) {
-					$role->add_cap( self::CAPABILITY );
+					$role->add_cap( Access::MANAGE );
 				}
 			}
 		);
@@ -259,7 +254,7 @@ final class Plugin {
 		add_action(
 			'admin_init',
 			static function () use ( $schema ): void {
-				if ( current_user_can( self::CAPABILITY ) || current_user_can( 'activate_plugins' ) ) {
+				if ( current_user_can( Access::MANAGE ) || current_user_can( 'activate_plugins' ) ) {
 					$schema->installIfNeeded();
 				}
 			},

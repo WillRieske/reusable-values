@@ -97,6 +97,7 @@ final class EntryView {
 			ChangeType::WooCommerce         => __( 'WooCommerce save', 'reusable-values' ),
 			ChangeType::WooCommerceCatchUp  => __( 'Found by the check', 'reusable-values' ),
 			ChangeType::WooCommerceBaseline => __( 'First values recorded', 'reusable-values' ),
+			ChangeType::Unknown             => __( 'Unknown', 'reusable-values' ),
 		};
 	}
 
@@ -112,6 +113,7 @@ final class EntryView {
 			Route::Cli       => __( 'Command line', 'reusable-values' ),
 			Route::Scheduled => __( 'Scheduled task', 'reusable-values' ),
 			Route::Code      => __( 'Code', 'reusable-values' ),
+			Route::Unknown   => __( 'Unknown', 'reusable-values' ),
 		};
 	}
 

@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ReusableValues\ChangeLog;
 use ReusableValues\Core\ChangeType;
+use ReusableValues\Core\Route;
 
 /**
  * Writes and reads history entries. Entries are never edited or deleted, apart from setting the restore number inside the transaction that creates them.
@@ -39,6 +40,10 @@ final class History {
 	/**
 	 * Appends one entry per changed field. Call it inside {@see Db::locked()}.
 	 *
+	 * Outside it, the entry and the change it belongs to would be saved separately, so this refuses. It also
+	 * refuses the display-only Unknown change type and route, which only stand for codes read from the database.
+	 * A write that fails throws {@see DbError}, which {@see Db::locked()} turns into a rollback.
+	 *
 	 * With a group, every entry gets the ID of the group's first entry as its restore number. A group
 	 * belongs to one transaction: if that is rolled back, drop the group too.
 	 *
@@ -49,9 +54,15 @@ final class History {
 	 * @param string                                   $reason  The reason the person gave.
 	 * @param RestoreGroup|null                        $group   The restore the entries belong to, if any.
 	 * @return list<Change>
-	 * @throws DbError When an entry cannot be written.
+	 * @throws \LogicException When called outside {@see Db::locked()}, or with the Unknown change type or route.
 	 */
 	public function append( ItemKey $item, array $changed, ChangeType $type, Actor $actor, string $reason = '', ?RestoreGroup $group = null ): array {
+		if ( ! $this->db->isLocking() ) {
+			throw new \LogicException( 'History::append() must run inside Db::locked(), so that an entry and its change are saved together.' );
+		}
+		if ( ChangeType::Unknown === $type || Route::Unknown === $actor->route ) {
+			throw new \LogicException( 'The Unknown change type and route are for display only and are never written.' );
+		}
 		$now     = gmdate( 'Y-m-d H:i:s' );
 		$written = array();
 		foreach ( $changed as $field => $texts ) {

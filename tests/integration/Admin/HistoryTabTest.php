@@ -441,6 +441,28 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When an entry has a change type and a route this version does not know, the tab should still list it, as Unknown, and not offer Unknown as a filter.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_an_entry_with_unknown_codes_stays_visible(): void {
+		// Arrange.
+		$id = $this->entry( 'value', 'phone', 'label', 'a', 'b', 'FromANewerVersion', 0, '', '2026-06-01 12:00:00', '', null, null, 'telepathy' );
+
+		// Act.
+		$html = $this->open( array( 'tab' => 'history' ) );
+
+		// Assert.
+		$path = $this->xpath( $html );
+		$row  = '//tr[@data-entry="' . $id . '"]';
+		$this->assertStringContainsString( 'Unknown', (string) $this->textAt( $path, $row . '/td[6]' ) );
+		$this->assertStringContainsString( 'Unknown', (string) $this->textAt( $path, $row . '/td[7]' ) );
+		$options = $path->query( '//select[@name="type"]/option[normalize-space(.)="Unknown"]' );
+		$this->assertNotFalse( $options );
+		$this->assertCount( 0, $options );
+	}
+
+	/**
 	 * When entries come from one restore, the tab should link them to a view of that restore only.
 	 *
 	 * Method under test: {@see HistoryTab::render()}

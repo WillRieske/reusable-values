@@ -243,6 +243,11 @@ Change types are stored as fixed codes and shown as plain labels:
 | `WooCommerceCatchUp` | A product or coupon change is found by the catch-up check |
 | `WooCommerceBaseline` | A product's or coupon's starting values are recorded for the first time |
 
+A row whose stored change type or route this version does not know, for example after the plugin was
+downgraded, is shown with the label "Unknown" in the History tab, the CSV file and the personal data
+export, and is never hidden. Unknown is for display only: it is not a filter choice, and the plugin
+never writes it.
+
 Each entry covers one field, so the history alone can say what every value should be:
 
 - Adding a value by any route (`Create`, `Register`, `RestoreBackup`, or bringing back a deleted one)
@@ -256,7 +261,8 @@ restore can be viewed as a group.
 Each value also stores its own created time, created-by user, modified time and modified-by user.
 
 - **A change and its history entry are saved together** in one database transaction. If the entry
-  can't be written, the change isn't made.
+  can't be written, the change isn't made. Writing an entry outside such a transaction is refused as a
+  programming error.
 - **One request at a time writes to an item.** Every check, write and recording first locks the item,
   then reads its latest entry, and holds the lock until its own entries are saved. Several items are
   locked in a fixed order, so two requests can't block each other for good. The database frees the
@@ -489,7 +495,12 @@ transactions and locks need it:
   it holds the time a WooCommerce save of that item last began. It is kept when the item is deleted.
 
 A version number in the site's options drives table upgrades. If the tables are missing or can't be
-created, the page shows an error, and reads return registered defaults.
+created, the page shows an error, and reads return registered defaults. A request tries to create them
+once, and a failed read of the values is remembered for the rest of the request, so that a broken
+database costs one failing query and one log line, not one for each shortcode. Every failure is logged
+as one line: the tag `reusable_values` and a JSON object with an `event` and its details. The events are
+listed in the plugin's `Log::EVENTS` constant. A save that stops because another plugin has a
+transaction open is logged as `lock_failed` with the reason `transaction_open`.
 
 Deactivating or deleting the plugin keeps all three tables, so the history can't be lost by accident. The
 staff guide says how to remove them on purpose.

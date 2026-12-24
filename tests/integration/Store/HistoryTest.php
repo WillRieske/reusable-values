@@ -192,7 +192,125 @@ final class HistoryTest extends IntegrationTestCase {
 		$this->assertNull( $all[0]->restoreFile );
 	}
 
+	/**
+	 * When append is called outside a locked transaction, it should throw a LogicException and write nothing.
+	 *
+	 * Method under test: {@see History::append()}
+	 */
+	public function test_append_outside_a_lock_is_refused(): void {
+		// Arrange.
+		$key = ItemKey::value( 'phone' );
+
+		// Act.
+		try {
+			$this->history->append( $key, array( 'value' => array( null, '555' ) ), ChangeType::Create, Actor::system( Route::Code ) );
+			$thrown = null;
+		} catch ( \LogicException $e ) {
+			$thrown = $e;
+		}
+
+		// Assert.
+		$this->assertInstanceOf( \LogicException::class, $thrown );
+		$this->assertSame( array(), $this->history->page( new HistoryQuery(), 10 ) );
+	}
+
+	/**
+	 * When the display-only Unknown change type is given, append should throw a LogicException and write nothing.
+	 *
+	 * Method under test: {@see History::append()}
+	 */
+	public function test_append_refuses_the_unknown_change_type(): void {
+		// Arrange.
+		$key   = ItemKey::value( 'phone' );
+		$actor = Actor::system( Route::Code );
+
+		// Act.
+		$thrown = null;
+		try {
+			$this->db->locked(
+				array( $key ),
+				fn(): array => $this->history->append( $key, array( 'value' => array( null, '555' ) ), ChangeType::Unknown, $actor )
+			);
+		} catch ( \LogicException $e ) {
+			$thrown = $e;
+		}
+
+		// Assert.
+		$this->assertInstanceOf( \LogicException::class, $thrown );
+		$this->assertSame( array(), $this->history->page( new HistoryQuery(), 10 ) );
+	}
+
+	/**
+	 * When an actor's route is the display-only Unknown route, append should throw a LogicException and write nothing.
+	 *
+	 * Method under test: {@see History::append()}
+	 */
+	public function test_append_refuses_the_unknown_route(): void {
+		// Arrange.
+		$key   = ItemKey::value( 'phone' );
+		$actor = Actor::system( Route::Unknown );
+
+		// Act.
+		$thrown = null;
+		try {
+			$this->db->locked(
+				array( $key ),
+				fn(): array => $this->history->append( $key, array( 'value' => array( null, '555' ) ), ChangeType::Create, $actor )
+			);
+		} catch ( \LogicException $e ) {
+			$thrown = $e;
+		}
+
+		// Assert.
+		$this->assertInstanceOf( \LogicException::class, $thrown );
+		$this->assertSame( array(), $this->history->page( new HistoryQuery(), 10 ) );
+	}
+
 	// endregion append
+
+	// region unknown codes
+
+	/**
+	 * When a stored row has a change type and a route that this version does not know, the reads should give it as Unknown and not throw.
+	 *
+	 * Method under test: {@see History::page()}, {@see History::entry()}, {@see History::latestEntryOf()}
+	 */
+	public function test_a_row_with_unknown_codes_is_read_as_unknown(): void {
+		// Arrange.
+		global $wpdb;
+		$wpdb->insert(
+			$this->db->table( 'history' ),
+			array(
+				'source'      => 'value',
+				'item'        => 'phone',
+				'field'       => 'value',
+				'old_value'   => null,
+				'new_value'   => '555',
+				'change_type' => 'FromANewerVersion',
+				'user_id'     => 3,
+				'user_name'   => 'Pat Example',
+				'created_at'  => '2026-06-01 12:00:00',
+				'reason'      => '',
+				'route'       => 'telepathy',
+			)
+		);
+		$id = (int) $wpdb->insert_id;
+
+		// Act.
+		$page   = $this->history->page( new HistoryQuery(), 10 );
+		$entry  = $this->history->entry( $id );
+		$latest = $this->history->latestEntryOf( array( ItemKey::value( 'phone' ) ) );
+
+		// Assert.
+		$this->assertCount( 1, $page );
+		$this->assertSame( ChangeType::Unknown, $page[0]->type );
+		$this->assertSame( Route::Unknown, $page[0]->route );
+		$this->assertSame( '555', $page[0]->newValue );
+		$this->assertSame( ChangeType::Unknown, $entry?->type );
+		$this->assertSame( Route::Unknown, $latest['value:phone']->route );
+	}
+
+	// endregion unknown codes
 
 	// region latest, stateAt, latestId
 

@@ -217,6 +217,30 @@ final class SyncTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * When the first command-line request runs on a site whose tables are missing, the plugin should create the tables before it creates the registered values.
+	 *
+	 * Method under test: {@see Sync::run()}
+	 */
+	public function test_the_first_command_line_request_creates_the_tables_before_the_values(): void {
+		// Arrange.
+		global $wpdb;
+		$this->installFixture( array( 'prep-hours' => $this->settings() ) );
+		foreach ( array( 'reusable_values', 'reusable_values_history', 'reusable_values_items' ) as $table ) {
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE %i', $wpdb->prefix . $table ) );
+		}
+		delete_option( 'reusable_values_db_version' );
+
+		// Act.
+		$handle = $this->startWp( 'harness-echo.php' );
+		$output = $this->finishWp( $handle );
+
+		// Assert.
+		$this->assertStringStartsWith( 'ready', $output, $this->errorsOf( $handle ) );
+		$this->assertCount( 5, $this->entries( ChangeType::Register ) );
+		$this->assertSame( '10', $this->store->find( 'prep-hours' )?->value );
+	}
+
+	/**
 	 * When the code changes the limits, the label and the description, run should record each once as RegistrationUpdate and leave the value alone.
 	 *
 	 * Method under test: {@see Sync::run()}

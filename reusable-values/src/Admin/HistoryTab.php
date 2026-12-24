@@ -183,6 +183,7 @@ final class HistoryTab implements Tab {
 			$item    = $found->item;
 		}
 		$type  = ChangeType::tryFrom( $args['type'] ?? '' );
+		$type  = ChangeType::Unknown === $type ? null : $type; // Unknown is for display only, and no filter chooses it.
 		$user  = $args['user'] ?? '';
 		$group = $args['group'] ?? '';
 
@@ -591,7 +592,7 @@ final class HistoryTab implements Tab {
 		$this->printSelect( 'source', __( 'Source', 'reusable-values' ), $this->sourceChoices(), $args['source'] ?? '' );
 		$this->printSelect( 'item', __( 'Item', 'reusable-values' ), $this->itemChoices( $scope, $args['item'] ?? '' ), $args['item'] ?? '' );
 		$types = array();
-		foreach ( ChangeType::cases() as $type ) {
+		foreach ( ChangeType::writable() as $type ) {
 			$types[ $type->value ] = EntryView::typeLabel( $type );
 		}
 		$this->printSelect( 'type', __( 'Change', 'reusable-values' ), $types, $args['type'] ?? '' );

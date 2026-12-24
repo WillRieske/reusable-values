@@ -53,6 +53,13 @@ final class ValueStore {
 	private ?array $all = null;
 
 	/**
+	 * Whether a read failed in this request, so that {@see self::all()} and {@see self::find()} give nothing and do not ask the database again. {@see self::forget()} clears it.
+	 *
+	 * @var bool
+	 */
+	private bool $readFailed = false;
+
+	/**
 	 * The registrations of the required values, by name.
 	 *
 	 * @var array<string,Registration>
@@ -91,13 +98,13 @@ final class ValueStore {
 		if ( null !== $this->all ) {
 			return $this->all[ $name ] ?? null;
 		}
-		if ( ! $this->schema->isReady() ) {
+		if ( $this->readFailed || ! $this->schema->isReady() ) {
 			return null;
 		}
 		try {
 			return $this->readRow( $name, false );
 		} catch ( DbError $e ) {
-			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
+			$this->failRead( $e );
 			return null;
 		}
 	}
@@ -111,13 +118,13 @@ final class ValueStore {
 		if ( null !== $this->all ) {
 			return $this->all;
 		}
-		if ( ! $this->schema->isReady() ) {
+		if ( $this->readFailed || ! $this->schema->isReady() ) {
 			return array();
 		}
 		try {
 			$this->all = $this->readAll();
 		} catch ( DbError $e ) {
-			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
+			$this->failRead( $e );
 			return array();
 		}
 		return $this->all;
@@ -139,10 +146,11 @@ final class ValueStore {
 	}
 
 	/**
-	 * Drops the request's copy of {@see self::all()}.
+	 * Drops the request's copy of {@see self::all()}, and forgets that a read failed, so that the next read asks the database again.
 	 */
 	public function forget(): void {
-		$this->all = null;
+		$this->all        = null;
+		$this->readFailed = false;
 	}
 
 	/**
@@ -916,6 +924,16 @@ final class ValueStore {
 			$out[ $value->name ] = $value;
 		}
 		return $out;
+	}
+
+	/**
+	 * Remembers that a read failed, so that this request does not repeat it, and logs it once.
+	 *
+	 * @param DbError $error What went wrong.
+	 */
+	private function failRead( DbError $error ): void {
+		$this->readFailed = true;
+		Log::event( 'read_failed', array( 'message' => $error->getMessage() ) );
 	}
 
 	/**

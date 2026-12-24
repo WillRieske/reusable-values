@@ -246,10 +246,9 @@ final class ValuesTab implements Tab {
 			return;
 		}
 		// A form that was refused keeps the version it was opened with, so that a later save still notices what others saved since. After a conflict it takes the newer version.
-		$latest        = $this->history->latestId( ItemKey::value( $stored->name ) );
 		$opened        = (int) ( $typed['version'] ?? 0 );
 		$conflict      = null !== $outcome && ( $outcome->errors['form'] ?? '' ) === 'changed_since';
-		$version       = $opened > 0 && ! $conflict ? $opened : $latest;
+		$version       = $opened > 0 && ! $conflict ? $opened : $stored->version; // The store keeps a value's version equal to its newest entry's ID.
 		$typed         = array() === $typed ? ValueForm::typedFromStored( $stored ) : $typed;
 		$typed['name'] = $stored->name;
 		$typed['type'] = $stored->type;

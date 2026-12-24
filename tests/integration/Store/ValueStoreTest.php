@@ -760,14 +760,88 @@ final class ValueStoreTest extends IntegrationTestCase {
 
 	// endregion restoreVersion
 
+	// region failed reads
+
+	/**
+	 * When reading the values table fails, all and find should fail once for the request, log it once and not ask the database again.
+	 *
+	 * Method under test: {@see ValueStore::all()}, {@see ValueStore::find()}
+	 */
+	public function test_a_failed_read_is_remembered_for_the_request(): void {
+		// Arrange.
+		$this->store->create( $this->draft( 'phone' ), $this->actor );
+		$this->store->forget();
+		$reads  = 0;
+		$table  = $this->db->table( 'values' );
+		$refuse = static function ( mixed $query ) use ( &$reads, $table ): mixed {
+			if ( is_string( $query ) && 1 === preg_match( '/^\s*SELECT .* FROM `' . preg_quote( $table, '/' ) . '`/s', $query ) ) {
+				++$reads;
+				return 'SELECT * FROM rv_no_such_table';
+			}
+			return $query;
+		};
+		add_filter( 'query', $refuse );
+
+		// Act.
+		$events = array();
+		try {
+			$results = $this->loggedEvents(
+				fn(): array => array(
+					$this->store->all(),
+					$this->store->all(),
+					$this->store->find( 'phone' ),
+					$this->store->find( 'fax' ),
+				),
+				$events
+			);
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+
+		// Assert.
+		$this->assertSame( array( array(), array(), null, null ), $results );
+		$this->assertSame( 1, $reads );
+		$this->assertCount( 1, $events );
+		$this->assertSame( 'read_failed', $events[0]['event'] );
+	}
+
+	/**
+	 * When a read failed earlier in the request, forget should let the next read ask the database again.
+	 *
+	 * Method under test: {@see ValueStore::forget()}
+	 */
+	public function test_forget_lets_the_next_read_try_again(): void {
+		// Arrange.
+		$this->store->create( $this->draft( 'phone' ), $this->actor );
+		$this->store->forget();
+		$table  = $this->db->table( 'values' );
+		$refuse = static fn( mixed $query ): mixed => is_string( $query ) && str_contains( $query, '`' . $table . '`' ) && str_starts_with( ltrim( $query ), 'SELECT' ) ? 'SELECT * FROM rv_no_such_table' : $query;
+		add_filter( 'query', $refuse );
+		$events = array();
+		try {
+			$this->loggedEvents( fn(): array => $this->store->all(), $events );
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+
+		// Act.
+		$this->store->forget();
+		$all = $this->store->all();
+
+		// Assert.
+		$this->assertSame( array( 'phone' ), array_map( 'strval', array_keys( $all ) ) );
+	}
+
+	// endregion failed reads
+
 	// region atomicity
 
 	/**
 	 * When the history or the values table fails in the middle of a write, nothing should be left behind.
 	 *
-	 * Method under test: {@see ValueStore::create()}, {@see ValueStore::update()}, {@see ValueStore::delete()}
+	 * Method under test: {@see ValueStore::create()}, {@see ValueStore::update()}, {@see ValueStore::delete()}, {@see ValueStore::restoreVersion()}, {@see ValueStore::register()}
 	 *
-	 * @param string $operation create, update or delete.
+	 * @param string $operation create, update, delete, restoreVersion or register.
 	 * @param string $failing   history (fails only the value entry) or values (fails every write to the values table).
 	 */
 	#[DataProvider( 'failures' )]
@@ -775,10 +849,15 @@ final class ValueStoreTest extends IntegrationTestCase {
 		// Arrange.
 		global $wpdb;
 		$this->store->create( $this->draft( 'other' ), $this->actor );
-		if ( 'create' !== $operation ) {
+		if ( ! in_array( $operation, array( 'create', 'register' ), true ) ) {
 			$this->store->create( $this->draft( 'phone', 'one' ), $this->actor );
 		}
-		$version = 'create' === $operation ? 0 : $this->versionOf( 'phone' );
+		$earlier = 0;
+		if ( 'restoreVersion' === $operation ) {
+			$earlier = $this->entryId( 'phone', 'value', 0 );
+			$this->store->update( $this->draft( 'phone', 'two' ), $this->versionOf( 'phone' ), $this->actor );
+		}
+		$version = in_array( $operation, array( 'create', 'register' ), true ) ? 0 : $this->versionOf( 'phone' );
 		$rows    = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY name', $this->db->table( 'values' ) ), ARRAY_A );
 		$entries = $this->rowCount( 'history' );
 		$this->createTriggers( $failing );
@@ -786,9 +865,11 @@ final class ValueStoreTest extends IntegrationTestCase {
 		// Act.
 		try {
 			$outcome = match ( $operation ) {
-				'create' => $this->store->create( $this->draft( 'phone', 'one' ), $this->actor ),
-				'update' => $this->store->update( $this->draft( 'phone', 'two', Type::ShortText, null, 'Changed' ), $version, $this->actor ),
-				default  => $this->store->delete( 'phone', $version, static fn(): array => array(), $this->actor ),
+				'create'         => $this->store->create( $this->draft( 'phone', 'one' ), $this->actor ),
+				'update'         => $this->store->update( $this->draft( 'phone', 'two', Type::ShortText, null, 'Changed' ), $version, $this->actor ),
+				'restoreVersion' => $this->store->restoreVersion( 'phone', $earlier, $version, $this->actor ),
+				'register'       => $this->store->register( new Registration( 'phone', Type::ShortText, '555', Limits::fromArray( Type::ShortText, array() ), 'Phone', 'A phone number.' ), $this->actor ),
+				default          => $this->store->delete( 'phone', $version, static fn(): array => array(), $this->actor ),
 			};
 		} finally {
 			$this->dropTriggers();
@@ -799,6 +880,72 @@ final class ValueStoreTest extends IntegrationTestCase {
 		$this->assertSame( 'not_saved', $this->codeOf( $outcome, 'form' ) );
 		$this->assertSame( $entries, $this->rowCount( 'history' ) );
 		$this->assertSame( $rows, $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY name', $this->db->table( 'values' ) ), ARRAY_A ) );
+	}
+
+	/**
+	 * When the values table fails after a direct change was recorded, recordOutsideChanges should leave no entry and no change to the row.
+	 *
+	 * Method under test: {@see ValueStore::recordOutsideChanges()}
+	 */
+	public function test_a_failed_outside_change_record_leaves_nothing_behind(): void {
+		// Arrange.
+		global $wpdb;
+		$this->store->create( $this->draft( 'phone', 'one' ), $this->actor );
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET value = %s WHERE name = %s', $this->db->table( 'values' ), 'sneaky', 'phone' ) );
+		$this->store->forget();
+		$rows    = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY name', $this->db->table( 'values' ) ), ARRAY_A );
+		$entries = $this->rowCount( 'history' );
+		$this->createTriggers( 'values' );
+
+		// Act.
+		try {
+			$changes = $this->store->recordOutsideChanges( Actor::unknown( Route::Code ) );
+		} finally {
+			$this->dropTriggers();
+		}
+
+		// Assert.
+		$this->assertSame( array(), $changes );
+		$this->assertSame( $entries, $this->rowCount( 'history' ) );
+		$this->assertSame( $rows, $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY name', $this->db->table( 'values' ) ), ARRAY_A ) );
+		$this->assertSame( array(), $this->history->page( new HistoryQuery( types: array( ChangeType::OutsideChange ) ), 10 ) );
+	}
+
+	/**
+	 * When a value has been written by each kind of write, find should give a version that is its newest history entry's ID.
+	 *
+	 * Method under test: {@see ValueStore::find()}
+	 */
+	public function test_the_stored_version_is_the_newest_entry_id_after_every_kind_of_write(): void {
+		// Arrange.
+		$key      = ItemKey::value( 'phone' );
+		$checks   = array();
+		$remember = function ( string $step ) use ( &$checks, $key ): void {
+			$this->store->forget();
+			$checks[ $step ] = array( $this->store->find( 'phone' )?->version, $this->history->latestId( $key ) );
+		};
+
+		// Act.
+		$this->store->create( $this->draft( 'phone', 'one' ), $this->actor );
+		$remember( 'create' );
+		$first = $this->entryId( 'phone', 'value', 0 );
+		$this->store->update( $this->draft( 'phone', 'two', Type::ShortText, null, 'Changed' ), $this->versionOf( 'phone' ), $this->actor );
+		$remember( 'update' );
+		$this->store->restoreVersion( 'phone', $first, $this->versionOf( 'phone' ), $this->actor );
+		$remember( 'restoreVersion' );
+		$this->store->register( new Registration( 'phone', Type::ShortText, '555', Limits::fromArray( Type::ShortText, array() ), 'Phone changed again', 'A phone number.' ), $this->actor );
+		$remember( 'register' );
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET value = %s WHERE name = %s', $this->db->table( 'values' ), 'sneaky', 'phone' ) );
+		$this->store->recordOutsideChanges( Actor::unknown( Route::Code ) );
+		$remember( 'outside change' );
+
+		// Assert.
+		foreach ( $checks as $step => $pair ) {
+			$this->assertGreaterThan( 0, $pair[1], $step );
+			$this->assertSame( $pair[1], $pair[0], "After {$step}, the version is not the newest entry's ID." );
+		}
+		$this->assertCount( 5, $checks );
 	}
 
 	/**
@@ -1013,7 +1160,7 @@ final class ValueStoreTest extends IntegrationTestCase {
 	 */
 	public static function failures(): array {
 		$out = array();
-		foreach ( array( 'create', 'update', 'delete' ) as $operation ) {
+		foreach ( array( 'create', 'update', 'delete', 'restoreVersion', 'register' ) as $operation ) {
 			foreach ( array( 'history', 'values' ) as $failing ) {
 				$out[ "$operation with $failing failing" ] = array( $operation, $failing );
 			}

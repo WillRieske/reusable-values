@@ -219,6 +219,13 @@ final class Db {
 	}
 
 	/**
+	 * Tells whether {@see self::locked()} is running, so that the caller's writes belong to its transaction.
+	 */
+	public function isLocking(): bool {
+		return $this->ownsTransaction;
+	}
+
+	/**
 	 * Tells whether other code has a transaction open on this connection, or switched autocommit off.
 	 */
 	public function isBusy(): bool {
