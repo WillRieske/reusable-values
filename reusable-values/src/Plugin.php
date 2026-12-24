@@ -24,6 +24,7 @@ use ReusableValues\Store\Db;
 use ReusableValues\Store\History;
 use ReusableValues\Store\Schema;
 use ReusableValues\Store\ValueStore;
+use ReusableValues\Usage\UsageSearch;
 use ReusableValues\WooCommerce\CatchUp;
 use ReusableValues\WooCommerce\CouponShortcode;
 use ReusableValues\WooCommerce\PriceShortcode;
@@ -76,12 +77,28 @@ final class Plugin {
 	private static ?CatchUp $catchUp = null;
 
 	/**
+	 * The search for where a value is used, built once by {@see self::boot()}.
+	 *
+	 * @var UsageSearch|null
+	 */
+	private static ?UsageSearch $usage = null;
+
+	/**
 	 * Gives the value store.
 	 *
 	 * @throws \LogicException When the plugin has not started.
 	 */
 	public static function store(): ValueStore {
 		return self::$store ?? throw new \LogicException( 'The plugin has not started.' );
+	}
+
+	/**
+	 * Gives the search for where a value is used.
+	 *
+	 * @throws \LogicException When the plugin has not started.
+	 */
+	public static function usage(): UsageSearch {
+		return self::$usage ?? throw new \LogicException( 'The plugin has not started.' );
 	}
 
 	/**
@@ -131,6 +148,7 @@ final class Plugin {
 		$history     = new History( $db, $change_log );
 		$validator   = new Validator( new WpHtmlCleaner() );
 		self::$store = new ValueStore( $db, $history, $schema, $validator );
+		self::$usage = new UsageSearch( self::$store, $db, $wpdb );
 		$detector    = new RouteDetector();
 		$detector->register();
 
