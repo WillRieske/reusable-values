@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace ReusableValues\Tests\Integration\Shortcode;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Route;
 use ReusableValues\Core\Type;
@@ -533,6 +534,27 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	 */
 	#[DataProvider( 'places' )]
 	public function test_the_shortcode_works_where_wordpress_runs_shortcodes( string $filter ): void {
+		$this->assertShortcodeRunsInFilter( $filter );
+	}
+
+	/**
+	 * When the shortcode stands in a product's short description, it should show the value.
+	 *
+	 * WooCommerce is what attaches the content filters to that hook, so this needs it active.
+	 *
+	 * Method under test: {@see ValueShortcode::handle()}
+	 */
+	#[Group( 'woocommerce' )]
+	public function test_the_shortcode_works_in_a_product_short_description(): void {
+		$this->assertShortcodeRunsInFilter( 'woocommerce_short_description' );
+	}
+
+	/**
+	 * Checks that a filter turns the shortcode into the value.
+	 *
+	 * @param non-empty-string $filter The WordPress filter that prepares that content.
+	 */
+	private function assertShortcodeRunsInFilter( string $filter ): void {
 		// Arrange.
 		$this->save( 'prep-hours', Type::WholeNumber, '10' );
 
@@ -552,10 +574,9 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	 */
 	public static function places(): array {
 		return array(
-			'post content'         => array( 'the_content' ),
-			'a text widget'        => array( 'widget_text_content' ),
-			'a block widget'       => array( 'widget_block_content' ),
-			'a product short text' => array( 'woocommerce_short_description' ),
+			'post content'   => array( 'the_content' ),
+			'a text widget'  => array( 'widget_text_content' ),
+			'a block widget' => array( 'widget_block_content' ),
 		);
 	}
 

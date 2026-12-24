@@ -15,8 +15,10 @@
  * `transaction-rollback <id> <price>`, `meta-edit <id> <price>`, `many <price> <id>...`, `to-variable <id>`.
  *
  * Environment: LOG_FILE (where the plugin's log lines go), BREAK=history_insert (makes inserts into the
- * history fail), plus START_FILE and PAUSE_BEFORE_FINISH from `_common.php`. At the end it prints
- * `acted_after`, `lock_wait` and `announced` lines.
+ * history fail), BREAK=missing_table (drops the history table first), BREAK=slow_history (makes each insert
+ * into the history take 100 ms once the request is ending), plus START_FILE and PAUSE_BEFORE_FINISH from
+ * `_common.php`. At the end it prints `acted_after`, `lock_wait`, `announced`, `ended_after` (when the request's
+ * own work ended) and `finish_took` (how long the recorder took) lines.
  *
  * @package ReusableValues
  */
@@ -42,6 +44,19 @@ if ( 'history_insert' === getenv( 'BREAK' ) ) {
 		static function ( $query ) use ( $wpdb ) {
 			if ( 0 === strpos( ltrim( (string) $query ), 'INSERT INTO `' . $wpdb->prefix . 'reusable_values_history`' ) ) {
 				return 'INSERT INTO `no_such_table_for_the_test` (a) VALUES (1)';
+			}
+			return $query;
+		}
+	);
+}
+
+if ( 'slow_history' === getenv( 'BREAK' ) ) {
+	// Only at the end of the request, so the work the recorder does there takes long while no lock is held by anyone.
+	add_filter(
+		'query',
+		static function ( $query ) use ( $wpdb ) {
+			if ( did_action( 'shutdown' ) > 0 && 0 === strpos( ltrim( (string) $query ), 'INSERT INTO `' . $wpdb->prefix . 'reusable_values_history`' ) ) {
+				usleep( 100000 );
 			}
 			return $query;
 		}

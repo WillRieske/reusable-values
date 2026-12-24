@@ -40,9 +40,14 @@ final class Recorder {
 	public const GONE = 'deleted';
 
 	/**
-	 * How long, in seconds, the end of a request waits for locks in all.
+	 * How long, in seconds, the end of a request waits for locks in all. Time spent recording does not count.
 	 */
 	private const BUDGET = 3;
+
+	/**
+	 * Waits shorter than this many seconds are the cost of taking a free lock, and do not count against the budget.
+	 */
+	private const FREE_LOCK = 0.05;
 
 	/**
 	 * The properties of a product that the history records.
@@ -167,7 +172,7 @@ final class Recorder {
 	}
 
 	/**
-	 * Records every item this request saved. It waits for locks for three seconds in all, and what it cannot reach is left to the catch-up check.
+	 * Records every item this request saved. It waits for locks for three seconds in all, however long the recording takes, and what it cannot reach is left to the catch-up check.
 	 */
 	public function finish(): void {
 		try {
@@ -176,11 +181,10 @@ final class Recorder {
 			if ( array() === $pending || ! $this->isReady() ) {
 				return;
 			}
-			$started = microtime( true );
-			$tried   = 0;
+			$waited = 0.0;
+			$tried  = 0;
 			foreach ( $pending as $text => $note ) {
-				$spent = microtime( true ) - $started;
-				if ( $spent >= self::BUDGET ) {
+				if ( $waited >= self::BUDGET ) {
 					Log::event(
 						'recorder_skipped',
 						array(
@@ -191,11 +195,21 @@ final class Recorder {
 					return;
 				}
 				++$tried;
-				$done = $this->db->locked(
+				$asked   = microtime( true );
+				$working = null;
+				$done    = $this->db->locked(
 					array( $note[0] ),
-					fn(): bool => $this->record( $note[0], $note[1], $note[2] ),
-					max( 1, (int) ceil( self::BUDGET - $spent ) )
+					function () use ( $note, &$working ): bool {
+						$working = microtime( true );
+						return $this->record( $note[0], $note[1], $note[2] );
+					},
+					max( 1, (int) ceil( self::BUDGET - $waited ) )
 				);
+				// Only time spent waiting for the lock counts. The work itself, and the few milliseconds of taking a free lock, do not.
+				$wait = ( $working ?? microtime( true ) ) - $asked;
+				if ( $wait >= self::FREE_LOCK ) {
+					$waited += $wait;
+				}
 				if ( null === $done ) {
 					Log::event(
 						'recorder_skipped',

@@ -130,6 +130,31 @@ final class RecorderTest extends WooCommerceTestCase {
 		);
 	}
 
+	/**
+	 * When the edit screen sets a sale price and a sale window, the recorder should write the price and both dates with their old and new values.
+	 *
+	 * Method under test: {@see Recorder::register()}
+	 */
+	public function test_a_sale_price_and_its_dates_are_recorded(): void {
+		// Arrange.
+		$id   = $this->makeProduct();
+		$user = $this->asManager();
+
+		// Act.
+		$this->act( 'product-edit-sale', 'admin', $user, array( (string) $id ) );
+
+		// Assert.
+		$price = $this->fieldEntries( 'product', $id, 'sale_price' );
+		$this->assertSame( '8', $price[ count( $price ) - 1 ]->newValue );
+		$this->assertContains( $price[ count( $price ) - 1 ]->oldValue, array( null, '' ) );
+		foreach ( array( 'sale_start', 'sale_end' ) as $field ) {
+			$dates = $this->fieldEntries( 'product', $id, $field );
+			$last  = $dates[ count( $dates ) - 1 ];
+			$this->assertNotNull( $last->newValue, "{$field} was recorded." );
+			$this->assertContains( $last->oldValue, array( null, '' ) );
+		}
+	}
+
 	// endregion first change
 
 	// region status changes
@@ -509,7 +534,9 @@ final class RecorderTest extends WooCommerceTestCase {
 	 * Method under test: {@see Recorder::register()}
 	 */
 	public function test_a_legacy_expiry_date_is_not_a_false_change(): void {
-		// Arrange.
+		// Arrange. The site is set far from UTC, because WooCommerce reads the date in the site's time zone.
+		$zone = get_option( 'timezone_string' );
+		update_option( 'timezone_string', 'America/New_York' );
 		$id = wp_insert_post(
 			array(
 				'post_type'   => 'shop_coupon',
@@ -524,12 +551,16 @@ final class RecorderTest extends WooCommerceTestCase {
 		$this->asManager();
 
 		// Act.
-		$this->act( 'coupon-touch-expiry', 'none', get_current_user_id(), array( (string) $id ) );
+		try {
+			$this->act( 'coupon-touch-expiry', 'none', get_current_user_id(), array( (string) $id ) );
+		} finally {
+			update_option( 'timezone_string', $zone );
+		}
 
-		// Assert.
+		// Assert. Local midnight in New York is 04:00 UTC in June.
 		$expires = $this->fieldEntries( 'coupon', $id, 'expires' );
 		$this->assertCount( 1, $expires );
-		$this->assertSame( (string) gmmktime( 0, 0, 0, 6, 15, 2030 ), $expires[0]->newValue );
+		$this->assertSame( (string) gmmktime( 4, 0, 0, 6, 15, 2030 ), $expires[0]->newValue );
 		$this->assertNotNull( $this->storedMeta( $id, 'date_expires' ), 'The save wrote the new meta row.' );
 		foreach ( $this->entriesOf( 'coupon', $id ) as $entry ) {
 			$this->assertSame( ChangeType::WooCommerceBaseline, $entry->type );

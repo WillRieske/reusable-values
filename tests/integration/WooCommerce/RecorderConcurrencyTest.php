@@ -141,6 +141,34 @@ final class RecorderConcurrencyTest extends WooCommerceTestCase {
 	}
 
 	/**
+	 * When 40 unlocked items take more than three seconds to record, finish should record all of them and log no time budget line.
+	 *
+	 * Method under test: {@see Recorder::finish()}
+	 */
+	public function test_unlocked_work_longer_than_the_budget_is_not_cut_short(): void {
+		// Arrange.
+		$user = $this->asManager();
+		$ids  = array();
+		for ( $i = 0; $i < 40; $i++ ) {
+			$ids[] = (string) $this->makeProduct();
+		}
+
+		// Act. Each history insert at the end takes 100 ms, so the recording takes far longer than three seconds.
+		$result = $this->act( 'many', 'none', $user, array_merge( array( '20' ), $ids ), array( 'BREAK' => 'slow_history' ) );
+
+		// Assert.
+		$this->assertGreaterThan( 3.5, (float) $result['finish_took'] );
+		foreach ( $this->logged() as $line ) {
+			$this->assertNotSame( 'time_budget', $line['reason'] ?? null );
+		}
+		foreach ( $ids as $id ) {
+			$entries = $this->fieldEntries( 'product', (int) $id, 'regular_price' );
+			$this->assertCount( 2, $entries, "Product {$id} was recorded." );
+			$this->assertSame( '20', $entries[1]->newValue );
+		}
+	}
+
+	/**
 	 * Starts a save that waits for the start signal, locks the item from another process, then lets the save go.
 	 *
 	 * @param int   $user    The user who saves.

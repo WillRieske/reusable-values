@@ -148,16 +148,22 @@ final class WooCommerceSourceTest extends WooCommerceTestCase {
 	 * Method under test: {@see WooCommerceSource::read()}
 	 */
 	public function test_a_legacy_expiry_date_is_converted_to_a_timestamp(): void {
-		// Arrange.
+		// Arrange. The site is set far from UTC, because WooCommerce reads the date in the site's time zone.
 		$id = $this->makeCoupon();
 		update_post_meta( $id, 'expiry_date', '2030-06-15' );
 		delete_post_meta( $id, 'date_expires' );
 
 		// Act.
-		$read = $this->source->read( array( new ItemKey( 'coupon', (string) $id ) ) );
+		$zone = get_option( 'timezone_string' );
+		update_option( 'timezone_string', 'America/New_York' );
+		try {
+			$read = $this->source->read( array( new ItemKey( 'coupon', (string) $id ) ) );
+		} finally {
+			update_option( 'timezone_string', $zone );
+		}
 
-		// Assert.
-		$this->assertSame( (string) gmmktime( 0, 0, 0, 6, 15, 2030 ), $read[ 'coupon:' . $id ]['expires'] );
+		// Assert. Local midnight in New York is 04:00 UTC in June.
+		$this->assertSame( (string) gmmktime( 4, 0, 0, 6, 15, 2030 ), $read[ 'coupon:' . $id ]['expires'] );
 	}
 
 	/**

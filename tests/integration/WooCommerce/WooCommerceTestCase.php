@@ -323,11 +323,4 @@ abstract class WooCommerceTestCase extends IntegrationTestCase {
 
 		return $lines;
 	}
-
-	/**
-	 * Gives the log file's path, for tests that start the scripts themselves.
-	 */
-	protected function logFile(): string {
-		return $this->log_file;
-	}
 }
