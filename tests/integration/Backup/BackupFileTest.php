@@ -151,7 +151,8 @@ final class BackupFileTest extends IntegrationTestCase {
 		// Arrange.
 		$row           = $this->rowOf( 'phone', 'short-text', 'a' );
 		$row['future'] = array( 'anything' );
-		$json          = $this->fileOf( array( $row ), array( 'extra' => true ) );
+		// The unknown key sits before the values, where the plugin writes its own header keys: a file that ends in anything but the history's list is cut short.
+		$json = str_replace( '"values":', '"extra":true,"values":', $this->fileOf( array( $row ) ) );
 
 		// Act.
 		$file = BackupFile::parse( $json );
@@ -198,6 +199,135 @@ final class BackupFileTest extends IntegrationTestCase {
 		$this->assertGreaterThan( 5 * 1024 * 1024, strlen( $json ) );
 		$this->assertInstanceOf( BackupFile::class, $file );
 		$this->assertCount( 1, $file->rows );
+	}
+
+	/**
+	 * When a file of the biggest size has a long history, parse should read its values under a 256 MB memory limit, because it decodes only the part before the store's entries.
+	 *
+	 * Method under test: {@see BackupFile::parse()}
+	 */
+	public function test_a_file_near_the_size_limit_with_a_long_history_is_read_in_little_memory(): void {
+		// Arrange & Act.
+		$lines = explode( "\n", $this->runWp( 'parse-big-backup.php', array( 'marker', '137000' ), array(), '256M' ) );
+
+		// Assert.
+		$this->assertSame( 'parsed 1', $lines[1], implode( "\n", $lines ) );
+		$size = (int) substr( $lines[2], 5 );
+		$this->assertGreaterThan( 32000000, $size );
+		$this->assertLessThanOrEqual( BackupFile::MAX_BYTES, $size );
+	}
+
+	/**
+	 * When a file was reformatted by hand, so that it has no marker between the values and the rest, parse should read it whole if the memory is enough.
+	 *
+	 * Method under test: {@see BackupFile::parse()}
+	 */
+	public function test_a_reformatted_file_is_read_whole_when_memory_allows(): void {
+		// Arrange & Act.
+		$lines = explode( "\n", $this->runWp( 'parse-big-backup.php', array( 'spaced', '1000' ), array(), '256M' ) );
+
+		// Assert.
+		$this->assertSame( 'parsed 1', $lines[1], implode( "\n", $lines ) );
+	}
+
+	/**
+	 * When a file was reformatted by hand and is too big to decode in the memory left, parse should refuse it with a message, and not run out of memory.
+	 *
+	 * Method under test: {@see BackupFile::parse()}
+	 */
+	public function test_a_reformatted_file_too_big_for_the_memory_is_refused(): void {
+		// Arrange & Act.
+		$lines = explode( "\n", $this->runWp( 'parse-big-backup.php', array( 'spaced', '95000' ), array(), '256M' ) );
+
+		// Assert.
+		$this->assertSame( 'refused backup_low_memory', $lines[1], implode( "\n", $lines ) );
+	}
+
+	/**
+	 * When a file has the marker but does not end the way the plugin ends its files, parse should refuse it as cut short.
+	 *
+	 * Method under test: {@see BackupFile::parse()}
+	 *
+	 * @param string $cut How the file ends.
+	 */
+	#[DataProvider( 'provide_cut_files' )]
+	public function test_a_file_cut_short_is_refused_with_its_own_message( string $cut ): void {
+		// Arrange.
+		$whole = $this->fileOf( array( $this->rowOf( 'phone', 'short-text', 'a' ) ), array( 'history' => array( array( 'id' => 1 ), array( 'id' => 2 ) ) ) );
+		$json  = substr( $whole, 0, (int) strpos( $whole, '"history"' ) ) . $cut;
+
+		// Act.
+		$result = BackupFile::parse( $json );
+
+		// Assert.
+		$this->assertSame( 'backup_cut_short', $result );
+	}
+
+	/**
+	 * Gives the ends of files that stop before the plugin's last two characters.
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public static function provide_cut_files(): array {
+		return array(
+			'after the marker of the history' => array( '"history":[{"id":1},{"id":' ),
+			'at the end of the history list'  => array( '"history":[{"id":1},{"id":2}]' ),
+			'with the braces missing'         => array( '"history":[' ),
+			'with nothing after the list'     => array( '' ),
+		);
+	}
+
+	/**
+	 * When the text of a value holds the marker, parse should still keep the value whole, because inside a JSON text a quote is written with a backslash.
+	 *
+	 * Method under test: {@see BackupFile::parse()}
+	 */
+	public function test_a_value_that_holds_the_marker_text_is_kept_whole(): void {
+		// Arrange.
+		$text = 'before ],"woocommerce":[ after';
+		$json = $this->fileOf( array( $this->rowOf( 'phone', 'long-text', $text ), $this->rowOf( 'second', 'short-text', 'b' ) ) );
+
+		// Act.
+		$file = BackupFile::parse( $json );
+
+		// Assert.
+		$this->assertInstanceOf( BackupFile::class, $file );
+		$this->assertCount( 2, $file->rows );
+		$this->assertSame( $text, $file->rows[0]['value'] );
+	}
+
+	/**
+	 * When the part after the values is damaged but the file ends the right way, parse should still read the values, because a restore never reads the rest.
+	 *
+	 * Method under test: {@see BackupFile::parse()}
+	 */
+	public function test_it_does_not_read_the_part_a_restore_never_uses(): void {
+		// Arrange.
+		$whole = $this->fileOf( array( $this->rowOf( 'phone', 'short-text', 'a' ) ) );
+		$json  = substr( $whole, 0, (int) strpos( $whole, '"woocommerce"' ) ) . '"woocommerce":[not json at all],"history":[{{]}';
+
+		// Act.
+		$file = BackupFile::parse( $json );
+
+		// Assert.
+		$this->assertInstanceOf( BackupFile::class, $file );
+		$this->assertCount( 1, $file->rows );
+	}
+
+	/**
+	 * When the file ends with a line break after the last brace, parse should still accept it.
+	 *
+	 * Method under test: {@see BackupFile::parse()}
+	 */
+	public function test_a_line_break_after_the_end_is_accepted(): void {
+		// Arrange.
+		$json = $this->fileOf( array( $this->rowOf( 'phone', 'short-text', 'a' ) ) ) . "\n";
+
+		// Act.
+		$file = BackupFile::parse( $json );
+
+		// Assert.
+		$this->assertInstanceOf( BackupFile::class, $file );
 	}
 
 	/**

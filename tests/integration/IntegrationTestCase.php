@@ -123,9 +123,10 @@ abstract class IntegrationTestCase extends TestCase {
 	 * @param string                $script The file name inside tests/integration/scripts.
 	 * @param list<string>          $args   Arguments the script reads from `$args`.
 	 * @param array<string, string> $env    Environment values added to this process's own.
+	 * @param string                $memory PHP's memory limit for the process. WordPress takes its own maximum from it, so a script that must live under 256M gives that here.
 	 */
-	protected function runWp( string $script, array $args = array(), array $env = array() ): string {
-		return $this->finishWp( $this->startWp( $script, $args, $env ) );
+	protected function runWp( string $script, array $args = array(), array $env = array(), string $memory = '512M' ): string {
+		return $this->finishWp( $this->startWp( $script, $args, $env, $memory ) );
 	}
 
 	/**
@@ -138,11 +139,12 @@ abstract class IntegrationTestCase extends TestCase {
 	 * @param string                $script The file name inside tests/integration/scripts.
 	 * @param list<string>          $args   Arguments the script reads from `$args`.
 	 * @param array<string, string> $env    Environment values added to this process's own.
+	 * @param string                $memory PHP's memory limit for the process.
 	 * @return array{process: resource, pipes: array<int, resource>, state: ScriptState}
 	 */
-	protected function startWp( string $script, array $args = array(), array $env = array() ): array {
+	protected function startWp( string $script, array $args = array(), array $env = array(), string $memory = '512M' ): array {
 		$command = array_merge(
-			array( 'php', '-d', 'memory_limit=512M', '/usr/local/bin/wp', '--allow-root', '--path=/var/www/html', 'eval-file', '/app/tests/integration/scripts/' . $script ),
+			array( 'php', '-d', 'memory_limit=' . $memory, '/usr/local/bin/wp', '--allow-root', '--path=/var/www/html', 'eval-file', '/app/tests/integration/scripts/' . $script ),
 			$args
 		);
 

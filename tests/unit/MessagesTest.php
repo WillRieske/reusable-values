@@ -66,6 +66,8 @@ final class MessagesTest extends TestCase {
 		'backup_wrong_types',
 		'backup_duplicate',
 		'backup_too_big',
+		'backup_cut_short',
+		'backup_low_memory',
 		'backup_expired',
 		'backup_changed',
 		'upload_none',

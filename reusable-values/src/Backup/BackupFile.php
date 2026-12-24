@@ -26,6 +26,18 @@ final class BackupFile {
 	public const MAX_BYTES = 33554432;
 
 	/**
+	 * What separates the values from the rest in a file this plugin wrote: the exporter writes the values first and the store's entries after them.
+	 *
+	 * It cannot occur inside a JSON text, because a quote inside a text is written with a backslash.
+	 */
+	private const MARKER = '],"woocommerce":[';
+
+	/**
+	 * How many times the text's size PHP's memory may need to decode it as arrays. A long history, which has many short texts, is the worst case: about 20.
+	 */
+	private const MEMORY_FACTOR = 20;
+
+	/**
 	 * The name the file gives its format.
 	 */
 	public const FORMAT = 'reusable-values-backup';
@@ -61,9 +73,9 @@ final class BackupFile {
 			return 'backup_too_big';
 		}
 		wp_raise_memory_limit( 'admin' );
-		$data = json_decode( $json, true );
-		if ( ! is_array( $data ) ) {
-			return 'backup_not_json';
+		$data = self::decode( $json );
+		if ( is_string( $data ) ) {
+			return $data;
 		}
 		foreach ( array( 'format', 'format_version', 'values' ) as $key ) {
 			if ( ! array_key_exists( $key, $data ) ) {
@@ -101,6 +113,43 @@ final class BackupFile {
 		}
 
 		return new self( $rows );
+	}
+
+	/**
+	 * Decodes the part of the file that a restore reads.
+	 *
+	 * A file with the marker is decoded only up to it, closed with the end of the object, after a check that the whole file ends the way the plugin ends it. A file without the marker, which someone
+	 * reformatted or edited, is decoded whole when enough memory is left.
+	 *
+	 * @param string $json The file's text.
+	 * @return array<mixed>|string The decoded top level, or the code of the message that says why the file is refused.
+	 */
+	private static function decode( string $json ): array|string {
+		$marker = strpos( $json, self::MARKER );
+		if ( false !== $marker ) {
+			if ( ! str_ends_with( rtrim( substr( $json, -8 ) ), ']}' ) ) {
+				return 'backup_cut_short';
+			}
+			$json  = substr( $json, 0, $marker + 1 );
+			$json .= '}';
+		}
+		if ( ! self::fitsInMemory( strlen( $json ) ) ) {
+			return 'backup_low_memory';
+		}
+		$data = json_decode( $json, true );
+
+		return is_array( $data ) ? $data : 'backup_not_json';
+	}
+
+	/**
+	 * Tells whether PHP has the memory to decode a text of this size, so that a file never ends the request with a fatal error.
+	 *
+	 * @param int $bytes The text's size.
+	 */
+	private static function fitsInMemory( int $bytes ): bool {
+		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
+
+		return $limit <= 0 || $bytes * self::MEMORY_FACTOR <= $limit - memory_get_usage();
 	}
 
 	/**
