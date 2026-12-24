@@ -72,7 +72,7 @@ values, connections to other shortcode or audit-log plugins, and scheduled jobs.
 | Type | Accepts | Limits |
 |---|---|---|
 | Whole number | An optional minus sign and digits. No decimals, separators or words. | Minimum, maximum |
-| Number range | Two whole numbers, the first lower than the second. Shown as `8–10`. | Minimum, maximum |
+| Number range | Two whole numbers, the first no higher than the second. Shown as `8–10`, or as `10` when both are the same. | Minimum, maximum |
 | Short text | One line of plain text. | Maximum length (default 200) |
 | Formatted text | Paragraphs, line breaks, bold, italic, links, lists, and other reusable values. | Maximum length (default 10,000) |
 | Email | One valid email address. | None |
@@ -122,7 +122,8 @@ save is refused and the form shows the newer value.
 ### Where a value is used
 
 The edit screen lists the published, draft, private and scheduled content that contains the value's
-shortcode, and the values that include it. The search starts when the screen is opened and fills in when it finishes, so a large site
+shortcode, and the values that include it. It reads the name inside each shortcode it finds, so
+`prep-hours` doesn't match `prep-hours-online`. The search starts when the screen is opened and fills in when it finishes, so a large site
 doesn't delay editing. Delete stays disabled until then. A value found in use can't be deleted.
 
 ### Deleting a value
@@ -165,18 +166,25 @@ reusable_values_register( 'discount-percent', array(
 $percent = reusable_values_get( 'discount-percent' );
 ```
 
-- Registering creates the value with its default if it doesn't exist, and records that. It never
-  overwrites a stored value. The value is a required value while the registering plugin is active.
+- Plugins register on the action `reusable_values_init`, which runs on every request during
+  WordPress's `init`. Registering at any other time fails with a developer warning.
+- If the value doesn't exist, the next admin page or command-line request creates it with its
+  default and records that. A visitor's request never writes. Until then, reads return the default.
+- Registering never overwrites a stored value. The value is a required value while the registering
+  plugin is active.
 - If a value with that name exists with another type, registration fails with an admin notice, and
   reads return the default.
 - `reusable_values_get()` returns the right PHP type: an integer for a whole number, a two-item
   array for a range, and a string for the rest.
 - If the stored value is missing or breaks its type or limits, the read returns the registered
-  default and logs an error. A name that isn't registered or stored returns null.
+  default and logs an error. Administrators also see a notice naming the value, because the site is
+  then using a different number from the one on the page. A name that isn't registered or stored
+  returns null.
 - A site plugin must also work when this plugin is switched off, by checking that the functions
   exist and using its own default.
-- The action `reusable_values_changed` runs after every recorded change from either source. A site
-  plugin can use it to clear a page cache.
+- The action `reusable_values_changed` runs once at the end of any request that recorded changes
+  from either source, after they are saved, with the list of changes. A site plugin can use it to
+  clear a page cache.
 
 ## History
 
@@ -241,13 +249,16 @@ no price of its own, so its variations are recorded instead. Status shows when a
 published, unpublished, trashed, restored or deleted.
 
 Values are read live from WooCommerce, never from a copy. Each row links to WooCommerce's edit
-screen. There is no edit or restore here: the history shows the old value, and staff change it in
+screen. Coupon rows are labeled with the coupon's code, which only staff can see here. There is no
+edit or restore here: the history shows the old value, and staff change it in
 WooCommerce, which keeps one place in charge of what customers pay.
 
 ### Shortcodes
 
 - `[reusable_product_price id="123"]` shows the current price. `show="regular"` and `show="sale"`
-  show those prices.
+  show those prices. Prices follow the store's currency and tax display settings, with zero cents
+  left out: `$995`, not `$995.00`. A variable product shows its lowest and highest prices. A
+  product with no sale price shows nothing for `show="sale"`.
 - `[reusable_coupon_discount id="456"]` shows the discount, such as `20%` or `$20`. It takes the
   coupon's ID and never outputs its code.
 
@@ -298,8 +309,8 @@ The first check records starting values, so the history begins when the plugin i
   - Each restored value is recorded with the change type `RestoreBackup` and the file's name.
   - The history and WooCommerce values in the file are for reference. They are never imported.
 
-The file contains staff names and coupon details, so the page says to store it privately. It leaves
-out coupon codes.
+The file contains staff names and coupon details, so the page says to store it privately. It
+identifies coupons by ID and leaves out their codes, in the history as well as the current values.
 
 ## The admin page
 
@@ -388,6 +399,10 @@ This plugin contains no site's name, values or rules.
 - **Integration tests** on real WordPress, MariaDB and WooCommerce:
   - a failed history write leaves the value unchanged
   - two people saving the same value
+  - a required value is created by an admin request, never by a visitor's
+  - `reusable_values_changed` runs once per request, after the changes are saved
+  - a stored value outside newly tightened limits gives the default and the notice
+  - the usage search tells apart names that start the same
   - restore, delete and bring back, import preview and all-or-nothing import
   - missing tables and damaged stored values
   - a placeholder price saved and replaced in one request records only the real change
