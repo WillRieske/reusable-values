@@ -11,6 +11,8 @@ declare( strict_types=1 );
 namespace ReusableValues\Tests\Integration;
 
 use PHPUnit\Framework\TestCase;
+use ReusableValues\Store\Db;
+use ReusableValues\Store\Schema;
 use WP_Session_Tokens;
 
 /**
@@ -247,6 +249,23 @@ abstract class IntegrationTestCase extends TestCase {
 	 */
 	protected function exitCodeOf( array $handle ): ?int {
 		return $handle['state']->exit_code;
+	}
+
+	/**
+	 * Kills a started script at once, as a crash would, and closes it.
+	 *
+	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
+	 */
+	protected function killWp( array $handle ): void {
+		$this->kill( $handle );
+	}
+
+	/**
+	 * Creates the plugin's tables when a test or an earlier test's cleanup left them missing.
+	 */
+	protected function installTables(): void {
+		global $wpdb;
+		( new Schema( new Db( $wpdb ) ) )->install();
 	}
 
 	/**
