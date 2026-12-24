@@ -63,7 +63,7 @@ final class Sync {
 	/**
 	 * Gives the code for each registration that was refused or not saved by the last run.
 	 *
-	 * @return array<string,string> Name to code, such as type_differs_from_deleted or not_saved.
+	 * @return array<string,string> Name to code, type_differs_from_deleted, type_fixed (a stored value has another type) or not_saved.
 	 */
 	public function failures(): array {
 		return $this->failures;

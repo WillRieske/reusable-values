@@ -358,11 +358,16 @@ final class ReaderTest extends IntegrationTestCase {
 
 		// Act.
 		$lines = array();
-		$value = $this->capturingLog( fn() => $this->reader->stored( 'prep-hours' ), $lines );
+		ob_start();
+		$value   = $this->capturingLog( fn() => $this->reader->stored( 'prep-hours' ), $lines );
+		$unknown = $this->reader->stored( 'unknown' );
+		$printed = (string) ob_get_clean();
 
 		// Assert.
 		$this->assertSame( '10', $value?->stored );
-		$this->assertNull( $this->reader->stored( 'unknown' ) );
+		$this->assertNull( $unknown );
+		$this->assertSame( '', $printed );
+		$this->assertSame( array(), $this->reader->problems() );
 	}
 
 	/**

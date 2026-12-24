@@ -179,6 +179,24 @@ final class SyncTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * When an administrator calls admin-ajax.php, the plugin should create nothing.
+	 *
+	 * Method under test: {@see Access::isAdminRequest()}
+	 */
+	public function test_an_administrators_admin_ajax_request_creates_nothing(): void {
+		// Arrange.
+		$this->installFixture( array( 'prep-hours' => $this->settings() ) );
+		$admin = $this->makeUser( 'administrator' );
+
+		// Act.
+		$this->get( '/wp-admin/admin-ajax.php?action=nothing', $admin );
+
+		// Assert.
+		$this->assertSame( array(), $this->entries( ChangeType::Register ) );
+		$this->assertNull( $this->store->find( 'prep-hours' ) );
+	}
+
+	/**
 	 * When a command-line request starts, the plugin should create the registered values.
 	 *
 	 * Method under test: {@see Sync::run()}
@@ -327,6 +345,36 @@ final class SyncTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * When a stored value has another type than the registration, run should leave the row alone and report type_fixed.
+	 *
+	 * Method under test: {@see Sync::failures()}
+	 */
+	public function test_a_stored_value_with_another_type_is_reported_as_type_fixed(): void {
+		// Arrange.
+		$text = new Registry( $this->store, new Validator( new WpHtmlCleaner() ) );
+		$this->registerInInit(
+			$text,
+			'prep-hours',
+			array(
+				'type'        => 'short-text',
+				'default'     => 'ten',
+				'label'       => 'Prep hours',
+				'description' => 'How long the work takes.',
+			)
+		);
+		( new Sync( $this->store, $text ) )->run( $this->actor );
+		$before = $this->store->find( 'prep-hours' );
+		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+
+		// Act.
+		$this->sync->run( $this->actor );
+
+		// Assert.
+		$this->assertSame( array( 'prep-hours' => 'type_fixed' ), $this->sync->failures() );
+		$this->assertEquals( $before, $this->store->find( 'prep-hours' ) );
+	}
+
+	/**
 	 * When the write fails because the tables are gone, run should keep not_saved for the name.
 	 *
 	 * Method under test: {@see Sync::failures()}
@@ -364,6 +412,7 @@ final class SyncTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertStringContainsString( "seen 20\n", $output, $this->errorsOf( $handle ) );
+		$this->assertSame( 1, substr_count( $output, 'seen ' ), 'The action should fire once.' );
 	}
 
 	// endregion reusable_values_changed
