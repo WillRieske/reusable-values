@@ -199,6 +199,26 @@ final class History {
 	}
 
 	/**
+	 * Gives the last type of every value that has history, also after its deletion, in one query.
+	 *
+	 * @return array<string,string> The type's slug by value name.
+	 */
+	public function lastTypes(): array {
+		$out  = array();
+		$rows = $this->db->rows(
+			"SELECT h.item, COALESCE( h.new_value, h.old_value ) AS type FROM %i h JOIN ( SELECT MAX(id) AS id FROM %i WHERE source = 'value' AND field = 'type' GROUP BY item ) m ON m.id = h.id",
+			$this->db->table( 'history' ),
+			$this->db->table( 'history' )
+		);
+		foreach ( $rows as $row ) {
+			if ( is_string( $row['type'] ) ) {
+				$out[ strval( $row['item'] ) ] = $row['type'];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Gives the ID of the newest entry of a source, or 0.
 	 *
 	 * @param string $source value, product, variation or coupon.

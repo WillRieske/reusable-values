@@ -60,6 +60,13 @@ final class ValueStore {
 	private bool $readFailed = false;
 
 	/**
+	 * The last type of every value that has history, read at the first need in this request. {@see self::forget()} drops it.
+	 *
+	 * @var array<string,string>|null
+	 */
+	private ?array $lastTypes = null;
+
+	/**
 	 * The registrations of the required values, by name.
 	 *
 	 * @var array<string,Registration>
@@ -110,6 +117,31 @@ final class ValueStore {
 	}
 
 	/**
+	 * Gives the type of a value for showing its history: the type it has, or for a deleted value the last type its history records.
+	 *
+	 * The values and the history are each read once, so a long list of rows costs at most two queries. A type never changes after a value is created.
+	 *
+	 * @param string $name The value's name.
+	 * @return Type|null Null for a name with neither a row nor a type in its history.
+	 */
+	public function typeOf( string $name ): ?Type {
+		$stored = $this->all()[ $name ] ?? null;
+		if ( null !== $stored ) {
+			return $stored->typeOrNull();
+		}
+		if ( null === $this->lastTypes ) {
+			try {
+				$this->lastTypes = $this->schema->isReady() ? $this->history->lastTypes() : array();
+			} catch ( DbError $e ) {
+				$this->lastTypes = array();
+				Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
+			}
+		}
+
+		return Type::tryFrom( $this->lastTypes[ $name ] ?? '' );
+	}
+
+	/**
 	 * Gives every value, keyed and sorted by name. The copy is kept until {@see self::forget()} or the next write.
 	 *
 	 * @return array<string,StoredValue> Empty when the tables are not ready.
@@ -156,6 +188,7 @@ final class ValueStore {
 	 * Drops the request's copy of {@see self::all()}, and forgets that a read failed, so that the next read asks the database again.
 	 */
 	public function forget(): void {
+		$this->lastTypes  = null;
 		$this->all        = null;
 		$this->readFailed = false;
 	}

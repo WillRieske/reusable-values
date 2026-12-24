@@ -500,6 +500,39 @@ final class HistoryTest extends IntegrationTestCase {
 
 	// endregion lastType
 
+	// region lastTypes
+
+	/**
+	 * When values are live, deleted or of another source, lastTypes should give each value's last type, and nothing for a product.
+	 *
+	 * Method under test: {@see History::lastTypes()}
+	 */
+	public function test_last_types(): void {
+		// Arrange.
+		$actor = Actor::system( Route::Code );
+		$live  = ItemKey::value( 'live' );
+		$gone  = ItemKey::value( 'gone' );
+		$this->save( $live, array( 'type' => array( null, 'text' ) ), ChangeType::Create, $actor );
+		$this->save( $live, array( 'type' => array( 'text', 'whole-number' ) ), ChangeType::Edit, $actor );
+		$this->save( $gone, array( 'type' => array( null, 'price' ) ), ChangeType::Create, $actor );
+		$this->save( $gone, array( 'type' => array( 'price', null ) ), ChangeType::Delete, $actor );
+		$this->save( new ItemKey( 'product', 'live' ), array( 'type' => array( null, 'simple' ) ), ChangeType::Create, $actor );
+
+		// Act.
+		$types = $this->history->lastTypes();
+
+		// Assert.
+		$this->assertSame(
+			array(
+				'live' => 'whole-number',
+				'gone' => 'price',
+			),
+			$types
+		);
+	}
+
+	// endregion lastTypes
+
 	// region existingValueNames
 
 	/**

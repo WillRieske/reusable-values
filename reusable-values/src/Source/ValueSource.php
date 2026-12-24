@@ -167,7 +167,7 @@ final class ValueSource implements Source {
 		if ( 'value' !== $field ) {
 			return $value;
 		}
-		$type = $this->store->find( $key->item )?->typeOrNull();
+		$type = $this->store->typeOf( $key->item );
 		return null === $type ? $value : ValueRenderer::plain( $type, $value );
 	}
 

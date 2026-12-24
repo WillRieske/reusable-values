@@ -143,14 +143,15 @@ final class UsageSearch {
 	 *
 	 * @param string $name The value's name.
 	 * @return list<UsageHit>
+	 * @throws \ReusableValues\Store\DbError When the values cannot be read: a list without them would let a deletion pass.
 	 */
 	private function inValues( string $name ): array {
 		$hits = array();
-		foreach ( $this->store->all() as $other => $stored ) {
+		foreach ( $this->store->readAllOrFail() as $other => $stored ) {
 			if ( strval( $other ) === $name || Type::FormattedText->value !== $stored->type || ! $this->uses( $name, $stored->value ) ) {
 				continue;
 			}
-			$hits[] = new UsageHit( 'value', '' === $stored->label ? strval( $other ) : $this->plain( $stored->label ), __( 'Formatted value', 'reusable-values' ), null, strval( $other ) );
+			$hits[] = new UsageHit( 'value', '' === $stored->label ? strval( $other ) : $stored->label, __( 'Formatted value', 'reusable-values' ), null, strval( $other ) );
 		}
 		return $hits;
 	}

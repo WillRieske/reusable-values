@@ -18,6 +18,7 @@ use ReusableValues\Core\Type;
 use ReusableValues\Core\Validator;
 use ReusableValues\Store\Actor;
 use ReusableValues\Store\Db;
+use ReusableValues\Store\DbError;
 use ReusableValues\Store\Draft;
 use ReusableValues\Store\History;
 use ReusableValues\Store\Schema;
@@ -507,6 +508,49 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$this->assertSame( 'value', $hits[0]->kind );
 		$this->assertSame( 'Intro', $hits[0]->title );
 		$this->assertSame( 'intro', $hits[0]->valueName, 'The edit link needs the name, which the label does not give.' );
+	}
+
+	/**
+	 * When the values table cannot be read, find should fail, not give a list without the formatted values that include the value.
+	 *
+	 * Method under test: {@see UsageSearch::find()}
+	 */
+	public function test_it_fails_when_the_other_values_cannot_be_read(): void {
+		// Arrange.
+		$this->create( 'intro', Type::FormattedText, '<p>Takes [reusable_value name="prep-hours"].</p>', 'Intro' );
+		$this->store->forget();
+		$table  = ( new Db( $GLOBALS['wpdb'] ) )->table( 'values' );
+		$refuse = static function ( mixed $query ) use ( $table ): mixed {
+			if ( is_string( $query ) && 1 === preg_match( '/^\s*SELECT .* FROM `' . preg_quote( $table, '/' ) . '`/s', $query ) ) {
+				return 'SELECT * FROM rv_no_such_table';
+			}
+			return $query;
+		};
+		add_filter( 'query', $refuse );
+
+		// Act & Assert.
+		try {
+			$this->expectException( DbError::class );
+			$this->search->find( 'prep-hours' );
+		} finally {
+			remove_filter( 'query', $refuse );
+		}
+	}
+
+	/**
+	 * When a formatted value that includes the value has a label with entity-like text, find should give the label as typed.
+	 *
+	 * Method under test: {@see UsageSearch::find()}
+	 */
+	public function test_it_gives_a_value_label_as_typed(): void {
+		// Arrange.
+		$this->create( 'intro', Type::FormattedText, '<p>Takes [reusable_value name="prep-hours"].</p>', 'Tom &amp; Jo' );
+
+		// Act.
+		$hits = $this->search->find( 'prep-hours' );
+
+		// Assert.
+		$this->assertSame( 'Tom &amp; Jo', $hits[0]->title );
 	}
 
 	/**

@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace ReusableValues\Tests\Integration\Source;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReusableValues\ChangeLog;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Route;
@@ -104,6 +105,66 @@ final class ValueSourceTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * When items are listed with a search, items should keep the values whose name or label holds the text, ignoring case, and a number should match only the place in the list.
+	 *
+	 * Method under test: {@see ValueSource::items()}
+	 *
+	 * @param string       $search   The search text.
+	 * @param list<string> $expected The names found, in order.
+	 */
+	#[DataProvider( 'provide_searches' )]
+	public function test_items_can_be_searched( string $search, array $expected ): void {
+		// Arrange.
+		$this->create( 'sale', Type::ShortText, '1', '50% off the Special line' );
+
+		// Act.
+		$items = $this->source->items( 0, 10, $search );
+
+		// Assert.
+		$this->assertSame( $expected, array_map( static fn( $item ): string => $item->key->item, $items ) );
+	}
+
+	/**
+	 * Gives searches and the names they find. The values are amount, phone, price-range and sale, in that order.
+	 *
+	 * @return array<string, array{string, list<string>}>
+	 */
+	public static function provide_searches(): array {
+		return array(
+			'part of a name'           => array( 'RANG', array( 'price-range' ) ),
+			'part of a label only'     => array( 'special', array( 'sale' ) ),
+			'a label with a space'     => array( 'price r', array( 'price-range' ) ),
+			'a name and a label'       => array( 'pho', array( 'phone' ) ),
+			'text around the search'   => array( '  phone  ', array( 'phone' ) ),
+			'every match, in order'    => array( 'p', array( 'phone', 'price-range', 'sale' ) ),
+			'a percent sign'           => array( '%', array( 'sale' ) ),
+			'text with a percent sign' => array( '0% o', array( 'sale' ) ),
+			'a number is a place'      => array( '2', array( 'phone' ) ),
+			'a place that is missing'  => array( '9', array() ),
+			'nothing matches'          => array( 'zebra', array() ),
+			'a blank search'           => array( '   ', array( 'amount', 'phone', 'price-range', 'sale' ) ),
+		);
+	}
+
+	/**
+	 * When items are listed with a search and after an ID, items should count places in the whole list, and the limit should apply to the matches.
+	 *
+	 * Method under test: {@see ValueSource::items()}
+	 */
+	public function test_a_search_pages_by_place_and_limits_the_matches(): void {
+		// Arrange.
+		$this->create( 'sale', Type::ShortText, '1', 'Sale' );
+
+		// Act.
+		$first = $this->source->items( 0, 1, 'p' );
+		$next  = $this->source->items( $first[0]->id, 1, 'p' );
+
+		// Assert.
+		$this->assertSame( array( 'phone', 'price-range' ), array( $first[0]->key->item, $next[0]->key->item ) );
+		$this->assertSame( array( 2, 3 ), array( $first[0]->id, $next[0]->id ) );
+	}
+
+	/**
 	 * When one item is asked for, item should give it, or null for a missing value or another source.
 	 *
 	 * Method under test: {@see ValueSource::item()}
@@ -176,7 +237,7 @@ final class ValueSourceTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * When a field other than the value, or the value of an unknown name, is shown, display should give the text as it is.
+	 * When a field other than the value, or the value of a name with no history at all, is shown, display should give the text as it is.
 	 *
 	 * Method under test: {@see ValueSource::display()}
 	 */
@@ -184,6 +245,49 @@ final class ValueSourceTest extends IntegrationTestCase {
 		// Arrange & Act & Assert.
 		$this->assertSame( '[8,10]', $this->source->display( ItemKey::value( 'price-range' ), 'label', '[8,10]' ) );
 		$this->assertSame( '[8,10]', $this->source->display( ItemKey::value( 'gone' ), 'value', '[8,10]' ) );
+	}
+
+	/**
+	 * When the value of a deleted value is shown, display should use the type the history says it had last.
+	 *
+	 * Method under test: {@see ValueSource::display()}
+	 */
+	public function test_display_uses_the_last_type_of_a_deleted_value(): void {
+		// Arrange.
+		$this->create( 'notice', Type::FormattedText, '<p>Open <strong>daily</strong></p>', 'Notice' );
+		$this->delete( 'price-range' );
+		$this->delete( 'notice' );
+
+		// Act.
+		$range  = $this->source->display( ItemKey::value( 'price-range' ), 'value', '[8,10]' );
+		$notice = $this->source->display( ItemKey::value( 'notice' ), 'value', '<p>Open <strong>daily</strong></p>' );
+
+		// Assert.
+		$this->assertSame( '8–10', $range );
+		$this->assertSame( 'Open daily', $notice );
+	}
+
+	/**
+	 * When many rows of deleted values are shown, display should read the values and the history for their types once, and not again for each row.
+	 *
+	 * Method under test: {@see ValueSource::display()}
+	 */
+	public function test_display_reads_the_types_once_for_many_rows(): void {
+		// Arrange.
+		global $wpdb;
+		$this->delete( 'price-range' );
+		$this->delete( 'amount' );
+		$this->store->forget();
+		$before = $wpdb->num_queries;
+
+		// Act.
+		for ( $row = 0; $row < 20; ++$row ) {
+			$this->source->display( ItemKey::value( 0 === $row % 2 ? 'price-range' : 'amount' ), 'value', 0 === $row % 2 ? '[8,10]' : '5' );
+		}
+		$queries = $wpdb->num_queries - $before;
+
+		// Assert.
+		$this->assertLessThanOrEqual( 2, $queries );
 	}
 
 	/**
@@ -225,6 +329,18 @@ final class ValueSourceTest extends IntegrationTestCase {
 	}
 
 	// endregion links and permission
+
+	/**
+	 * Deletes a value as the system.
+	 *
+	 * @param string $name The name.
+	 */
+	private function delete( string $name ): void {
+		global $wpdb;
+		$version = ( new History( new Db( $wpdb ), new ChangeLog() ) )->latestId( ItemKey::value( $name ) );
+		$outcome = $this->store->delete( $name, $version, static fn(): array => array(), Actor::system( Route::Cli ) );
+		$this->assertTrue( $outcome->saved );
+	}
 
 	/**
 	 * Creates a value.
