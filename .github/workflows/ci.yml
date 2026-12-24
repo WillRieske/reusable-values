@@ -39,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The Node that ubuntu-latest ships; no setup-node.
-      - run: node --test tests/js/validation.test.js
+      - run: node --test tests/js/validation.test.js tests/js/admin.test.js
 
   lint:
     name: Lint (pre-commit hooks, commit messages)

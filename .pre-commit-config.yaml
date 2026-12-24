@@ -32,8 +32,8 @@ repos:
         types_or: [php, json, xml, yaml]
         pass_filenames: false
       - id: js
-        name: js (validation tests)
-        entry: node --test tests/js/validation.test.js
+        name: js (validation and admin script tests)
+        entry: node --test tests/js/validation.test.js tests/js/admin.test.js
         language: system
         files: ^(tests/(js|examples)|reusable-values/assets)/
         pass_filenames: false

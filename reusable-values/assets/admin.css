@@ -1,0 +1,76 @@
+/* Styles for the Reusable Values admin page. */
+.rv-admin .rv-help-link {
+	margin-left: 1em;
+}
+
+.rv-admin .rv-intro {
+	max-width: 50em;
+}
+
+.rv-admin .rv-search {
+	margin: 1em 0;
+}
+
+.rv-admin .rv-values .column-label .rv-name {
+	color: #50575e;
+}
+
+.rv-admin .rv-tag {
+	display: inline-block;
+	padding: 0 6px;
+	border: 1px solid #50575e;
+	border-radius: 3px;
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.rv-admin .rv-tag-problem {
+	border-color: #b32d2e;
+	color: #b32d2e;
+}
+
+.rv-admin .rv-error {
+	margin: 4px 0 0;
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+.rv-admin .rv-error:empty {
+	display: none;
+}
+
+.rv-admin input[aria-invalid="true"],
+.rv-admin textarea[aria-invalid="true"] {
+	border-color: #b32d2e;
+}
+
+.rv-admin .rv-form fieldset label {
+	margin-right: 0.25em;
+}
+
+.rv-admin .rv-form fieldset input + label {
+	margin-left: 1em;
+}
+
+.rv-admin .rv-stored {
+	margin-top: 8px;
+	padding: 4px 12px;
+	border-left: 4px solid #dba617;
+	background: #fcf9e8;
+}
+
+.rv-admin .rv-usage-section {
+	max-width: 50em;
+	margin-top: 2em;
+}
+
+#rv-delete-dialog {
+	max-width: 36em;
+	padding: 1.5em;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+}
+
+#rv-delete-dialog::backdrop {
+	background: rgba(0, 0, 0, 0.5);
+}

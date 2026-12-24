@@ -11,6 +11,11 @@ namespace ReusableValues;
 
 defined( 'ABSPATH' ) || exit;
 
+use ReusableValues\Admin\Notices;
+use ReusableValues\Admin\Page;
+use ReusableValues\Admin\UsageAjax;
+use ReusableValues\Admin\ValueForm;
+use ReusableValues\Admin\ValuesTab;
 use ReusableValues\Core\Validator;
 use ReusableValues\Registry\Reader;
 use ReusableValues\Registry\Registry;
@@ -84,12 +89,28 @@ final class Plugin {
 	private static ?UsageSearch $usage = null;
 
 	/**
+	 * The admin page, built once by {@see self::boot()}.
+	 *
+	 * @var Page|null
+	 */
+	private static ?Page $page = null;
+
+	/**
 	 * Gives the value store.
 	 *
 	 * @throws \LogicException When the plugin has not started.
 	 */
 	public static function store(): ValueStore {
 		return self::$store ?? throw new \LogicException( 'The plugin has not started.' );
+	}
+
+	/**
+	 * Gives the admin page.
+	 *
+	 * @throws \LogicException When the plugin has not started.
+	 */
+	public static function page(): Page {
+		return self::$page ?? throw new \LogicException( 'The plugin has not started.' );
 	}
 
 	/**
@@ -136,7 +157,7 @@ final class Plugin {
 	}
 
 	/**
-	 * Starts the plugin. Later tasks register the admin page here.
+	 * Starts the plugin. This is the only place that lists the admin page's tabs.
 	 *
 	 * @param string $file The main plugin file, which WordPress needs for its activation hook.
 	 */
@@ -160,6 +181,41 @@ final class Plugin {
 		// Registered whether or not the store software is active, so that a page never shows the raw shortcode text: without the software they follow the unknown-name rule.
 		( new PriceShortcode() )->register();
 		( new CouponShortcode() )->register();
+
+		$reader  = self::$reader;
+		$problem = static function () use ( $reader, $registry ): array {
+			// A problem is found when a value is read, so every value is read once before the notice is made.
+			foreach ( array_unique( array_map( 'strval', array_merge( array_keys( self::store()->all() ), array_keys( $registry->all() ) ) ) ) as $name ) {
+				$reader->stored( $name );
+			}
+			return $reader->problems();
+		};
+
+		$tab        = new ValuesTab( self::$store, $registry, $reader, $history, self::$usage, new ValueForm( self::$store, $registry ), $detector );
+		self::$page = new Page( $tab );
+		self::$page->setup(
+			static function () use ( $schema, $detector ): void {
+				$schema->installIfNeeded();
+				// A change made directly in the database is recorded before the page shows any value.
+				self::store()->recordOutsideChanges( Actor::unknown( $detector->route() ) );
+				self::store()->forget();
+			},
+			static fn(): ?string => $schema->isReady() ? null : __( 'The plugin\'s database tables are missing or are not InnoDB tables, and they could not be created. Look for write_failed in the PHP error log for the reason, and ask your host or developer to check the database user\'s permissions.', 'reusable-values' )
+		);
+		self::$page->register();
+		$usage = self::$usage;
+		( new UsageAjax( static fn( string $name ): array => $usage->find( $name ) ) )->register();
+		( new Notices(
+			$problem,
+			array( $sync, 'failures' ),
+			$history,
+			static function (): bool {
+				if ( null === self::$catchUp || null !== self::$catchUp->finishedAt() || null === self::$sources ) {
+					return false;
+				}
+				return self::$sources->owning( 'product' )?->isVisible() ?? false;
+			}
+		) )->register();
 
 		register_activation_hook(
 			$file,
@@ -202,8 +258,7 @@ final class Plugin {
 		add_action(
 			'plugins_loaded',
 			static function () use ( $db, $schema, $history, $detector, $wpdb ): void {
-				// Task 11 gives the value source the admin page's address.
-				$list = array( new ValueSource( self::store(), static fn(): ?string => null ) );
+				$list = array( new ValueSource( self::store(), static fn( string $name ): string => Page::url( array( 'edit' => $name ) ) ) );
 				if ( class_exists( 'WooCommerce' ) ) {
 					$woo    = new WooCommerceSource( $db, $wpdb );
 					$list[] = $woo;

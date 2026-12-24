@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace ReusableValues\Tests\Integration\Usage;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use ReusableValues\ChangeLog;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Route;
@@ -148,6 +149,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 *
 	 * Method under test: {@see UsageSearch::find()}
 	 */
+	#[Group( 'woocommerce' )]
 	public function test_it_finds_products_patterns_and_template_parts(): void {
 		// Arrange.
 		$text = '[reusable_value name="prep-hours"]';
@@ -160,6 +162,25 @@ final class UsageSearchTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertCount( 3, $hits );
+		$this->assertSame( array( 'content' ), array_values( array_unique( array_map( static fn( UsageHit $hit ): string => $hit->kind, $hits ) ) ) );
+	}
+
+	/**
+	 * When a synced pattern or a template part uses the value, find should list each. This one needs no store software.
+	 *
+	 * Method under test: {@see UsageSearch::find()}
+	 */
+	public function test_it_finds_patterns_and_template_parts(): void {
+		// Arrange.
+		$text = '[reusable_value name="prep-hours"]';
+		$this->post( 'wp_block', 'publish', $text );
+		$this->post( 'wp_template_part', 'publish', $text );
+
+		// Act.
+		$hits = $this->search->find( 'prep-hours' );
+
+		// Assert.
+		$this->assertCount( 2, $hits );
 		$this->assertSame( array( 'content' ), array_values( array_unique( array_map( static fn( UsageHit $hit ): string => $hit->kind, $hits ) ) ) );
 	}
 
@@ -485,6 +506,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$this->assertCount( 1, $hits );
 		$this->assertSame( 'value', $hits[0]->kind );
 		$this->assertSame( 'Intro', $hits[0]->title );
+		$this->assertSame( 'intro', $hits[0]->valueName, 'The edit link needs the name, which the label does not give.' );
 	}
 
 	/**

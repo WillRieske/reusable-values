@@ -316,6 +316,47 @@ final class HistoryTest extends IntegrationTestCase {
 
 	// endregion latestOf
 
+	// region latestEntryOf
+
+	/**
+	 * When items have several entries, latestEntryOf should give each item's newest entry in one query, and nothing for an item without history.
+	 *
+	 * Method under test: {@see History::latestEntryOf()}
+	 */
+	public function test_latest_entry_of_gives_each_items_newest_entry(): void {
+		// Arrange.
+		global $wpdb;
+		$one = ItemKey::value( 'one' );
+		$two = ItemKey::value( 'two' );
+		$this->save( $one, array( 'value' => array( null, '1' ) ), ChangeType::Create, new Actor( 3, 'Pat Example', Route::Admin ) );
+		$this->save( $two, array( 'value' => array( null, '2' ) ), ChangeType::Create, Actor::system( Route::Code ) );
+		$newest = $this->save( $one, array( 'value' => array( '1', '11' ) ), ChangeType::Edit, new Actor( 4, 'Sam Example', Route::Admin ) );
+		$before = $wpdb->num_queries;
+
+		// Act.
+		$entries = $this->history->latestEntryOf( array( $one, $two, ItemKey::value( 'missing' ) ) );
+		$queries = $wpdb->num_queries - $before;
+
+		// Assert.
+		$this->assertSame( array( 'value:one', 'value:two' ), array_keys( $entries ) );
+		$this->assertSame( $newest[0]->id, $entries['value:one']->id );
+		$this->assertSame( 'Sam Example', $entries['value:one']->userName );
+		$this->assertSame( 'System', $entries['value:two']->userName );
+		$this->assertLessThanOrEqual( 1, $queries );
+	}
+
+	/**
+	 * When no item is given, latestEntryOf should give an empty list without a query.
+	 *
+	 * Method under test: {@see History::latestEntryOf()}
+	 */
+	public function test_latest_entry_of_nothing_is_empty(): void {
+		// Arrange & Act & Assert.
+		$this->assertSame( array(), $this->history->latestEntryOf( array() ) );
+	}
+
+	// endregion latestEntryOf
+
 	// region lastType
 
 	/**

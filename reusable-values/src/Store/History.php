@@ -127,6 +127,33 @@ final class History {
 	}
 
 	/**
+	 * Gives the newest entry of each of many items, in one query for each 200 items.
+	 *
+	 * @param list<ItemKey> $items The items.
+	 * @return array<string,HistoryEntry> Keyed by "source:item"; an item with no history is left out.
+	 */
+	public function latestEntryOf( array $items ): array {
+		$out   = array();
+		$table = $this->db->table( 'history' );
+		foreach ( array_chunk( $items, self::CHUNK ) as $chunk ) {
+			$args = array( $table, $table );
+			foreach ( $chunk as $key ) {
+				$args[] = $key->source;
+				$args[] = $key->item;
+			}
+			$pairs = implode( ', ', array_fill( 0, count( $chunk ), '( %s, %s )' ) );
+			$rows  = $this->db->rows(
+				'SELECT h.* FROM %i h JOIN ( SELECT MAX(id) AS id FROM %i WHERE ( source, item ) IN ( ' . $pairs . ' ) GROUP BY source, item ) m ON m.id = h.id ORDER BY h.source, h.item',
+				...$args
+			);
+			foreach ( $rows as $row ) {
+				$out[ $row['source'] . ':' . $row['item'] ] = HistoryEntry::fromRow( $row );
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Gives the state just after entry $id: the latest new value of every field up to it.
 	 *
 	 * @param ItemKey $item The item.

@@ -74,6 +74,10 @@
 		<exclude-pattern>reusable-values/src/Core/*</exclude-pattern>
 		<exclude-pattern>tests/*</exclude-pattern>
 	</rule>
+	<!-- The tests set the request variables by hand, and there is no form to verify. -->
+	<rule ref="WordPress.Security.NonceVerification">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
 	<!-- All SQL goes through Db, and the test case empties tables directly. -->
 	<rule ref="WordPress.DB.DirectDatabaseQuery">
 		<exclude-pattern>reusable-values/src/Store/Db.php</exclude-pattern>

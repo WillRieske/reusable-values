@@ -1,0 +1,179 @@
+# Reusable Values: staff guide
+
+This is the longer version of the help on the **Reusable Values** page. The two are kept in step: each
+section below has the same title as a section of the page's **Help** tab.
+
+## What this page does
+
+Reusable Values keeps text and numbers that you use in more than one place, such as a phone number, a
+number of hours or a price. You change a value here once, and every page that shows it changes too.
+
+The page lists every value with its label, its current value, its type, when it was last changed and
+by whom, and a button that copies its shortcode. You can search by label, name or value. A value tagged
+**Required** is one that a plugin's code depends on. A value tagged **Problem** is not being used,
+because its stored text is damaged, it is missing, or its type is not the one the code expects. The
+plugin then shows the default that the code gave, if there is one.
+
+Every change is kept in a permanent history: what changed, when, who changed it, and the reason they
+gave. Nothing in the history is ever edited or deleted.
+
+If two people open the same value and both save, the second save is refused and shows what the first
+person saved. Under each field that they changed, the form shows the stored text and says: "Someone
+else saved this field. Saving now replaces it."
+
+## Adding a value
+
+1. Choose **Add value**. The form first asks only for a name and a type. Choose a type from the list
+   with the arrow keys, then choose **Show fields**. Nothing is submitted until you do.
+2. The form now shows only the fields for that type: the value, any limits, a label, a description and
+   an optional reason for the history.
+3. Choose the save button. If a field is wrong, the message sits beside it and says what is accepted,
+   and an alert at the top of the form links to each problem.
+
+**Names** use lowercase letters, digits and hyphens, start with a letter, and have at most 64
+characters. The name and the type are fixed once the value is created. To change either, add a new
+value. A deleted value's name can be used again only for the same type, so its history keeps one
+meaning.
+
+**Types:**
+
+| Type | Accepts | Limits |
+|---|---|---|
+| Whole number | An optional minus sign and digits. No decimals, separators or words. | Minimum, maximum |
+| Number range | Two whole numbers, the first no higher than the second. Shown as `8–10`, or as `10` when both are the same. | Minimum, maximum |
+| Short text | One line of plain text. | Maximum length (default 200) |
+| Formatted text | Paragraphs, line breaks, bold, italic, links, lists, and other reusable values. | Maximum length (default 10,000) |
+| Email | One valid email address. | None |
+| Web link | One full `https://` or `http://` address. | None |
+
+A blank value is refused for every type. Limits can be edited later, but not to bounds that the
+current value breaks. A required value's limits, label and description are set by its code, so the
+form shows them as text and explains why they cannot be edited.
+
+Input is refused, never silently corrected, with two exceptions: spaces around a value are trimmed,
+and formatted text has disallowed HTML removed. The formatted-text editor offers only bold, italic,
+link, bullet list and numbered list. If anything was removed, the form shows the result, and you save
+again to accept it.
+
+## Placing a value on a page
+
+Choose **Copy shortcode** next to the value, then paste the shortcode into the page.
+
+- `[reusable_value name="prep-hours"]` shows a value. Email and web link values show as plain text, or
+  as a link with `link="yes"` and an optional `text="..."`.
+- `[reusable_value name="prep-hours" range_below="2"]` shows a whole number as a range that ends at it.
+  With `prep-hours` at 10 it shows `8–10`. When the value changes, the range moves with it.
+  `range_below` takes a whole number of 1 or more. If it isn't one, if the value isn't a whole number,
+  or if the lower end would be below 1 or below the value's minimum, the plain value is shown, and
+  people who can manage values see a short warning.
+- `[reusable_product_price id="123"]` shows a WooCommerce product's price. `show="regular"` and
+  `show="sale"` show those prices.
+- `[reusable_coupon_discount id="456"]` shows a coupon's discount, such as `20%` or `$20`.
+
+An unknown name shows nothing to visitors. People who can manage values see a short warning in its
+place. Formatted text may contain other `[reusable_value]` shortcodes. No other shortcode in it runs.
+A save that would make a value contain itself, directly or through others, is refused, and the form
+lists the values in the loop in order.
+
+**Where it works.** It works in classic and block-editor text, headings, lists, tables and links,
+WPBakery text blocks and raw HTML, product descriptions and short descriptions, and text and block
+widgets.
+
+**Where it does not work.** It doesn't work in WPBakery heading and button fields, page titles, menu
+labels or written excerpts. In a WPBakery heading field the square brackets also damage the heading.
+Put the text in a text block instead. The plugin doesn't switch shortcodes on in these places,
+because that would run every plugin's shortcodes there.
+
+## Restoring an earlier value
+
+Open the **History** tab, find the change you want to undo, and choose to restore it. The restore is
+saved as a new entry, so nothing in the history is erased. A value that was deleted comes back the
+same way, with all its fields from that time. If someone changed the type directly in the database,
+restoring puts the type back too.
+
+A restore is refused if the value was changed after you opened the page. Reload, and try again.
+
+## Deleting a value
+
+On the value's edit screen, **Where it is used** lists the published, draft, private and scheduled
+content, and the widgets, that contain the value's shortcode, and the values that include it. The
+search starts when the screen opens and fills in when it finishes, so a large site doesn't delay
+editing. **Delete** stays disabled until the search is done, and stays disabled while the list is not
+empty.
+
+Delete always opens a confirmation window. It shows the label, the name and the current value, says
+that the history is kept and that the value can be brought back from there, and repeats the limits of
+the search below. The buttons are **Delete value** and **Cancel**. Cancel has the focus, and Escape
+cancels. The server repeats the in-use and required-value checks when the deletion arrives.
+
+For a value that plugin code depends on, Delete is disabled and the page says so.
+
+The search covers post content and excerpts of public content types, synced patterns, block theme
+templates and template parts, and text and block widgets. It cannot see shortcodes in theme settings
+or encoded page-builder fields. Widgets that are not in any sidebar are listed and labeled inactive.
+
+## WooCommerce prices and coupons
+
+This tab appears only when WooCommerce is active, and only for people who also have WooCommerce's own
+permission.
+
+- **Products and variations:** current price, regular price, sale price, sale start and end dates,
+  and status.
+- **Coupons:** discount type, amount, expiration date and status.
+
+Values are read live from WooCommerce, never from a copy. Each row links to WooCommerce's edit screen.
+Coupons are labeled with their code, which only staff can see here. There is no editing or restoring
+on this tab: change prices and coupons in WooCommerce, which keeps one place in charge of what
+customers pay. The History tab shows what they were.
+
+Prices follow the store's currency and tax display settings, with zero cents left out: `$995`, not
+`$995.00`. A variable product shows its lowest and highest prices. `show="sale"` shows nothing for a
+product with no sale price, or whose sale isn't on, because customers don't pay that price. Only
+published products and coupons are shown. A coupon's code is never shown on a page.
+
+When WooCommerce is active, a notice asks you to open the Reusable Values page once, so that the first
+check of the store's prices can run.
+
+## Backups
+
+- **Database backups** include everything, because values and history are ordinary database tables.
+  This is the only way to restore the history itself.
+- **Download backup** saves one file with every value, the full history, and the current WooCommerce
+  values. The file states its format version and creation time.
+- **Restore from backup** first shows a preview of what would be added or changed, and what cannot
+  be, with reasons. Nothing changes until you confirm. All chosen changes succeed together or none do.
+  Changes to required values start unchecked, because code depends on them. The history and
+  WooCommerce values in the file are for reference and are never imported.
+
+The file contains staff names and coupon details. Store it privately.
+
+### Removing the plugin's tables on purpose
+
+Deactivating or deleting the plugin keeps its three tables, so the history cannot be lost by accident.
+To remove them on purpose, first download a backup and a database backup. This cannot be undone.
+
+1. Deactivate and delete the plugin.
+2. Drop the three tables. With WP-CLI, which adds the site's table prefix for you:
+
+   ```bash
+   wp db query "DROP TABLE IF EXISTS $(wp db prefix)reusable_values, $(wp db prefix)reusable_values_history, $(wp db prefix)reusable_values_items"
+   ```
+
+3. Delete the plugin's options, whose names start with `reusable_values_`:
+
+   ```bash
+   wp option list --search="reusable_values_*" --field=option_name | xargs -r -n1 wp option delete
+   ```
+
+## What the history cannot see
+
+Another plugin's code, or anyone with database access, can change the plugin's tables directly. That
+cannot be prevented, so it is detected. Each value is compared with what the history says it should be
+when the Reusable Values page is opened, and before any save, deletion, restore or registration update
+for the values it touches. A difference is recorded as an outside change, with the user unknown and the
+time it was found. The change is not undone, because it may have been deliberate: administrators see a
+notice naming the value until one of them dismisses it, and the earlier value can be restored from the
+history. A value that breaks its type or limits is not used in the meantime.
+
+This finds accidents and careless code. It doesn't stop someone who edits the history table to match,
+and a change is only noticed at one of the moments above.

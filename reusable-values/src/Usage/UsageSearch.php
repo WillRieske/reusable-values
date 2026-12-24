@@ -150,7 +150,7 @@ final class UsageSearch {
 			if ( strval( $other ) === $name || Type::FormattedText->value !== $stored->type || ! $this->uses( $name, $stored->value ) ) {
 				continue;
 			}
-			$hits[] = new UsageHit( 'value', '' === $stored->label ? strval( $other ) : $this->plain( $stored->label ), __( 'Formatted value', 'reusable-values' ), null );
+			$hits[] = new UsageHit( 'value', '' === $stored->label ? strval( $other ) : $this->plain( $stored->label ), __( 'Formatted value', 'reusable-values' ), null, strval( $other ) );
 		}
 		return $hits;
 	}
