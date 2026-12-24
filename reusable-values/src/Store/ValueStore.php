@@ -11,6 +11,7 @@ namespace ReusableValues\Store;
 
 defined( 'ABSPATH' ) || exit;
 
+use ReusableValues\Backup\RestoreItem;
 use ReusableValues\Core\ChangeType;
 use ReusableValues\Core\Fields;
 use ReusableValues\Core\Inclusion;
@@ -364,6 +365,147 @@ final class ValueStore {
 	}
 
 	/**
+	 * Tells whether plugin code depends on a value, so that only its value may be restored from a backup.
+	 *
+	 * @param string $name The name.
+	 */
+	public function isRequired( string $name ): bool {
+		return isset( $this->required[ $name ] );
+	}
+
+	/**
+	 * Checks one value of a backup file against the site, with the rules of a save, and gives the code of the first refusal or null.
+	 *
+	 * The checks run in this order: the name; a site value of another type; a deleted value of another type; the limits; the label and
+	 * the description; and the value, in the form it is stored in. A required value is judged by the limits in the code, and its file
+	 * limits, label and description are ignored. The type of a {@see RestoreItem} is known by then.
+	 *
+	 * @param RestoreItem $item The value from the file.
+	 * @return string|null The refusal code, or null when the value can be restored.
+	 * @throws DbError When the history cannot be read.
+	 */
+	public function checkBackupItem( RestoreItem $item ): ?string {
+		if ( ! Name::isValid( $item->name ) ) {
+			return 'name_invalid';
+		}
+		$site = $this->find( $item->name );
+		if ( null !== $site && $site->type !== $item->type->value ) {
+			return 'type_fixed';
+		}
+		if ( null === $site ) {
+			$last = $this->history->lastType( ItemKey::value( $item->name ) );
+			if ( null !== $last && $last !== $item->type->value ) {
+				return 'type_differs_from_deleted';
+			}
+		}
+		$required = $this->required[ $item->name ] ?? null;
+		$limits   = $required->limits ?? Limits::fromJson( $item->type, $item->limits );
+		if ( null === $limits ) {
+			return 'limits_invalid';
+		}
+		if ( null === $required ) {
+			$code = $this->textRefusal( 'label', $item->label ) ?? $this->textRefusal( 'description', $item->description );
+			if ( null !== $code ) {
+				return $code;
+			}
+		}
+
+		// The value is checked as stored, because check() takes what a person types: a range there is two texts, and here it is `[8,10]`.
+		return $this->validator->isStorable( $item->type, $limits, $item->value ) ? null : 'value_invalid';
+	}
+
+	/**
+	 * Finds the values among some that would be part of a loop of values containing each other, with the values of the site as they are.
+	 *
+	 * @param list<RestoreItem> $items The values to lay over the site's.
+	 * @return array<string,list<string>> For each item in a loop, the loop, such as a, b, a.
+	 * @throws DbError When the values cannot be read.
+	 */
+	public function loopsAmong( array $items ): array {
+		$includes = array();
+		foreach ( $this->readAll() as $row ) {
+			if ( Type::FormattedText === $row->typeOrNull() ) {
+				$includes[ $row->name ] = ShortcodeText::names( $row->value );
+			}
+		}
+		foreach ( $items as $item ) {
+			if ( Type::FormattedText === $item->type ) {
+				$includes[ $item->name ] = ShortcodeText::names( $item->value );
+			}
+		}
+		$loops = array();
+		foreach ( $items as $item ) {
+			$loop = Type::FormattedText === $item->type ? Inclusion::loopThrough( $includes, $item->name ) : null;
+			if ( null !== $loop ) {
+				$loops[ $item->name ] = $loop;
+			}
+		}
+
+		return $loops;
+	}
+
+	/**
+	 * Restores the chosen values of a backup file, all or none, as one restore with one number.
+	 *
+	 * It refuses when any value was added, edited, deleted or changed directly since the preview, when a chosen row fails the checks of
+	 * {@see self::checkBackupItem()}, and when the chosen values would contain each other. Only then does it write. A required value gets
+	 * only its value; its limits, label and description stay as the code set them. Errors are under the key `form`.
+	 *
+	 * @param list<RestoreItem> $chosen       The values to restore.
+	 * @param int               $seenLatestId The newest value history ID when the preview was made.
+	 * @param string            $file         The name of the backup file, for the history.
+	 * @param Actor             $actor        Who restores.
+	 */
+	public function restoreBackup( array $chosen, int $seenLatestId, string $file, Actor $actor ): Outcome {
+		$items = array();
+		foreach ( $chosen as $item ) {
+			$items[ $item->name ] = $item;
+		}
+		if ( array() === $items ) {
+			return Outcome::refused( array( 'form' => 'nothing_to_restore' ) );
+		}
+		foreach ( $items as $item ) {
+			if ( ! Name::isValid( $item->name ) ) {
+				return Outcome::refused( array( 'form' => 'name_invalid' ) );
+			}
+		}
+
+		return $this->write(
+			array_map( 'strval', array_keys( $items ) ),
+			$actor,
+			function ( array $rows ) use ( $items, $seenLatestId, $file, $actor ): Outcome {
+				// The version check comes after settling, so that a direct change to a chosen value counts too.
+				if ( $this->history->latestIdOfSource( 'value' ) !== $seenLatestId ) {
+					return Outcome::refused( array( 'form' => 'changed_since' ) );
+				}
+				foreach ( $items as $item ) {
+					$code = $this->checkBackupItem( $item );
+					if ( null !== $code ) {
+						return Outcome::refused( array( 'form' => $code ) );
+					}
+				}
+				$loops = $this->loopsAmong( array_values( $items ) );
+				if ( array() !== $loops ) {
+					return Outcome::refused( array( 'form' => 'loop' ), array_values( $loops )[0] );
+				}
+				$group   = new RestoreGroup( $file );
+				$changes = array();
+				foreach ( $items as $name => $item ) {
+					$outcome = $this->restoreOne( $item, $rows[ $name ] ?? null, $actor, $group );
+					if ( ! $outcome->saved ) {
+						// The checks passed, so this is not expected. The exception makes the whole restore roll back.
+						Log::event( 'restore_failed', array( 'name' => (string) $name ) );
+						throw new DbError( 'A value of the backup could not be restored.' );
+					}
+					array_push( $changes, ...$outcome->changes );
+				}
+
+				return Outcome::written( $changes, null );
+			}
+		);
+	}
+
+	/**
 	 * Compares every value with the history and records the differences, which are changes made directly in the database.
 	 *
 	 * It also puts right any version number that does not match the history, which records nothing.
@@ -500,15 +642,48 @@ final class ValueStore {
 	}
 
 	/**
-	 * Creates a value that does not exist, with all five fields, after the row checks and the loop check.
+	 * Writes one value of a backup, after the checks: creates it, or changes the fields that differ.
 	 *
-	 * @param Draft      $draft  What it should be.
-	 * @param ChangeType $type   Create or RestoreVersion.
-	 * @param Actor      $actor  Who makes it.
-	 * @param string     $reason The reason the person gave.
+	 * @param RestoreItem      $item    The value in the file.
+	 * @param StoredValue|null $current The row as it is now.
+	 * @param Actor            $actor   Who restores.
+	 * @param RestoreGroup     $group   The restore.
 	 * @throws DbError When a write fails.
 	 */
-	private function add( Draft $draft, ChangeType $type, Actor $actor, string $reason ): Outcome {
+	private function restoreOne( RestoreItem $item, ?StoredValue $current, Actor $actor, RestoreGroup $group ): Outcome {
+		$required = $this->required[ $item->name ] ?? null;
+		if ( null === $current ) {
+			$limits = $required->limits ?? Limits::fromJson( $item->type, $item->limits );
+			if ( null === $limits ) {
+				return Outcome::refused( array( 'limits' => 'limits_invalid' ) );
+			}
+			$draft = new Draft( $item->name, $item->type, $this->inputOf( $item->type, $item->value ), $limits, $required->label ?? $item->label, $required->description ?? $item->description );
+
+			return $this->add( $draft, ChangeType::RestoreBackup, $actor, '', $group );
+		}
+		$target          = $current->fields();
+		$target['value'] = $item->value;
+		if ( null === $required ) {
+			// The same limits in another spelling are not a change.
+			$target['limits']      = Limits::sameMeaning( $item->limits, $current->limits ) ? $current->limits : $item->limits;
+			$target['label']       = Validator::trim( $item->label );
+			$target['description'] = Validator::trim( $item->description );
+		}
+
+		return $this->change( $current, Fields::changed( $current->fields(), $target ), ChangeType::RestoreBackup, $actor, '', $group );
+	}
+
+	/**
+	 * Creates a value that does not exist, with all five fields, after the row checks and the loop check.
+	 *
+	 * @param Draft             $draft  What it should be.
+	 * @param ChangeType        $type   Create, RestoreVersion or RestoreBackup.
+	 * @param Actor             $actor  Who makes it.
+	 * @param string            $reason The reason the person gave.
+	 * @param RestoreGroup|null $group The restore the entries belong to, if any.
+	 * @throws DbError When a write fails.
+	 */
+	private function add( Draft $draft, ChangeType $type, Actor $actor, string $reason, ?RestoreGroup $group = null ): Outcome {
 		$errors = $this->refusal( $draft, null );
 		if ( array() !== $errors ) {
 			return Outcome::refused( $errors );
@@ -519,7 +694,7 @@ final class ValueStore {
 			return Outcome::refused( array( 'value' => 'loop' ), $loop );
 		}
 		$fields  = $this->fieldsOf( $draft, $stored );
-		$changes = $this->history->append( ItemKey::value( $draft->name ), Fields::changed( array(), $fields ), $type, $actor, $reason );
+		$changes = $this->history->append( ItemKey::value( $draft->name ), Fields::changed( array(), $fields ), $type, $actor, $reason, $group );
 		$now     = gmdate( 'Y-m-d H:i:s' );
 		$this->db->insert(
 			'values',
@@ -546,13 +721,14 @@ final class ValueStore {
 	 * @param ChangeType                               $type    The kind of change.
 	 * @param Actor                                    $actor   Who makes it.
 	 * @param string                                   $reason  The reason the person gave.
+	 * @param RestoreGroup|null                        $group   The restore the entries belong to, if any.
 	 * @throws DbError When a write fails.
 	 */
-	private function change( StoredValue $current, array $changed, ChangeType $type, Actor $actor, string $reason ): Outcome {
+	private function change( StoredValue $current, array $changed, ChangeType $type, Actor $actor, string $reason, ?RestoreGroup $group = null ): Outcome {
 		if ( array() === $changed ) {
 			return Outcome::nothing( $current );
 		}
-		$changes = $this->history->append( ItemKey::value( $current->name ), $changed, $type, $actor, $reason );
+		$changes = $this->history->append( ItemKey::value( $current->name ), $changed, $type, $actor, $reason, $group );
 		$columns = array();
 		foreach ( $changed as $field => $texts ) {
 			$columns[ $field ] = $texts[1];
@@ -580,11 +756,9 @@ final class ValueStore {
 			$errors['name'] = 'name_invalid';
 		}
 		foreach ( array( 'label', 'description' ) as $field ) {
-			$text = Validator::trim( 'label' === $field ? $draft->label : $draft->description );
-			if ( '' === $text ) {
-				$errors[ $field ] = $field . '_blank';
-			} elseif ( mb_strlen( $text, 'UTF-8' ) > ( 'label' === $field ? self::LABEL_LENGTH : self::DESCRIPTION_LENGTH ) ) {
-				$errors[ $field ] = $field . '_too_long';
+			$code = $this->textRefusal( $field, 'label' === $field ? $draft->label : $draft->description );
+			if ( null !== $code ) {
+				$errors[ $field ] = $code;
 			}
 		}
 		if ( null === Limits::fromJson( $draft->type, $draft->limits->toJson() ) ) {
@@ -606,6 +780,24 @@ final class ValueStore {
 			}
 		}
 		return $errors;
+	}
+
+	/**
+	 * Gives the code that refuses a label or a description, or null when the text is allowed.
+	 *
+	 * @param string $field `label` or `description`.
+	 * @param string $text  The text as typed.
+	 */
+	private function textRefusal( string $field, string $text ): ?string {
+		$text = Validator::trim( $text );
+		if ( '' === $text ) {
+			return $field . '_blank';
+		}
+		if ( mb_strlen( $text, 'UTF-8' ) > ( 'label' === $field ? self::LABEL_LENGTH : self::DESCRIPTION_LENGTH ) ) {
+			return $field . '_too_long';
+		}
+
+		return null;
 	}
 
 	/**

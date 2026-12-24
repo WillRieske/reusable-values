@@ -58,6 +58,19 @@ final class MessagesTest extends TestCase {
 		'damaged',
 		'missing',
 		'type_mismatch',
+		'value_invalid',
+		'backup_not_json',
+		'backup_wrong_format',
+		'backup_newer',
+		'backup_missing',
+		'backup_wrong_types',
+		'backup_duplicate',
+		'backup_too_big',
+		'backup_expired',
+		'backup_changed',
+		'upload_none',
+		'upload_too_large',
+		'upload_failed',
 	);
 
 	// region CODES

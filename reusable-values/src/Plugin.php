@@ -11,6 +11,7 @@ namespace ReusableValues;
 
 defined( 'ABSPATH' ) || exit;
 
+use ReusableValues\Admin\BackupTab;
 use ReusableValues\Admin\CatchUpAjax;
 use ReusableValues\Admin\EntryView;
 use ReusableValues\Admin\HistoryCsv;
@@ -21,6 +22,7 @@ use ReusableValues\Admin\UsageAjax;
 use ReusableValues\Admin\ValueForm;
 use ReusableValues\Admin\ValuesTab;
 use ReusableValues\Admin\WooCommerceTab;
+use ReusableValues\Backup\Exporter;
 use ReusableValues\Core\Validator;
 use ReusableValues\Registry\Reader;
 use ReusableValues\Registry\Registry;
@@ -211,7 +213,8 @@ final class Plugin {
 			static fn(): ?Source => null === self::$sources ? null : self::$sources->owning( 'product' ),
 			static fn(): ?int => self::$catchUp?->finishedAt()
 		);
-		self::$page  = new Page( $values_tab, $history_tab, $store_tab );
+		$backup_tab  = new BackupTab( self::$store, $history, new Exporter( self::$store, $history, $sources ), $detector );
+		self::$page  = new Page( $values_tab, $history_tab, $store_tab, $backup_tab );
 		self::$page->setup(
 			static function () use ( $schema, $detector ): void {
 				$schema->installIfNeeded();

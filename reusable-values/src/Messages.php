@@ -56,6 +56,19 @@ final class Messages {
 		'damaged',
 		'missing',
 		'type_mismatch',
+		'value_invalid',
+		'backup_not_json',
+		'backup_wrong_format',
+		'backup_newer',
+		'backup_missing',
+		'backup_wrong_types',
+		'backup_duplicate',
+		'backup_too_big',
+		'backup_expired',
+		'backup_changed',
+		'upload_none',
+		'upload_too_large',
+		'upload_failed',
 	);
 
 	/**
@@ -155,6 +168,19 @@ final class Messages {
 			'damaged'                   => __( 'The stored value is damaged, so the plugin does not use it.', 'reusable-values' ),
 			'missing'                   => __( 'The value is gone from the database, so the plugin does not use it.', 'reusable-values' ),
 			'type_mismatch'             => __( 'The stored type is not the type the code expects, so the plugin does not use it.', 'reusable-values' ),
+			'value_invalid'             => __( 'The value does not fit the type and limits of this value.', 'reusable-values' ),
+			'backup_not_json'           => __( 'The file is not a backup file. It could not be read as JSON.', 'reusable-values' ),
+			'backup_wrong_format'       => __( 'The file is not a backup file of this plugin.', 'reusable-values' ),
+			'backup_newer'              => __( 'The file was made by a newer version of this plugin. Update the plugin, then try again.', 'reusable-values' ),
+			'backup_missing'            => __( 'The file is not a whole backup file: a part that every backup has is missing.', 'reusable-values' ),
+			'backup_wrong_types'        => __( 'The file is not a whole backup file: a part of it holds the wrong kind of data.', 'reusable-values' ),
+			'backup_duplicate'          => __( 'The file lists the same value name more than once, so it cannot be trusted.', 'reusable-values' ),
+			'backup_too_big'            => __( 'The file is too big to restore. The most this plugin reads is 32 MB.', 'reusable-values' ),
+			'backup_expired'            => __( 'This preview expired or was already used, so you need to ask for the file again: choose it and select Show preview.', 'reusable-values' ),
+			'backup_changed'            => __( 'Values changed after the preview was made, so nothing was restored. Check the new preview below, then restore again.', 'reusable-values' ),
+			'upload_none'               => __( 'Choose a backup file first.', 'reusable-values' ),
+			'upload_too_large'          => __( 'The file is larger than this server accepts. The limit is {limit}.', 'reusable-values' ),
+			'upload_failed'             => __( 'The file could not be read. Try uploading it again.', 'reusable-values' ),
 		);
 	}
 }
