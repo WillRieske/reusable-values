@@ -109,6 +109,19 @@ final class Db {
 	}
 
 	/**
+	 * Gives the full name of a table this plugin may write to; WordPress's own `posts` table is only for reading.
+	 *
+	 * @param string $which `values`, `history` or `items`.
+	 * @throws \InvalidArgumentException For `posts` or any unknown name.
+	 */
+	private function writableTable( string $which ): string {
+		if ( 'posts' === $which ) {
+			throw new \InvalidArgumentException( 'The posts table is read-only here.' );
+		}
+		return $this->table( $which );
+	}
+
+	/**
 	 * Locks the items in a fixed order, runs the work in one transaction and commits.
 	 *
 	 * Returns null when a lock or a write failed: nothing was saved, and the reason was logged. It also
@@ -236,15 +249,16 @@ final class Db {
 	/**
 	 * Inserts a row. It refuses text that does not fit instead of cutting it.
 	 *
-	 * @param string               $which `values`, `history` or `items`.
+	 * @param string               $which `values`, `history` or `items`. WordPress's `posts` table is read-only here.
 	 * @param array<string, mixed> $row   Column names and values.
 	 * @return int The new row's auto-increment ID, or 0 for a table without one.
+	 * @throws \InvalidArgumentException For `posts` or any unknown name.
 	 * @throws DbError When the insert fails.
 	 */
 	public function insert( string $which, array $row ): int {
 		$this->assertSameConnection();
 		$this->wpdb->last_error = '';
-		$done                   = $this->quietly( fn() => $this->wpdb->insert( $this->table( $which ), $row ) );
+		$done                   = $this->quietly( fn() => $this->wpdb->insert( $this->writableTable( $which ), $row ) );
 		$this->assertDone( $done, "insert into {$which}" );
 		$this->assertSameConnection();
 		return (int) $this->wpdb->insert_id;
@@ -253,15 +267,16 @@ final class Db {
 	/**
 	 * Updates rows.
 	 *
-	 * @param string               $which `values`, `history` or `items`.
+	 * @param string               $which `values`, `history` or `items`. WordPress's `posts` table is read-only here.
 	 * @param array<string, mixed> $row   The columns to set.
 	 * @param array<string, mixed> $where The columns the row must match.
+	 * @throws \InvalidArgumentException For `posts` or any unknown name.
 	 * @throws DbError When the update fails.
 	 */
 	public function update( string $which, array $row, array $where ): void {
 		$this->assertSameConnection();
 		$this->wpdb->last_error = '';
-		$done                   = $this->quietly( fn() => $this->wpdb->update( $this->table( $which ), $row, $where ) );
+		$done                   = $this->quietly( fn() => $this->wpdb->update( $this->writableTable( $which ), $row, $where ) );
 		$this->assertDone( $done, "update of {$which}" );
 		$this->assertSameConnection();
 	}
@@ -269,14 +284,15 @@ final class Db {
 	/**
 	 * Deletes rows.
 	 *
-	 * @param string               $which `values`, `history` or `items`.
+	 * @param string               $which `values`, `history` or `items`. WordPress's `posts` table is read-only here.
 	 * @param array<string, mixed> $where The columns the row must match.
+	 * @throws \InvalidArgumentException For `posts` or any unknown name.
 	 * @throws DbError When the delete fails.
 	 */
 	public function delete( string $which, array $where ): void {
 		$this->assertSameConnection();
 		$this->wpdb->last_error = '';
-		$done                   = $this->quietly( fn() => $this->wpdb->delete( $this->table( $which ), $where ) );
+		$done                   = $this->quietly( fn() => $this->wpdb->delete( $this->writableTable( $which ), $where ) );
 		$this->assertDone( $done, "delete from {$which}" );
 		$this->assertSameConnection();
 	}

@@ -185,6 +185,40 @@ final class WooCommerceSourceTest extends WooCommerceTestCase {
 	}
 
 	/**
+	 * When a coupon's expiry is the zero date, read should give an empty expires field.
+	 *
+	 * Method under test: {@see WooCommerceSource::read()}
+	 */
+	public function test_a_zero_date_expiry_reads_as_empty(): void {
+		// Arrange.
+		$id = $this->makeCoupon();
+		update_post_meta( $id, 'date_expires', '0000-00-00 00:00:00' );
+
+		// Act.
+		$read = $this->source->read( array( new ItemKey( 'coupon', (string) $id ) ) );
+
+		// Assert.
+		$this->assertSame( '', $read[ 'coupon:' . $id ]['expires'] );
+	}
+
+	/**
+	 * When the fields of a deleted item are asked for, goneFields should give every field empty and the status deleted.
+	 *
+	 * Method under test: {@see WooCommerceSource::goneFields()}
+	 */
+	public function test_gone_fields_are_empty_with_the_status_deleted(): void {
+		// Act.
+		$coupon  = WooCommerceSource::goneFields( 'coupon' );
+		$product = WooCommerceSource::goneFields( 'product' );
+
+		// Assert.
+		$this->assertSame( array( 'discount_type', 'amount', 'expires', 'status' ), array_keys( $coupon ) );
+		$this->assertSame( array( null, null, null, Recorder::GONE ), array_values( $coupon ) );
+		$this->assertSame( Recorder::GONE, $product['status'] );
+		$this->assertSame( WooCommerceSource::fields( 'product' ), array_keys( $product ) );
+	}
+
+	/**
 	 * When a meta row is missing, read should give an empty string for it.
 	 *
 	 * Method under test: {@see WooCommerceSource::read()}

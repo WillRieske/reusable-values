@@ -96,28 +96,33 @@ if ( 'throw_first_record' === getenv( 'BREAK' ) ) {
 }
 
 if ( 'throw_after_save' === getenv( 'BREAK' ) ) {
-	// Between the product's save and the recorder's after-save hook, the post leaves the cache and reading it fails, as a broken filter would.
-	add_action(
-		'woocommerce_after_product_object_save',
-		static function ( $product ) use ( $wpdb ): void {
-			clean_post_cache( $product->get_id() );
-			$thrower = static function ( $query ) use ( $wpdb ) {
-				if ( false !== strpos( (string) $query, 'FROM ' . $wpdb->posts . ' ' ) ) {
-					throw new RuntimeException( 'Broken for the test.' );
-				}
-				return $query;
-			};
-			add_filter( 'query', $thrower );
-			add_action(
-				'woocommerce_after_product_object_save',
-				static function () use ( $thrower ): void {
-					remove_filter( 'query', $thrower );
-				},
-				99
-			);
-		},
-		1
-	);
+	// Between a save and the recorder's after-save hook, the post leaves the cache and reading it fails, as a broken filter would.
+	// The thrower matches the saved post's ID as well as the table. If WordPress changes the wording of that query, nothing
+	// throws, no line is logged, and the test that uses this fails loudly instead of passing without covering the hook.
+	foreach ( array( 'woocommerce_after_product_object_save', 'woocommerce_after_data_object_save' ) as $reusable_values_hook ) {
+		add_action(
+			$reusable_values_hook,
+			static function ( $saved ) use ( $wpdb, $reusable_values_hook ): void {
+				$id = $saved->get_id();
+				clean_post_cache( $id );
+				$thrower = static function ( $query ) use ( $wpdb, $id ) {
+					if ( false !== strpos( (string) $query, 'FROM ' . $wpdb->posts . ' WHERE ID = ' . $id . ' ' ) ) {
+						throw new RuntimeException( 'Broken for the test.' );
+					}
+					return $query;
+				};
+				add_filter( 'query', $thrower );
+				add_action(
+					$reusable_values_hook,
+					static function () use ( $thrower ): void {
+						remove_filter( 'query', $thrower );
+					},
+					99
+				);
+			},
+			1
+		);
+	}
 }
 
 if ( 'open_transaction' === getenv( 'BREAK' ) ) {

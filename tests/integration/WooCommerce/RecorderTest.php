@@ -750,25 +750,43 @@ final class RecorderTest extends WooCommerceTestCase {
 	 * When reading the saved post fails in an after-save hook, the save should succeed and the reason should be logged with the hook's name.
 	 *
 	 * Method under test: {@see Recorder::register()}
+	 *
+	 * @param string $action The script action that saves the object.
+	 * @param string $hook   The after-save hook the recorder listens to.
+	 * @param string $kind   `product` or `coupon`.
+	 * @param string $field  The field the action changes.
 	 */
-	public function test_an_after_save_hook_that_fails_does_not_stop_the_save(): void {
+	#[DataProvider( 'provide_after_save_hooks' )]
+	public function test_an_after_save_hook_that_fails_does_not_stop_the_save( string $action, string $hook, string $kind, string $field ): void {
 		// Arrange.
 		$user = $this->asManager();
-		$id   = $this->makeProduct();
+		$id   = 'coupon' === $kind ? $this->makeCoupon( '5' ) : $this->makeProduct();
 
 		// Act.
-		$this->act( 'product-code', 'none', $user, array( (string) $id, '20' ), array( 'BREAK' => 'throw_after_save' ) );
+		$this->act( $action, 'none', $user, array( (string) $id, '20' ), array( 'BREAK' => 'throw_after_save' ) );
 
 		// Assert.
-		$this->assertSame( '20', $this->storedMeta( $id, '_regular_price' ) );
+		$this->assertSame( '20', 'coupon' === $kind ? $this->storedMeta( $id, 'coupon_amount' ) : $this->storedMeta( $id, '_regular_price' ), "The {$field} was saved." );
 		$this->assertContains(
 			array(
 				'event'   => 'recorder_skipped',
 				'reason'  => 'error',
-				'where'   => 'woocommerce_after_product_object_save',
+				'where'   => $hook,
 				'message' => 'Broken for the test.',
 			),
 			$this->logged()
+		);
+	}
+
+	/**
+	 * Gives the after-save hooks the recorder listens to, with an action that saves an object they fire for.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string, 3: string}>
+	 */
+	public static function provide_after_save_hooks(): array {
+		return array(
+			'a product' => array( 'product-code', 'woocommerce_after_product_object_save', 'product', 'regular price' ),
+			'a coupon'  => array( 'coupon-code', 'woocommerce_after_data_object_save', 'coupon', 'amount' ),
 		);
 	}
 

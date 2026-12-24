@@ -597,6 +597,40 @@ final class DbTest extends IntegrationTestCase {
 		$this->db->table( 'other' );
 	}
 
+	/**
+	 * When asked to insert into, update or delete from WordPress's posts table, the write methods should refuse.
+	 *
+	 * Method under test: {@see Db::insert()}
+	 *
+	 * @param string $method `insert`, `update` or `delete`.
+	 */
+	#[DataProvider( 'provide_write_methods' )]
+	public function test_the_write_methods_refuse_the_posts_table( string $method ): void {
+		// Arrange.
+		$arguments = array(
+			'insert' => array( 'posts', array( 'post_title' => 'x' ) ),
+			'update' => array( 'posts', array( 'post_title' => 'x' ), array( 'ID' => 0 ) ),
+			'delete' => array( 'posts', array( 'ID' => 0 ) ),
+		)[ $method ];
+
+		// Act & Assert.
+		$this->expectException( \InvalidArgumentException::class );
+		$this->db->$method( ...$arguments );
+	}
+
+	/**
+	 * Gives the three methods that write.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_write_methods(): array {
+		return array(
+			'insert' => array( 'insert' ),
+			'update' => array( 'update' ),
+			'delete' => array( 'delete' ),
+		);
+	}
+
 	// endregion table
 
 	// region insert, update, delete, rows, single
