@@ -92,12 +92,12 @@ final class ValueRenderer {
 	}
 
 	/**
-	 * Encodes square brackets, so that no shortcode can run, even if a page builder processes the output again.
+	 * Encodes square brackets as `&#x5B;` and `&#x5D;`, which core's `do_shortcode()` does not turn back into brackets, so no shortcode can run even if a page builder processes the output again and again.
 	 *
 	 * @param string $html Safe HTML.
 	 */
 	public static function withoutBrackets( string $html ): string {
-		return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $html );
+		return str_replace( array( '[', ']' ), array( '&#x5B;', '&#x5D;' ), $html );
 	}
 
 	/**

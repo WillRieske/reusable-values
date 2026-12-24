@@ -160,11 +160,11 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 		// Arrange.
 		$this->save( 'a-value', Type::ShortText, 'See [gallery]' );
 
-		// Act. do_shortcode() turns &#91; back into a bracket after the last shortcode, so the callback's own output is checked.
+		// Act. The callback's own output is checked.
 		$html = $this->outputOf( array( 'name' => 'a-value' ) );
 
 		// Assert.
-		$this->assertSame( 'See &#91;gallery&#93;', $html );
+		$this->assertSame( 'See &#x5B;gallery&#x5D;', $html );
 	}
 
 	/**
@@ -192,7 +192,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * When the output of a short-text value is processed by do_shortcode() again, the other plugin's shortcode in it should not run.
+	 * When the real result of do_shortcode() for a short-text value is processed by do_shortcode() again and again, the other plugin's shortcode in it should not run.
 	 *
 	 * Method under test: {@see ValueRenderer::render()}
 	 */
@@ -202,10 +202,16 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 		$this->save( 'a-value', Type::ShortText, 'Before [rv_probe] after' );
 
 		// Act.
-		$html = do_shortcode( $this->outputOf( array( 'name' => 'a-value' ) ) );
+		$first  = do_shortcode( '[reusable_value name="a-value"]' );
+		$second = do_shortcode( $first );
+		$third  = do_shortcode( apply_filters( 'the_content', $second ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's own hook.
 
 		// Assert.
-		$this->assertStringNotContainsString( 'PROBE-RAN', $html );
+		$this->assertStringContainsString( 'Before ', $first );
+		$this->assertStringNotContainsString( '[rv_probe]', $first );
+		$this->assertStringNotContainsString( 'PROBE-RAN', $first );
+		$this->assertStringNotContainsString( 'PROBE-RAN', $second );
+		$this->assertStringNotContainsString( 'PROBE-RAN', $third );
 	}
 
 	// endregion render
@@ -387,7 +393,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * When formatted text holds another plugin's shortcode, it should not run, even if the output is processed again.
+	 * When formatted text holds another plugin's shortcode, it should not run, even if the real result of do_shortcode() is processed again.
 	 *
 	 * Method under test: {@see ValueRenderer::render()}
 	 */
@@ -398,11 +404,11 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 
 		// Act.
 		$once  = $this->outputOf( array( 'name' => 'a-page' ) );
-		$twice = do_shortcode( $once );
+		$twice = do_shortcode( do_shortcode( '[reusable_value name="a-page"]' ) );
 
 		// Assert.
 		$this->assertStringNotContainsString( 'PROBE-RAN', $once );
-		$this->assertStringContainsString( 'Look &#91;gallery&#93; and &#91;rv_probe&#93; and &#91;rv_probe&#93;x&#91;/rv_probe&#93;.', $once );
+		$this->assertStringContainsString( 'Look &#x5B;gallery&#x5D; and &#x5B;rv_probe&#x5D; and &#x5B;rv_probe&#x5D;x&#x5B;/rv_probe&#x5D;.', $once );
 		$this->assertStringNotContainsString( 'PROBE-RAN', $twice );
 	}
 
@@ -421,7 +427,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertStringNotContainsString( 'SECRET-TEXT', $html );
-		$this->assertStringContainsString( '&#91;reusable_value', $html );
+		$this->assertStringContainsString( '&#x5B;reusable_value', $html );
 		$this->assertStringContainsString( '>Go</a>', $html );
 	}
 
@@ -608,7 +614,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertSame( '', $visitor );
-		$this->assertSame( '<span class="reusable-values-warning" role="note">Value &lt;b&gt;&#91;x&#93;&lt;/b&gt; &amp; more</span>', $manager );
+		$this->assertSame( '<span class="reusable-values-warning" role="note">Value &lt;b&gt;&#x5B;x&#x5D;&lt;/b&gt; &amp; more</span>', $manager );
 	}
 
 	// endregion warning

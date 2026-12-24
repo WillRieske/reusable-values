@@ -39,7 +39,7 @@ The spec leaves these open. Each is the simplest rule that keeps its promises.
 3. **Write order** of the five fields is type, limits, label, description, value. The value comes last, so replaying the history up to a value entry gives the complete state at that time.
 4. **One extra lock row, `value:*`,** is taken by every write to this plugin's own values, before the item rows. Without it, two people could save A containing B and B containing A at the same moment.
 5. **WooCommerce's own open transaction** is respected. Starting ours would commit theirs, so while one is open the plugin keeps old values in memory instead of locking.
-6. **Square brackets in output are encoded** (`&#91;`), so a value can never cause another plugin's shortcode to run when a page builder processes content twice.
+6. **Square brackets in output are encoded** (`&#x5B;`), so a value can never cause another plugin's shortcode to run when a page builder processes content twice.
 7. **A formatted value of one paragraph is shown without its `<p>`,** so it can sit inside a sentence.
 8. **`show="sale"` shows a sale price only while the sale is on.** A price for a sale that hasn't started isn't what customers pay. This narrows the spec's wording, and Task 9 updates the spec.
 9. **Restoring a backup is refused if any value changed since the preview,** found by comparing the latest value-history ID.
@@ -1031,7 +1031,7 @@ Log::event( 'value_unusable', array( 'name' => $name, 'problem' => $code ) );
   - `range_below="2"` with 10 gives `8–10`. Each failure case shows the plain value to a visitor and adds a warning for a manager. The code runs `RangeBelow` only if `array_key_exists( 'range_below', $atts )`. With the attribute absent, a manager sees no warning. With `range_below=""`, a manager sees a warning, because a present empty attribute is a failure.
   - Unknown or missing name: nothing for visitors, a warning for managers. `[reusable_value name="<b>x</b>"]` shows `&lt;b&gt;` to a manager, never `<b>`.
   - Formatted text: another value inside it is shown with its own attributes; `[gallery]` or a shortcode registered by the test inside a value isn't run, even when the output goes through `do_shortcode()` again; a shortcode inside a tag's attribute isn't replaced; one paragraph comes without `<p>`, and two come with them.
-  - Square brackets in other types: a short-text value `See [gallery]` gives `See &#91;gallery&#93;`. A web link `https://example.org/?a[]=1` with `link="yes"` gives an `href` that contains `&#91;`.
+  - Square brackets in other types: a short-text value `See [gallery]` gives `See &#x5B;gallery&#x5D;`. A web link `https://example.org/?a[]=1` with `link="yes"` gives an `href` that contains `&#x5B;`.
   - `ValueRenderer::plain()`: `<ul><li>One</li><li>Two</li></ul>` gives `One Two`; two paragraphs give `A B`; `Tom &amp; Jo` gives `Tom & Jo`.
   - Damaged data that contains a loop ends and shows the rest.
   - Works in post content, a text widget, a block widget and a product description (through `the_content`, `widget_text_content`, `widget_block_content` and `woocommerce_short_description`).
@@ -1056,7 +1056,7 @@ private function formatted( string $stored ): string {
 
 /** No other shortcode may run, even if a page builder processes the output again. */
 private static function withoutBrackets( string $html ): string {
-	return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $html );
+	return str_replace( array( '[', ']' ), array( '&#x5B;', '&#x5D;' ), $html );
 }
 ```
 
