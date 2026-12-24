@@ -100,6 +100,7 @@ final class BackupTab implements Tab {
 	 * @param callable():void|null       $finish     Ends the request after the file. The default ends it with `exit`.
 	 * @param callable(string):void|null $sendHeader Sends one header line. The default is PHP's `header()`.
 	 * @param callable(string):bool|null $isUploaded Tells whether a path is an uploaded file. The default is PHP's `is_uploaded_file()`.
+	 * @param callable():mixed|null      $openStream Opens the stream that holds the file while it is built. The default is `php://temp`.
 	 */
 	public function __construct(
 		private readonly ValueStore $store,
@@ -108,9 +109,10 @@ final class BackupTab implements Tab {
 		private readonly RouteDetector $detector,
 		?callable $finish = null,
 		?callable $sendHeader = null,
-		?callable $isUploaded = null
+		?callable $isUploaded = null,
+		?callable $openStream = null
 	) {
-		$this->download   = new Download( $finish, $sendHeader );
+		$this->download   = new Download( $finish, $sendHeader, $openStream );
 		$this->isUploaded = null === $isUploaded
 			? static fn( string $path ): bool => is_uploaded_file( $path )
 			: \Closure::fromCallable( $isUploaded );
@@ -225,10 +227,14 @@ final class BackupTab implements Tab {
 		);
 		if ( null !== $failure ) {
 			Log::event( 'backup_export_failed', array( 'message' => $failure->getMessage() ) );
-			// The exporter reads the values before it prints anything, so a failure before the first piece is a failure to read the values.
-			$this->error = $began
-				? __( 'The history could not be read. No backup file was made. Try again, and check the database if it keeps happening.', 'reusable-values' )
-				: self::unreadableText();
+			if ( $failure instanceof DownloadError ) {
+				$this->error = Download::storageText();
+			} elseif ( $began ) {
+				// The exporter reads the values before it prints anything, so a failure before the first piece is a failure to read the values.
+				$this->error = __( 'The history could not be read. No backup file was made. Try again, and check the database if it keeps happening.', 'reusable-values' );
+			} else {
+				$this->error = self::unreadableText();
+			}
 		}
 	}
 

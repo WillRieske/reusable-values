@@ -9,7 +9,9 @@ declare( strict_types=1 );
 
 namespace ReusableValues\Tests\Integration\Admin;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReusableValues\Admin\Download;
+use ReusableValues\Admin\DownloadError;
 use ReusableValues\Store\DbError;
 use ReusableValues\Tests\Integration\IntegrationTestCase;
 
@@ -205,7 +207,7 @@ final class DownloadTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * When PHP compresses its own output, the length of the file is not the length that arrives, so send should switch the compression off or leave the length out.
+	 * When PHP compresses its own output, send should leave the length out: it cannot switch the compression off once PHP's handler is running.
 	 *
 	 * Method under test: {@see Download::send()}
 	 */
@@ -225,15 +227,133 @@ final class DownloadTest extends IntegrationTestCase {
 					$emit( 'abc' );
 				}
 			);
-			$compressing = filter_var( ini_get( 'zlib.output_compression' ), FILTER_VALIDATE_BOOLEAN );
 		} finally {
 			ob_get_clean();
 			ini_set( 'zlib.output_compression', $before ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Put back.
 		}
 
 		// Assert.
-		$sentLength = in_array( 'Content-Length: 3', $this->headers, true );
-		$this->assertTrue( ! $sentLength || ! $compressing );
+		$this->assertNotContains( 'Content-Length: 3', $this->headers );
+	}
+
+	/**
+	 * When PHP compresses the response, a real request should receive a body that matches its headers, and when it does not, the length of the file.
+	 *
+	 * Method under test: {@see Download::send()}
+	 *
+	 * @param string $setting The value of `zlib.output_compression` the server starts with.
+	 */
+	#[DataProvider( 'provide_compression_settings' )]
+	public function test_a_real_response_matches_its_headers( string $setting ): void {
+		// Arrange.
+		$port    = 8800 + random_int( 0, 150 );
+		$command = array( PHP_BINARY, '-d', 'zlib.output_compression=' . $setting, '-S', '127.0.0.1:' . $port, dirname( __DIR__ ) . '/fixtures/download-server.php' );
+		$pipes   = array();
+		$process = proc_open(
+			$command,
+			array(
+				1 => array( 'file', '/dev/null', 'w' ),
+				2 => array( 'file', '/dev/null', 'w' ),
+			),
+			$pipes
+		);
+		$this->assertIsResource( $process );
+		$body    = false;
+		$headers = array();
+
+		// Act.
+		try {
+			$context = stream_context_create(
+				array(
+					'http' => array(
+						'header'        => "Accept-Encoding: gzip\r\n",
+						'timeout'       => 10,
+						'ignore_errors' => true,
+					),
+				)
+			);
+			$handle  = false;
+			for ( $try = 0; $try < 50 && false === $handle; ++$try ) {
+				usleep( 100000 );
+				$handle = @fopen( 'http://127.0.0.1:' . $port . '/', 'r', false, $context ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The server needs a moment to start.
+			}
+			if ( false !== $handle ) {
+				$body    = stream_get_contents( $handle );
+				$meta    = stream_get_meta_data( $handle );
+				$headers = is_array( $meta['wrapper_data'] ?? null ) ? array_map( 'strval', $meta['wrapper_data'] ) : array();
+				fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- As above.
+			}
+		} finally {
+			proc_terminate( $process );
+			proc_close( $process );
+		}
+
+		// Assert.
+		$this->assertIsString( $body );
+		$lines    = strtolower( implode( "\n", $headers ) );
+		$gzipped  = str_contains( $lines, 'content-encoding: gzip' );
+		$expected = str_repeat( 'x', 200000 );
+		if ( 1 === preg_match( '/^content-length: (\d+)/m', $lines, $m ) ) {
+			$this->assertSame( (int) $m[1], strlen( $body ) );
+		}
+		$this->assertSame( $expected, $gzipped ? gzdecode( $body ) : $body );
+		if ( '0' === $setting ) {
+			$this->assertSame( 1, preg_match( '/^content-length: 200000$/m', $lines ) );
+		}
+	}
+
+	/**
+	 * Gives the settings of PHP's output compression to test with.
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public static function provide_compression_settings(): array {
+		return array(
+			'compression off' => array( '0' ),
+			'compression on'  => array( '1' ),
+		);
+	}
+
+	/**
+	 * When the temporary storage refuses a write, send should send nothing and return a failure about the storage.
+	 *
+	 * Method under test: {@see Download::send()}
+	 */
+	public function test_a_refused_write_sends_nothing(): void {
+		// Arrange.
+		stream_wrapper_register( 'rvfull', RefusingStream::class );
+		ob_start();
+		$download = new Download(
+			function (): void {
+				++$this->finished;
+			},
+			function ( string $line ): void {
+				$this->headers[] = $line;
+			},
+			static fn() => fopen( 'rvfull://file', 'w+' ) // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A stream that refuses.
+		);
+
+		// Act.
+		try {
+			$failure = $download->send(
+				'text/plain',
+				'a.txt',
+				static function ( callable $emit ): void {
+					$emit( str_repeat( 'x', 100 ) );
+					$emit( str_repeat( 'y', 100 ) );
+				}
+			);
+			$sent    = (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+			stream_wrapper_unregister( 'rvfull' );
+		}
+
+		// Assert.
+		$this->assertInstanceOf( DownloadError::class, $failure );
+		$this->assertSame( '', $sent );
+		$this->assertSame( array(), $this->headers );
+		$this->assertSame( 0, $this->finished );
 	}
 
 	// endregion send

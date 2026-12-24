@@ -420,7 +420,7 @@ asks for the page to be opened straight away.
 - **Database backups** include everything, because values and history are ordinary database tables.
   This is the only way to restore the history itself.
 - **Download backup** builds the file whole first (in a temporary stream, with the time limit lifted),
-  and only when it is complete sends its headers and length. If any read fails, no file is sent and the
+  and only when it is complete sends its headers and length (left out when PHP compresses the response). If any read fails, or the server has no room for the temporary file, no file is sent and the
   page says so. It saves one JSON file with every value (its name, type, value, limits, label and
   description), the full history, and the current WooCommerce values. The file states its format
   version and creation time.

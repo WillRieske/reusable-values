@@ -127,7 +127,7 @@ starts with a byte order mark, so spreadsheets read it as UTF-8, and it has the 
 in the site's time zone. Text that a spreadsheet could run as a formula gets an apostrophe in front.
 The file contains staff names. Store it privately.
 
-The file is built whole before it is sent. If the history cannot be read while it is built, no file is
+The file is built whole before it is sent. If the history cannot be read while it is built, or the server has no room to keep the file, no file is
 sent and the page says so, so you never get a CSV that stops early and looks complete. A long history
 can take a while to prepare.
 

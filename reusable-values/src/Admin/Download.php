@@ -48,18 +48,29 @@ final class Download {
 	private int $baseLevel;
 
 	/**
+	 * Opens the stream that holds the file while it is built.
+	 *
+	 * @var \Closure():(resource|false)
+	 */
+	private \Closure $openStream;
+
+	/**
 	 * Creates the download.
 	 *
 	 * @param callable():void|null       $finish     Ends the request after the file. The default ends it with `exit`.
 	 * @param callable(string):void|null $sendHeader Sends one header line. The default is PHP's `header()`.
+	 * @param callable():mixed|null      $openStream Opens the stream that holds the file while it is built. The default is `php://temp`.
 	 */
-	public function __construct( ?callable $finish = null, ?callable $sendHeader = null ) {
+	public function __construct( ?callable $finish = null, ?callable $sendHeader = null, ?callable $openStream = null ) {
 		$this->baseLevel  = ob_get_level();
 		$this->finish     = null === $finish
 			? static function (): void {
 				exit;
 			}
 			: \Closure::fromCallable( $finish );
+		$this->openStream = null === $openStream
+			? static fn() => fopen( 'php://temp', 'w+' ) // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A stream that PHP spills to disk, not a file of the site.
+			: \Closure::fromCallable( $openStream );
 		$this->sendHeader = null === $sendHeader
 			? static function ( string $line ): void {
 				header( $line );
@@ -73,35 +84,45 @@ final class Download {
 	 * @param string                               $contentType The `Content-Type` value.
 	 * @param string                               $filename    The name the browser saves the file under. It must hold only safe characters.
 	 * @param callable(callable(string):void):void $build       Writes the file: it gets a function that takes each piece of the file.
-	 * @return DbError|null Null when the file was sent and the request ended instead of returning (only a test's `$finish` returns); the failure when the file could not be built, in which case nothing was sent.
+	 * @return DbError|DownloadError|null Null when the file was sent and the request ended instead of returning (only a test's `$finish` returns); the failure when the file could not be built or kept, in which case nothing was sent.
 	 */
-	public function send( string $contentType, string $filename, callable $build ): ?DbError {
+	public function send( string $contentType, string $filename, callable $build ): DbError|DownloadError|null {
 		// A long history takes longer than a host's time limit, and a request that PHP stops half-way would leave nothing at all to say so.
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 0 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- A big file takes as long as it takes.
 		}
-		$stream = fopen( 'php://temp', 'w+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A stream that PHP spills to disk, not a file of the site.
-		if ( false === $stream ) {
-			return new DbError( 'The temporary stream for the file could not be opened.' );
+		// Whether PHP compresses the response must be read before any buffer is touched: its handler is the first buffer, and clearing it starts it, after which switching the setting off no longer stops it.
+		$compressed = self::compresses();
+		$stream     = ( $this->openStream )();
+		if ( ! is_resource( $stream ) ) {
+			return new DownloadError( 'The temporary stream for the file could not be opened.' );
 		}
+		// A full or unwritable temporary disk makes fwrite() write less without raising anything, and a file that is cut there would look whole.
 		$emit = static function ( string $text ) use ( $stream ): void {
-			fwrite( $stream, $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- As above.
+			$written = fwrite( $stream, $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- As above.
+			if ( strlen( $text ) !== $written ) {
+				throw new DownloadError( 'The temporary storage refused a write.' );
+			}
 		};
 		try {
 			$build( $emit );
-		} catch ( DbError $e ) {
+		} catch ( DbError | DownloadError $e ) {
 			fclose( $stream ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- As above.
 			return $e;
 		}
 		$length = ftell( $stream );
-		rewind( $stream );
+		$stat   = fstat( $stream );
+		if ( false === $length || false === $stat || $stat['size'] !== $length || ! rewind( $stream ) ) {
+			fclose( $stream ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- As above.
+			return new DownloadError( 'The temporary storage does not hold the whole file.' );
+		}
 
 		$this->clearOutput();
 		( $this->sendHeader )( 'Content-Type: ' . $contentType );
 		( $this->sendHeader )( 'Content-Disposition: attachment; filename="' . $filename . '"' );
 		( $this->sendHeader )( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
 		( $this->sendHeader )( 'X-Content-Type-Options: nosniff' );
-		if ( false !== $length && ! self::compresses() ) {
+		if ( ! $compressed ) {
 			( $this->sendHeader )( 'Content-Length: ' . $length );
 		}
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The response itself, not a file.
@@ -122,6 +143,13 @@ final class Download {
 	}
 
 	/**
+	 * Gives the message for a file that the server's temporary storage could not hold.
+	 */
+	public static function storageText(): string {
+		return __( 'The server\'s temporary storage could not hold the file, so no file was made. Free some disk space, or ask your host, and try again.', 'reusable-values' );
+	}
+
+	/**
 	 * Throws away what was printed before the file, so that none of it ends up in the file. Buffers that were open before the download was made stay open.
 	 */
 	private function clearOutput(): void {
@@ -134,17 +162,10 @@ final class Download {
 	}
 
 	/**
-	 * Tells whether PHP compresses its own output, which would make the length of the file wrong. It tries to switch the compression off first.
+	 * Tells whether PHP compresses its own output, which would make the length of the file wrong: the setting is on, or its output handler is open.
 	 */
 	private static function compresses(): bool {
-		if ( ! self::compressionIsOn() ) {
-			return false;
-		}
-		if ( ! headers_sent() ) {
-			ini_set( 'zlib.output_compression', '0' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- A file's length must be the length that arrives.
-		}
-
-		return self::compressionIsOn();
+		return self::compressionIsOn() || in_array( 'zlib output compression', ob_list_handlers(), true );
 	}
 
 	/**

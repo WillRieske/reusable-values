@@ -364,6 +364,39 @@ final class HistoryCsvTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the server's temporary storage refuses a write, the tab should send no file, and the page should blame the storage, not the database.
+	 *
+	 * Method under test: {@see HistoryTab::handle()}
+	 */
+	public function test_a_refused_write_sends_no_file_and_blames_the_storage(): void {
+		// Arrange.
+		stream_wrapper_register( 'rvfull', RefusingStream::class );
+		$this->entry( 'value', 'phone', 'label', 'a', 'b' );
+		$this->prepareRequest( array() );
+		ob_start();
+		$tab = $this->tab( static fn() => fopen( 'rvfull://file', 'w+' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A stream that refuses.
+
+		// Act.
+		try {
+			$tab->handle();
+			$out = (string) ob_get_contents();
+			ob_clean();
+			$tab->render();
+			$html = (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+			stream_wrapper_unregister( 'rvfull' );
+		}
+
+		// Assert.
+		$this->assertSame( '', $out );
+		$this->assertSame( array(), $this->headers );
+		$this->assertSame( 0, $this->finished );
+		$this->assertStringContainsString( 'temporary storage', $html );
+		$this->assertStringNotContainsString( 'The history could not be read.', $html );
+	}
+
+	/**
 	 * When the history cannot be read after the first thousand entries were read, the tab should send nothing of the file, so that no cut file can pass for a whole one.
 	 *
 	 * Method under test: {@see HistoryTab::handle()}
@@ -425,8 +458,10 @@ final class HistoryCsvTest extends AdminTestCase {
 
 	/**
 	 * Makes a tab whose headers and end of request are recorded.
+	 *
+	 * @param callable():mixed|null $openStream Opens the stream that holds the file, or null for the default.
 	 */
-	private function tab(): HistoryTab {
+	private function tab( ?callable $openStream = null ): HistoryTab {
 		$view = new EntryView( static fn() => Plugin::sources() );
 
 		return new HistoryTab(
@@ -441,7 +476,8 @@ final class HistoryCsvTest extends AdminTestCase {
 			},
 			function ( string $line ): void {
 				$this->headers[] = $line;
-			}
+			},
+			$openStream
 		);
 	}
 

@@ -761,6 +761,38 @@ final class BackupTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the server's temporary storage refuses a write, handle should send no file, and the page should blame the storage, not the database.
+	 *
+	 * Method under test: {@see BackupTab::handle()}
+	 */
+	public function test_download_blames_the_storage_when_a_write_is_refused(): void {
+		// Arrange.
+		stream_wrapper_register( 'rvfull', RefusingStream::class );
+		$this->createValue( 'phone', Type::ShortText, '555' );
+		$this->request( 'backup-download', array() );
+		ob_start();
+		$tab = $this->tab( static fn() => fopen( 'rvfull://file', 'w+' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A stream that refuses.
+
+		// Act.
+		try {
+			$tab->handle();
+			$sent = (string) ob_get_contents();
+			ob_clean();
+			$tab->render();
+			$html = (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+			stream_wrapper_unregister( 'rvfull' );
+		}
+
+		// Assert.
+		$this->assertSame( '', $sent );
+		$this->assertSame( array(), $this->headers );
+		$this->assertSame( 0, $this->finished );
+		$this->assertStringContainsString( 'temporary storage', (string) $this->textAt( $this->xpath( $html ), '//*[@role="alert"]' ) );
+	}
+
+	/**
 	 * When the history cannot be read after the values were read, handle should send no file at all, so that a cut backup is never offered, and the page should say so.
 	 *
 	 * Method under test: {@see BackupTab::handle()}
@@ -802,8 +834,10 @@ final class BackupTabTest extends AdminTestCase {
 
 	/**
 	 * Makes a tab whose upload check, headers and end of request are recorded.
+	 *
+	 * @param callable():mixed|null $openStream Opens the stream that holds the file, or null for the default.
 	 */
-	private function tab(): BackupTab {
+	private function tab( ?callable $openStream = null ): BackupTab {
 		return new BackupTab(
 			Plugin::store(),
 			$this->historyReader(),
@@ -815,7 +849,8 @@ final class BackupTabTest extends AdminTestCase {
 			function ( string $line ): void {
 				$this->headers[] = $line;
 			},
-			fn(): bool => $this->uploaded
+			fn(): bool => $this->uploaded,
+			$openStream
 		);
 	}
 

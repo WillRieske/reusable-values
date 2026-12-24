@@ -104,6 +104,7 @@ final class HistoryTab implements Tab {
 	 * @param RouteDetector              $detector   Tells how the request arrived.
 	 * @param callable():void|null       $finish     Ends the request after the CSV. The default ends it with `exit`.
 	 * @param callable(string):void|null $sendHeader Sends one header line. The default is PHP's `header()`.
+	 * @param callable():mixed|null      $openStream Opens the stream that holds the file while it is built. The default is `php://temp`.
 	 */
 	public function __construct(
 		private readonly History $history,
@@ -113,10 +114,11 @@ final class HistoryTab implements Tab {
 		private readonly HistoryCsv $csv,
 		private readonly RouteDetector $detector,
 		?callable $finish = null,
-		?callable $sendHeader = null
+		?callable $sendHeader = null,
+		?callable $openStream = null
 	) {
 		$this->sources  = \Closure::fromCallable( $sources );
-		$this->download = new Download( $finish, $sendHeader );
+		$this->download = new Download( $finish, $sendHeader, $openStream );
 	}
 
 	/**
@@ -327,7 +329,7 @@ final class HistoryTab implements Tab {
 		if ( null !== $failure ) {
 			// Nothing was sent, so no cut file exists. The page says that no file was made.
 			Log::event( 'history_csv_failed', array( 'message' => $failure->getMessage() ) );
-			$this->downloadError = self::unreadableText();
+			$this->downloadError = $failure instanceof DownloadError ? Download::storageText() : self::unreadableText();
 		}
 	}
 
