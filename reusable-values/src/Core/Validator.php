@@ -225,7 +225,7 @@ final class Validator {
 	 * @param Limits $limits The limits.
 	 */
 	private function formattedText( string $text, Limits $limits ): Validation {
-		if ( '' === self::trim( html_entity_decode( strip_tags( $text ) ) ) ) {
+		if ( '' === self::trim( html_entity_decode( strip_tags( $text ), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8' ) ) ) {
 			return Validation::refused( 'blank' );
 		}
 		$cleaned = self::trim( $this->cleaner->clean( $text ) );

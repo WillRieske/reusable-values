@@ -267,7 +267,7 @@ enum Type: string {
 }
 
 final class InvalidLimits extends \InvalidArgumentException {
-	public readonly string $code;  // 'limits_order' or 'limits_invalid'
+	public readonly string $reason; // 'limits_order' or 'limits_invalid' (not $code: Exception already has a numeric one)
 	public readonly string $field; // 'min', 'max' or 'max_length'
 }
 
@@ -338,7 +338,7 @@ final class Name { public static function isValid( string $name ): bool; } // /\
 - Formatted text is blank when, after removing `/<[^>]*>/g` (JavaScript) or `strip_tags` (PHP), replacing `&nbsp;` with a space (JavaScript) or decoding entities with `html_entity_decode` (PHP), and trimming, nothing is left. JavaScript refuses it as `blank`.
 - Email: `/^[A-Za-z0-9.!#$%&'*+\/=?^_\x60{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/`, at most 254 characters.
 - Web link: `/^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:[\/?#][A-Za-z0-9\-~+_.?#=!&;,\/:%@$|*'()]*)?$/`, at most 2,000 characters. The path class holds characters `esc_url()` leaves unchanged, except `&` and `'`, which it writes as entities. Square brackets are not in the class, because `esc_url()` rewrites them to `%5B` and `%5D`. Also refuse `%0a` and `%0d` in any letter case, which `esc_url()` removes, and the text `;//`, which it rewrites to `://`.
-- Limits: `min` and `max` are integers (or their canonical text) with at most 15 digits, `min` no higher than `max`. `max_length` is 1 to 1,000 for short text (default 200) and 1 to 100,000 for formatted text (default 10,000). An unknown key is `InvalidLimits`. A bad order has code `limits_order` and field `min`; any other bad key or value has code `limits_invalid` and the name of the field.
+- Limits: `min` and `max` are integers (or their canonical text) with at most 15 digits, `min` no higher than `max`. `max_length` is 1 to 1,000 for short text (default 200) and 1 to 100,000 for formatted text (default 10,000). An unknown key is `InvalidLimits`. A bad order has reason `limits_order` and field `min`; any other bad key or value has reason `limits_invalid` and the name of the field.
 - `toJson()` writes keys in the order `min`, `max`, `max_length`. With no keys it returns exactly `{}`: use `json_encode( (object) array() )`, never `json_encode( array() )`, which gives `[]`.
 - `sameMeaning()` treats a text as an object only if `json_decode( $text, false )` returns an `stdClass`. If both are objects, it casts canonical number text to integers, sorts keys and compares. Otherwise it compares the raw text. `fromJson( $type, '[]' )` returns null.
 - Name: `/^[a-z][a-z0-9-]{0,63}$/` in JavaScript, which has no `\A` or `\z`. PHP uses `\A` and `\z` with `D`.
@@ -361,7 +361,7 @@ final class Name { public static function isValid( string $name ): bool; } // /\
   - `fromNative( WholeNumber, '10' )`, `fromNative( WholeNumber, 10.0 )`, `fromNative( NumberRange, [1,2,3] )` and `fromNative( ShortText, 5 )` each throw `\InvalidArgumentException`.
   - `toNative( fromNative-then-check )` returns the same integer, range and text.
   - `isStorable()` is false for `"8–10"`, `[8, 10]` with a space, `["8","10"]` and `[10,8]` as ranges, and `" 10"` as a number.
-  - `Limits`: each invalid case, with its `code` and `field`; `sameMeaning( '{"min":0}', '{"min":"0"}' )` is true and key order doesn't matter; `sameMeaning( '{"min":0}', '{}' )` is false; `sameMeaning( '{}', '[]' )` is false; damaged JSON gives null, and so does `fromJson( $type, '[]' )`.
+  - `Limits`: each invalid case, with its `reason` and `field`; `sameMeaning( '{"min":0}', '{"min":"0"}' )` is true and key order doesn't matter; `sameMeaning( '{"min":0}', '{}' )` is false; `sameMeaning( '{}', '[]' )` is false; damaged JSON gives null, and so does `fromJson( $type, '[]' )`.
   - `Limits::toJson()`: for Email it is `{}`; for Whole number with min 0 and max 100 it is `{"min":0,"max":100}`.
 
 - [ ] **Step 3: Run both and see them fail.** `docker compose run --rm -T php composer test` and `node --test tests/js/validation.test.js`.
@@ -1375,7 +1375,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 
 **Interfaces:**
 
-- Consumes: `ValueStore`, `Outcome` (with `$errors` and `$loop`), `Validator`, `Limits`, `InvalidLimits` (with `$code` and `$field`), `UsageSearch`, `Registry`, `Reader::problems()`, `Sync::failures()` (read only; Task 6 owns it), `History`, `ValueRenderer::plain()`, `Access`, `ValueSource` (its edit-link callable).
+- Consumes: `ValueStore`, `Outcome` (with `$errors` and `$loop`), `Validator`, `Limits`, `InvalidLimits` (with `$reason` and `$field`), `UsageSearch`, `Registry`, `Reader::problems()`, `Sync::failures()` (read only; Task 6 owns it), `History`, `ValueRenderer::plain()`, `Access`, `ValueSource` (its edit-link callable).
 - Produces: `Messages::text( string $code, array<string,int|string> $params = [] ): string`, `Messages::templates(): array<string,string>` (with `{min}`, `{max}`, `{max_length}` and `{names}` placeholders, given to the browser), `Messages::CODES` (one constant list of every error code); `interface Tab { public function slug(): string; public function title(): string; public function isVisible(): bool; public function actions(): array; public function handle(): void; public function render(): void; }` (`actions()` is `list<string>`, the posted actions the tab handles); `Page::__construct( Tab ...$tabs )`; `Page::tabs(): array`; `Page::url( array $args = [] ): string`; `Page::register(): void`; `Notices::__construct( callable $problems, callable $failures, History $history, callable $catchUpNeeded )`; `AdminTestCase::open( array $get, array $post = [] ): string`.
 - `Plugin::boot()` is the only place that lists tabs. Tasks 12 and 13 add their tabs there. In `Plugin.php`, Task 11 replaces the `ValueSource` edit-link closure (Task 8 passes one that returns null) with one that returns `Page::url( array( 'edit' => $name ) )`.
 - `AdminTestCase::setUp()` requires `ABSPATH . 'wp-admin/includes/admin.php'` (it has `submit_button()`) and calls `set_current_screen( 'toplevel_page_reusable-values' )`. It adds a `wp_die_handler` filter that throws `DieException`, and a `wp_redirect` filter that throws `RedirectException` holding the URL. `open()` sets `$_GET`, `$_POST`, `$_REQUEST` (the merge of both, because `check_admin_referer()` reads it) and `$_SERVER['REQUEST_METHOD']`, then runs `handle()` and `render()` and returns the HTML. `tearDown()` empties the superglobals and removes the filters.
@@ -1399,7 +1399,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 - The formatted editor allows only bold, italic, link and list. Use the `teeny_mce_buttons` filter, limited to this editor's ID, to return `bold,italic,link,bullist,numlist`. Pass `'quicktags' => array( 'buttons' => 'strong,em,link,ul,ol,li' )`. Otherwise teeny adds buttons whose tags the cleaner removes, and every save fails with `html_removed`.
 - Each input has a `<label>`, the value's own description as the help text under it, and an error element `id="{field}-error"` tied by `aria-describedby`, with `aria-invalid` when wrong.
 - An error summary with `role="alert"` and links to the fields is at the top and takes focus after a refused save.
-- `ValueForm` builds `Limits` inside `try`/`catch`. On `InvalidLimits` it returns `Outcome::refused( array( 'limits' => $e->code ) )`, with `$e->code` being `limits_order` or `limits_invalid`.
+- `ValueForm` builds `Limits` inside `try`/`catch`. On `InvalidLimits` it returns `Outcome::refused( array( 'limits' => $e->reason ) )`, with `$e->reason` being `limits_order` or `limits_invalid`. (`$e->code` is the exception's numeric code, always 0; do not use it.)
 - For required values, limits, label and description are shown as text, with the reason they can't be edited.
 - On `html_removed` the form shows the cleaned text and says what to do.
 - On `changed_since`, for every field whose stored text differs from the posted text, the form shows the stored text under the field with the line "Someone else saved this field. Saving now replaces it." The form carries the new version.

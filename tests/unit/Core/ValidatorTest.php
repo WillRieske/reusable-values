@@ -116,9 +116,54 @@ final class ValidatorTest extends TestCase {
 
 		// Act.
 		$result = $validator->check( Type::ShortText, $limits, "\xc2\xa0ab\xc2\xa0 \t" );
+		$lone   = $validator->check( Type::ShortText, $limits, "\xa0a" );
 
 		// Assert.
 		$this->assertSame( 'ab', $result->value );
+		$this->assertSame( 'not_text', $lone->error );
+	}
+
+	/**
+	 * When the cleaner returns text with trailing whitespace, check should store it trimmed so isStorable accepts it.
+	 *
+	 * Method under test: {@see Validator::check()}
+	 */
+	public function test_check_stores_trimmed_cleaner_output(): void {
+		// Arrange.
+		$validator = new Validator( self::padder() );
+		$limits    = Limits::fromArray( Type::FormattedText, array() );
+
+		// Act.
+		$stored  = $validator->check( Type::FormattedText, $limits, 'Hi' );
+		$removed = $validator->check( Type::FormattedText, $limits, 'Hi <script>x</script>' );
+
+		// Assert.
+		$this->assertSame( 'Hi', $stored->value );
+		$this->assertTrue( $validator->isStorable( Type::FormattedText, $limits, (string) $stored->value ) );
+		$this->assertSame( array( 'html_removed', 'Hi' ), array( $removed->error, $removed->cleaned ) );
+	}
+
+	/**
+	 * When the page character set is not UTF-8, check should still treat a no-break space entity as blank.
+	 *
+	 * Method under test: {@see Validator::check()}
+	 */
+	public function test_check_refuses_a_no_break_space_entity_whatever_the_default_charset(): void {
+		// Arrange.
+		$validator = new Validator( self::passthrough() );
+		$limits    = Limits::fromArray( Type::FormattedText, array() );
+		$before    = ini_get( 'default_charset' );
+		ini_set( 'default_charset', 'ISO-8859-1' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- restored below.
+
+		// Act.
+		try {
+			$result = $validator->check( Type::FormattedText, $limits, '<p>&nbsp;</p>' );
+		} finally {
+			ini_set( 'default_charset', (string) $before ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- restores the setting.
+		}
+
+		// Assert.
+		$this->assertSame( 'blank', $result->error );
 	}
 
 	/**
@@ -495,6 +540,31 @@ final class ValidatorTest extends TestCase {
 			public function removesAnything( string $html ): bool {
 				unset( $html );
 				return false;
+			}
+		};
+	}
+
+	/**
+	 * Gives a cleaner that removes script elements and ends its output with a line break and a no-break space.
+	 */
+	private static function padder(): HtmlCleaner {
+		return new class() implements HtmlCleaner {
+			/**
+			 * Removes scripts and pads the end.
+			 *
+			 * @param string $html The text.
+			 */
+			public function clean( string $html ): string {
+				return (string) preg_replace( '/<script>.*?<\/script>/s', '', $html ) . "\n\xc2\xa0";
+			}
+
+			/**
+			 * Says whether a script element is present.
+			 *
+			 * @param string $html The text.
+			 */
+			public function removesAnything( string $html ): bool {
+				return str_contains( $html, '<script>' );
 			}
 		};
 	}
