@@ -26,8 +26,8 @@ final class Registration {
 	 * @param Type   $type        The type.
 	 * @param string $default     The value it starts with, as stored; a range is `[8,10]`.
 	 * @param Limits $limits      The limits.
-	 * @param string $label       The label.
-	 * @param string $description The description.
+	 * @param string $label       The label, already trimmed and checked by {@see \ReusableValues\Core\LabelRules}.
+	 * @param string $description The description, already trimmed and checked by {@see \ReusableValues\Core\LabelRules}.
 	 */
 	public function __construct(
 		public readonly string $name,

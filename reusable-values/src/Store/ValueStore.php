@@ -15,6 +15,7 @@ use ReusableValues\Backup\RestoreItem;
 use ReusableValues\Core\ChangeType;
 use ReusableValues\Core\Fields;
 use ReusableValues\Core\Inclusion;
+use ReusableValues\Core\LabelRules;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Name;
 use ReusableValues\Core\ShortcodeText;
@@ -29,16 +30,6 @@ use ReusableValues\Registry\Registration;
  * directly in the database, checks the form's version, and then saves the change together with its history entries.
  */
 final class ValueStore {
-
-	/**
-	 * The longest label, in characters.
-	 */
-	private const LABEL_LENGTH = 200;
-
-	/**
-	 * The longest description, in characters.
-	 */
-	private const DESCRIPTION_LENGTH = 1000;
 
 	/**
 	 * The codes the validator gives when the limits are what refuse a value.
@@ -467,7 +458,7 @@ final class ValueStore {
 			return 'limits_invalid';
 		}
 		if ( null === $required ) {
-			$code = $this->textRefusal( 'label', $item->label ) ?? $this->textRefusal( 'description', $item->description );
+			$code = LabelRules::refusal( 'label', $item->label ) ?? LabelRules::refusal( 'description', $item->description );
 			if ( null !== $code ) {
 				return $code;
 			}
@@ -820,7 +811,7 @@ final class ValueStore {
 			$errors['name'] = 'name_invalid';
 		}
 		foreach ( array( 'label', 'description' ) as $field ) {
-			$code = $this->textRefusal( $field, 'label' === $field ? $draft->label : $draft->description );
+			$code = LabelRules::refusal( $field, 'label' === $field ? $draft->label : $draft->description );
 			if ( null !== $code ) {
 				$errors[ $field ] = $code;
 			}
@@ -844,24 +835,6 @@ final class ValueStore {
 			}
 		}
 		return $errors;
-	}
-
-	/**
-	 * Gives the code that refuses a label or a description, or null when the text is allowed.
-	 *
-	 * @param string $field `label` or `description`.
-	 * @param string $text  The text as typed.
-	 */
-	private function textRefusal( string $field, string $text ): ?string {
-		$text = Validator::trim( $text );
-		if ( '' === $text ) {
-			return $field . '_blank';
-		}
-		if ( mb_strlen( $text, 'UTF-8' ) > ( 'label' === $field ? self::LABEL_LENGTH : self::DESCRIPTION_LENGTH ) ) {
-			return $field . '_too_long';
-		}
-
-		return null;
 	}
 
 	/**

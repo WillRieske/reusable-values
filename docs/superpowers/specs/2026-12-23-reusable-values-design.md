@@ -199,7 +199,9 @@ $percent = reusable_values_get( 'discount-percent' );
 - If a value with that name exists with another type, or was deleted with another type, registration
   fails with an admin notice, and reads return the default.
 - `reusable_values_get()` returns the right PHP type: an integer for a whole number, a two-item
-  array for a range, and a string for the rest.
+  array for a range, and a string for the rest. It works on or after `init` at priority 5, when the
+  registry opens; a call before then still answers, but fails with a developer warning, because the
+  registrations are not known yet.
 - If the stored value is missing or breaks its type or limits, the read returns the registered
   default and logs an error. Administrators also see a notice naming the value, because the site is
   then using a different number from the one on the page. A name that isn't registered or stored

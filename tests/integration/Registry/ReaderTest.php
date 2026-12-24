@@ -150,6 +150,48 @@ final class ReaderTest extends IntegrationTestCase {
 		$this->assertSame( 12, $value );
 	}
 
+	/**
+	 * When the public function is called after the registry opened, it should give no developer warning.
+	 *
+	 * Method under test: {@see reusable_values_get()}
+	 */
+	public function test_the_public_function_does_not_warn_once_the_registry_has_opened(): void {
+		// Arrange.
+		$this->assertTrue( Plugin::registry()->hasOpened(), 'The test site should have run the init action.' );
+
+		// Act.
+		$value = reusable_values_get( 'no-such-value' );
+
+		// Assert.
+		$this->assertNull( $value );
+		$this->assertSame( array(), $this->wrong );
+	}
+
+	/**
+	 * When the public function is called before the registry opened, it should warn the developer and still give what it gives today.
+	 *
+	 * Method under test: {@see reusable_values_get()}
+	 */
+	public function test_the_public_function_warns_before_the_registry_opens(): void {
+		// Arrange.
+		$limits  = Limits::fromArray( Type::WholeNumber, array() );
+		$created = Plugin::store()->create( new Draft( 'prep-hours', Type::WholeNumber, '12', $limits, 'Prep hours', 'How long.' ), $this->actor );
+		$this->assertTrue( $created->saved );
+		$flag = new \ReflectionProperty( Registry::class, 'opened' );
+		$flag->setValue( Plugin::registry(), false );
+
+		// Act.
+		try {
+			$value = reusable_values_get( 'prep-hours' );
+		} finally {
+			$flag->setValue( Plugin::registry(), true );
+		}
+
+		// Assert.
+		$this->assertSame( 12, $value );
+		$this->assertSame( array( 'reusable_values_get' ), $this->wrong );
+	}
+
 	// endregion native
 
 	// region stored

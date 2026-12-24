@@ -13,7 +13,6 @@ defined( 'ABSPATH' ) || exit;
 
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Validation;
-use ReusableValues\Core\Validator;
 use ReusableValues\Store\Actor;
 use ReusableValues\Store\StoredValue;
 use ReusableValues\Store\ValueStore;
@@ -79,8 +78,8 @@ final class Sync {
 		return null === $row
 			|| $registration->type->value !== $row->type
 			|| ! Limits::sameMeaning( $row->limits, $registration->limits->toJson() )
-			|| Validator::trim( $registration->label ) !== $row->label
-			|| Validator::trim( $registration->description ) !== $row->description;
+			|| $registration->label !== $row->label
+			|| $registration->description !== $row->description;
 	}
 
 	/**

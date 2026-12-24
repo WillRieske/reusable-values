@@ -90,6 +90,8 @@ $percent = function_exists( 'reusable_values_get' )
 - `reusable_values_get( string $name )` reads a value as PHP data: an integer for a whole number, a
   list of two integers for a range, and a string for the rest. A registered value that is missing or
   unusable gives its registered default. A name that is neither registered nor stored gives `null`.
+  Call it on or after `init` at priority 5, when the registrations are known. A call before then
+  gives a developer warning, and a registered value with no row gives `null` instead of its default.
 - Registering never overwrites a stored value. The value is a required value while the registering
   plugin is active, and cannot be deleted.
 

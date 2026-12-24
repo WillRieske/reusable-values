@@ -12,6 +12,7 @@ namespace ReusableValues\Admin;
 defined( 'ABSPATH' ) || exit;
 
 use ReusableValues\Core\InvalidLimits;
+use ReusableValues\Core\LabelRules;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Type;
 use ReusableValues\Core\Validation;
@@ -559,7 +560,7 @@ final class ValueForm {
 			'<input type="text" id="rv-%1$s" name="rv_%1$s" value="%2$s" class="regular-text"%3$s',
 			esc_attr( $field ),
 			reusable_values_escape_text( $text ),
-			'label' === $field ? ' maxlength="200"' : ''
+			'label' === $field ? ' maxlength="' . absint( LabelRules::LABEL_LENGTH ) . '"' : ''
 		);
 		$this->describe( $field, $report );
 		echo '>';

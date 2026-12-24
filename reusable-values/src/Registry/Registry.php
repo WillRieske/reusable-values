@@ -12,6 +12,7 @@ namespace ReusableValues\Registry;
 defined( 'ABSPATH' ) || exit;
 
 use ReusableValues\Core\InvalidLimits;
+use ReusableValues\Core\LabelRules;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Name;
 use ReusableValues\Core\Type;
@@ -22,16 +23,6 @@ use ReusableValues\Store\ValueStore;
  * Collects registrations while the `reusable_values_init` action runs and refuses everything else.
  */
 final class Registry {
-
-	/**
-	 * The most characters of a label.
-	 */
-	private const LABEL_LENGTH = 200;
-
-	/**
-	 * The most characters of a description.
-	 */
-	private const DESCRIPTION_LENGTH = 1000;
 
 	/**
 	 * The settings a registration may hold.
@@ -53,12 +44,26 @@ final class Registry {
 	private bool $isOpen = false;
 
 	/**
+	 * Whether the init action has run, so that the registrations are complete.
+	 *
+	 * @var bool
+	 */
+	private bool $opened = false;
+
+	/**
 	 * Creates the registry.
 	 *
 	 * @param ValueStore $store     The store, which learns which values are required.
 	 * @param Validator  $validator Checks defaults.
 	 */
 	public function __construct( private readonly ValueStore $store, private readonly Validator $validator ) {
+	}
+
+	/**
+	 * Tells whether the init action is running or has run, so that a read of a registered value finds its registration.
+	 */
+	public function hasOpened(): bool {
+		return $this->isOpen || $this->opened;
 	}
 
 	/**
@@ -92,6 +97,7 @@ final class Registry {
 			do_action( 'reusable_values_init' );
 		} finally {
 			$this->isOpen = false;
+			$this->opened = true;
 			if ( $switched ) {
 				restore_previous_locale();
 			}
@@ -158,10 +164,10 @@ final class Registry {
 		} catch ( InvalidLimits $e ) {
 			return 'The limits cannot be used (' . $e->reason . ' in ' . $e->field . ').';
 		}
-		$label       = $this->text( $args['label'] ?? null, self::LABEL_LENGTH );
-		$description = $this->text( $args['description'] ?? null, self::DESCRIPTION_LENGTH );
+		$label       = $this->text( 'label', $args['label'] ?? null );
+		$description = $this->text( 'description', $args['description'] ?? null );
 		if ( null === $label || null === $description ) {
-			return 'The label and the description are required, and may be at most ' . self::LABEL_LENGTH . ' and ' . self::DESCRIPTION_LENGTH . ' characters.';
+			return 'The label and the description are required, and may be at most ' . LabelRules::LABEL_LENGTH . ' and ' . LabelRules::DESCRIPTION_LENGTH . ' characters.';
 		}
 		try {
 			$checked = $this->validator->check( $type, $limits, $this->validator->fromNative( $type, $args['default'] ?? null ) );
@@ -175,17 +181,13 @@ final class Registry {
 	}
 
 	/**
-	 * Trims a label or description and checks its length.
+	 * Trims a label or description and checks it against the rule the store uses.
 	 *
-	 * @param mixed $text   What the code gave.
-	 * @param int   $length The most characters.
+	 * @param string $field `label` or `description`.
+	 * @param mixed  $text  What the code gave.
 	 */
-	private function text( mixed $text, int $length ): ?string {
-		if ( ! is_string( $text ) ) {
-			return null;
-		}
-		$text = Validator::trim( $text );
-		return '' === $text || mb_strlen( $text, 'UTF-8' ) > $length ? null : $text;
+	private function text( string $field, mixed $text ): ?string {
+		return is_string( $text ) ? LabelRules::clean( $field, $text ) : null;
 	}
 
 	/**
@@ -199,7 +201,7 @@ final class Registry {
 			&& $a->default === $b->default
 			&& $a->label === $b->label
 			&& $a->description === $b->description
-			&& Limits::sameMeaning( $a->limits->toJson(), $b->limits->toJson() );
+			&& $a->limits->toJson() === $b->limits->toJson();
 	}
 
 	/**
@@ -209,6 +211,7 @@ final class Registry {
 	 * @param string $message What is wrong.
 	 */
 	private function refuse( string $name, string $message ): bool {
+		// 0.1.0 is the version that introduced this message, which is what WordPress wants here, not the running version.
 		_doing_it_wrong( 'reusable_values_register', esc_html( 'The value "' . $name . '" was not registered. ' . $message ), '0.1.0' );
 		return false;
 	}

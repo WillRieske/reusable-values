@@ -72,14 +72,12 @@ final class Reader {
 			return $default;
 		}
 
-		$problem = $this->problemOf( $row, $registration );
-		if ( null !== $problem ) {
-			$this->report( $name, $problem );
+		$usable = $this->usable( $row, $registration );
+		if ( is_string( $usable ) ) {
+			$this->report( $name, $usable );
 			return $default;
 		}
-		$type   = $row->typeOrNull();
-		$limits = $registration->limits ?? $row->limitsOrNull();
-		return null === $type || null === $limits ? $default : new ReadValue( $row->value, $type, $limits );
+		return $usable;
 	}
 
 	/**
@@ -93,11 +91,8 @@ final class Reader {
 		if ( null === $value ) {
 			return null;
 		}
-		try {
-			return $this->validator->toNative( $value->type, $value->stored );
-		} catch ( \InvalidArgumentException ) {
-			return null;
-		}
+		// The text is stored text that passed isStorable(), or a default that passed check(), so it converts.
+		return $this->validator->toNative( $value->type, $value->stored );
 	}
 
 	/**
@@ -123,9 +118,10 @@ final class Reader {
 		foreach ( $names as $name ) {
 			$registration = $this->registry->get( $name );
 			$row          = $rows[ $name ] ?? null;
+			$result       = null === $row ? null : $this->usable( $row, $registration );
 			$problem      = null === $row
 				? ( null !== $registration && ! $this->store->readFailed() && $this->wasRemoved( $name ) ? 'missing' : null )
-				: $this->problemOf( $row, $registration );
+				: ( is_string( $result ) ? $result : null );
 			if ( null !== $problem ) {
 				$problems[ $name ] = $problem;
 			}
@@ -134,12 +130,13 @@ final class Reader {
 	}
 
 	/**
-	 * Names what is wrong with a stored row, or null when it is usable.
+	 * Gives the value a stored row holds, or names what is wrong with it.
 	 *
 	 * @param StoredValue       $row          The row.
 	 * @param Registration|null $registration The registration, if the code registered the value.
+	 * @return ReadValue|string The usable value, or the problem code: damaged or type_mismatch.
 	 */
-	private function problemOf( StoredValue $row, ?Registration $registration ): ?string {
+	private function usable( StoredValue $row, ?Registration $registration ): ReadValue|string {
 		$type = $row->typeOrNull();
 		if ( null !== $registration && $type !== $registration->type ) {
 			return 'type_mismatch';
@@ -148,7 +145,7 @@ final class Reader {
 		if ( null === $type || ! $limits instanceof Limits || ! $this->validator->isStorable( $type, $limits, $row->value ) ) {
 			return 'damaged';
 		}
-		return null;
+		return new ReadValue( $row->value, $type, $limits );
 	}
 
 	/**
