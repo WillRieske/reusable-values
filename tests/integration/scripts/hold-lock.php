@@ -2,7 +2,7 @@
 /**
  * Locks one item, prints `locked`, holds the lock for a number of seconds and ends.
  *
- * Arguments: the item as "source:item", then the seconds to hold it.
+ * Arguments: the item as "source:item", then the seconds to hold it (a decimal number is fine).
  *
  * @package ReusableValues
  */
@@ -29,14 +29,14 @@ add_filter(
 
 $reusable_values_db                                    = new \ReusableValues\Store\Db( $wpdb );
 list( $reusable_values_source, $reusable_values_item ) = explode( ':', $args[0], 2 );
-$reusable_values_seconds                               = (int) $args[1];
+$reusable_values_seconds                               = (float) $args[1];
 
 $reusable_values_result = $reusable_values_db->locked(
 	array( new \ReusableValues\Store\ItemKey( $reusable_values_source, $reusable_values_item ) ),
 	static function () use ( $reusable_values_seconds ): bool {
 		fwrite( STDOUT, "locked\n" );
 		fflush( STDOUT );
-		sleep( $reusable_values_seconds );
+		usleep( (int) ( $reusable_values_seconds * 1000000 ) );
 		return true;
 	}
 );

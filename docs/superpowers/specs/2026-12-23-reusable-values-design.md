@@ -314,10 +314,11 @@ This section appears only when WooCommerce is active.
 - **Coupons:** discount type, amount, expiration date and status.
 
 The current price is recorded separately because a scheduled sale changes only that: when the sale
-starts or ends, the regular price, sale price and dates all stay the same. A variable product has no
-price of its own, so its variations are recorded instead. Only the status of the variable product
-itself is recorded, because WooCommerce saves it again after each change to a variation. Status
-shows when an item is published, unpublished, trashed, restored or deleted.
+starts or ends, the regular price, sale price and dates all stay the same. A variable or grouped
+product has no price of its own, so its variations or children are recorded instead. Only the status
+of the variable or grouped product itself is recorded, because WooCommerce saves it again after each
+change to a variation or child. Status shows when an item is published, unpublished, trashed,
+restored or deleted.
 Values are read live from WooCommerce, never from a copy. Each row links to WooCommerce's edit
 screen. Coupon rows are labeled with the coupon's code, which only staff can see here. There is no
 edit or restore here: the history shows the old value, and staff change it in

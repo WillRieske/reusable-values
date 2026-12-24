@@ -1,0 +1,86 @@
+<?php
+/**
+ * Something that has items with a history.
+ *
+ * @package ReusableValues
+ */
+
+declare( strict_types=1 );
+
+namespace ReusableValues\Source;
+
+defined( 'ABSPATH' ) || exit;
+
+use ReusableValues\Store\ItemKey;
+
+/**
+ * A kind of item the history tracks: this plugin's own values, or WooCommerce products and coupons.
+ */
+interface Source {
+
+	/**
+	 * Gives the history sources this source owns, such as `product`, `variation` and `coupon`.
+	 *
+	 * @return list<string>
+	 */
+	public function ids(): array;
+
+	/**
+	 * Gives the name people see for the source.
+	 */
+	public function title(): string;
+
+	/**
+	 * Tells whether the current person may see this source's items and history.
+	 */
+	public function isVisible(): bool;
+
+	/**
+	 * Gives the existing items with an ID above $afterId, in ID order.
+	 *
+	 * @param int $afterId Only items after this ID; 0 starts from the beginning.
+	 * @param int $limit   How many items at most.
+	 * @return list<Item>
+	 */
+	public function items( int $afterId, int $limit ): array;
+
+	/**
+	 * Gives one existing item, or null when there is none.
+	 *
+	 * @param ItemKey $key The item.
+	 */
+	public function item( ItemKey $key ): ?Item;
+
+	/**
+	 * Gives the stored values of the items, never from a cache.
+	 *
+	 * A null marks a field the item does not have. An item that does not exist is left out.
+	 *
+	 * @param list<ItemKey> $keys The items.
+	 * @return array<string,array<string,?string>> Keyed by "source:item".
+	 */
+	public function read( array $keys ): array;
+
+	/**
+	 * Gives the label of a history field.
+	 *
+	 * @param string $field The field's name.
+	 */
+	public function fieldLabel( string $field ): string;
+
+	/**
+	 * Gives a value as people read it.
+	 *
+	 * @param ItemKey $key   The item.
+	 * @param string  $field The field's name.
+	 * @param string  $value The stored text.
+	 */
+	public function display( ItemKey $key, string $field, string $value ): string;
+
+	/**
+	 * Gives the address of the item's edit page, or null when it has none.
+	 *
+	 * @param ItemKey $key The item.
+	 */
+	public function editUrl( ItemKey $key ): ?string;
+}

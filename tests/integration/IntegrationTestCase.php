@@ -72,6 +72,17 @@ abstract class IntegrationTestCase extends TestCase {
 			)
 		);
 
+		$this->removeTestPosts();
+
+		wp_cache_flush();
+		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * Removes the posts of the types the tests create, above the ID the site had before any test ran.
+	 */
+	protected function removeTestPosts(): void {
+		global $wpdb;
 		$baseline = (int) get_option( self::BASELINE_OPTION, 0 );
 		if ( $baseline <= 0 ) {
 			$this->fail( self::BASELINE_OPTION . ' is missing, so test posts cannot be cleaned up; run docker/setup.sh.' );
@@ -81,9 +92,6 @@ abstract class IntegrationTestCase extends TestCase {
 		foreach ( $ids as $id ) {
 			wp_delete_post( (int) $id, true );
 		}
-
-		wp_cache_flush();
-		wp_set_current_user( 0 );
 	}
 
 	/**

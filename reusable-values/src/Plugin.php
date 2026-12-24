@@ -17,11 +17,15 @@ use ReusableValues\Registry\Registry;
 use ReusableValues\Registry\Sync;
 use ReusableValues\Shortcode\ValueRenderer;
 use ReusableValues\Shortcode\ValueShortcode;
+use ReusableValues\Source\Sources;
+use ReusableValues\Source\ValueSource;
 use ReusableValues\Store\Actor;
 use ReusableValues\Store\Db;
 use ReusableValues\Store\History;
 use ReusableValues\Store\Schema;
 use ReusableValues\Store\ValueStore;
+use ReusableValues\WooCommerce\Recorder;
+use ReusableValues\WooCommerce\WooCommerceSource;
 
 /**
  * Builds the plugin's objects once and registers their WordPress hooks.
@@ -55,6 +59,13 @@ final class Plugin {
 	private static ?Reader $reader = null;
 
 	/**
+	 * The sources of history, built once on `plugins_loaded`.
+	 *
+	 * @var Sources|null
+	 */
+	private static ?Sources $sources = null;
+
+	/**
 	 * Gives the value store.
 	 *
 	 * @throws \LogicException When the plugin has not started.
@@ -79,6 +90,15 @@ final class Plugin {
 	 */
 	public static function reader(): Reader {
 		return self::$reader ?? throw new \LogicException( 'The plugin has not started.' );
+	}
+
+	/**
+	 * Gives the sources of history.
+	 *
+	 * @throws \LogicException When the plugins have not finished loading.
+	 */
+	public static function sources(): Sources {
+		return self::$sources ?? throw new \LogicException( 'The plugin has not started.' );
 	}
 
 	/**
@@ -139,5 +159,20 @@ final class Plugin {
 			add_action( 'wp_loaded', $run_sync );
 		}
 		add_action( 'shutdown', array( $change_log, 'announce' ), 20 );
+
+		// WooCommerce's main file has run by then, so its class tells whether it is active.
+		add_action(
+			'plugins_loaded',
+			static function () use ( $db, $schema, $history, $detector, $wpdb ): void {
+				// Task 11 gives the value source the admin page's address.
+				$list = array( new ValueSource( self::store(), static fn(): ?string => null ) );
+				if ( class_exists( 'WooCommerce' ) ) {
+					$woo    = new WooCommerceSource( $db, $wpdb );
+					$list[] = $woo;
+					( new Recorder( $db, $history, $schema, $woo, $detector ) )->register();
+				}
+				self::$sources = new Sources( ...$list );
+			}
+		);
 	}
 }
