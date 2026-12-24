@@ -5,7 +5,11 @@
 
 const test = require( 'node:test' );
 const assert = require( 'node:assert/strict' );
-const { fillTemplate, limitsFrom, deleteState, usageItems, flashLabel } = require( '../../reusable-values/assets/admin.js' );
+const fs = require( 'node:fs' );
+const path = require( 'node:path' );
+const { fillTemplate, limitsFrom, deleteState, usageItems, flashLabel, announcement } = require( '../../reusable-values/assets/admin.js' );
+
+const sharedLimits = JSON.parse( fs.readFileSync( path.join( __dirname, '../examples/limits.json' ), 'utf8' ) );
 
 test.describe( 'fillTemplate', () => {
 	test( 'When a message has placeholders, fillTemplate should fill them from the numbers', () => {
@@ -54,6 +58,36 @@ test.describe( 'limitsFrom', () => {
 			// Assert.
 			assert.equal( result.error, error );
 			assert.deepEqual( result.limits, limits );
+		} );
+	} );
+} );
+
+test.describe( 'limitsFrom with the shared examples', () => {
+	sharedLimits.forEach( ( row, index ) => {
+		test( `When example ${ index } (${ row.type } ${ JSON.stringify( row.raw ) }) is read, limitsFrom should match the shared file`, () => {
+			// Act.
+			const result = limitsFrom( row.type, row.raw );
+
+			// Assert.
+			assert.equal( result.error, row.error );
+			assert.deepEqual( result.limits, row.limits );
+		} );
+	} );
+} );
+
+test.describe( 'announcement', () => {
+	const cases = [
+		[ '', 'Enter a value.', 'Enter a value.' ],
+		[ 'Enter a value.', 'Enter a value.', '' ],
+		[ 'Enter a value.', 'Enter a whole number, such as 25.', 'Enter a whole number, such as 25.' ],
+		[ 'Enter a value.', '', '' ],
+		[ '', '', '' ],
+		[ '', null, '' ]
+	];
+	cases.forEach( ( [ previous, message, spoken ] ) => {
+		test( `When the message goes from ${ JSON.stringify( previous ) } to ${ JSON.stringify( message ) }, announcement should give ${ JSON.stringify( spoken ) }`, () => {
+			// Act & Assert.
+			assert.equal( announcement( previous, message ), spoken );
 		} );
 	} );
 } );

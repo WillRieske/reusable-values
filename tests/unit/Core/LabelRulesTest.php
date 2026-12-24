@@ -60,6 +60,39 @@ final class LabelRulesTest extends TestCase {
 		);
 	}
 
+	/**
+	 * When a label or description is checked, refusal should agree with the examples file that the browser's tests read too.
+	 *
+	 * Method under test: {@see LabelRules::refusal()}
+	 *
+	 * @param string      $field    `label` or `description`.
+	 * @param string      $text     The text as typed.
+	 * @param string|null $expected The code, or null for text that is accepted.
+	 */
+	#[DataProvider( 'provide_shared_examples' )]
+	public function test_refusal_matches_the_shared_examples( string $field, string $text, ?string $expected ): void {
+		// Arrange & Act.
+		$actual = LabelRules::refusal( $field, $text );
+
+		// Assert.
+		$this->assertSame( $expected, $actual );
+	}
+
+	/**
+	 * Gives every row of the shared examples, with its text repeated as often as the row says.
+	 *
+	 * @return array<string,array{0:string,1:string,2:?string}>
+	 */
+	public static function provide_shared_examples(): array {
+		$rows = json_decode( (string) file_get_contents( __DIR__ . '/../../examples/labels.json' ), true, 512, JSON_THROW_ON_ERROR );
+		$data = array();
+		foreach ( $rows as $index => $row ) {
+			$data[ $index . ': ' . $row['field'] . ' ' . mb_substr( (string) json_encode( $row['text'], JSON_UNESCAPED_UNICODE ), 0, 20 ) . ' x' . ( $row['times'] ?? 1 ) ] = array( $row['field'], str_repeat( $row['text'], $row['times'] ?? 1 ), $row['error'] );
+		}
+
+		return $data;
+	}
+
 	// endregion refusal
 
 	// region clean

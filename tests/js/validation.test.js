@@ -7,9 +7,10 @@ const test = require( 'node:test' );
 const assert = require( 'node:assert/strict' );
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
-const { validateValue, isValidName } = require( '../../reusable-values/assets/validation.js' );
+const { validateValue, isValidName, trim, labelRefusal } = require( '../../reusable-values/assets/validation.js' );
 
 const examples = JSON.parse( fs.readFileSync( path.join( __dirname, '../examples/validation.json' ), 'utf8' ) );
+const labels = JSON.parse( fs.readFileSync( path.join( __dirname, '../examples/labels.json' ), 'utf8' ) );
 const names = JSON.parse( fs.readFileSync( path.join( __dirname, '../examples/names.json' ), 'utf8' ) );
 
 /**
@@ -82,6 +83,38 @@ test.describe( 'isValidName', () => {
 		test( `When the name is ${ JSON.stringify( row.name ) }, isValidName should say ${ row.valid }`, () => {
 			// Act & Assert.
 			assert.equal( isValidName( row.name ), row.valid );
+		} );
+	} );
+} );
+
+test.describe( 'trim', () => {
+	// Built, so that this file holds no invisible character.
+	const IDEOGRAPHIC = String.fromCharCode( 0x3000 );
+	const EM_SPACE = String.fromCharCode( 0x2003 );
+	const cases = [
+		[ ' \t\r\n a \t\r\n ', 'a' ],
+		[ '\xa0a\xa0', 'a' ],
+		[ IDEOGRAPHIC + 'a' + IDEOGRAPHIC, IDEOGRAPHIC + 'a' + IDEOGRAPHIC ],
+		[ EM_SPACE + 'a', EM_SPACE + 'a' ],
+		[ 'a\x0b', 'a\x0b' ],
+		[ '', '' ]
+	];
+	cases.forEach( ( [ text, expected ] ) => {
+		test( `When the text is ${ JSON.stringify( text ) }, trim should give ${ JSON.stringify( expected ) }`, () => {
+			// Act & Assert.
+			assert.equal( trim( text ), expected );
+		} );
+	} );
+} );
+
+test.describe( 'labelRefusal', () => {
+	labels.forEach( ( row, index ) => {
+		test( `When example ${ index } (${ row.field } x${ row.times || 1 }) is checked, labelRefusal should match the shared file`, () => {
+			// Act.
+			const result = labelRefusal( row.field, row.text.repeat( row.times || 1 ) );
+
+			// Assert.
+			assert.equal( result, row.error );
 		} );
 	} );
 } );

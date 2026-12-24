@@ -198,6 +198,25 @@ final class MessagesTest extends TestCase {
 		$this->assertStringContainsString( '{names}', $templates['loop'] );
 	}
 
+	/**
+	 * When the shared label examples name an error, templates should hold its message, so that the browser can show every refusal the server gives.
+	 *
+	 * Method under test: {@see Messages::templates()}
+	 */
+	public function test_templates_cover_every_label_refusal(): void {
+		// Arrange.
+		$rows      = json_decode( (string) file_get_contents( __DIR__ . '/../examples/labels.json' ), true, 512, JSON_THROW_ON_ERROR );
+		$expected  = array_values( array_unique( array_filter( array_column( $rows, 'error' ) ) ) );
+		$templates = Messages::templates();
+
+		// Act & Assert.
+		$this->assertContains( 'label_too_long', $expected );
+		$this->assertContains( 'description_too_long', $expected );
+		foreach ( $expected as $code ) {
+			$this->assertArrayHasKey( $code, $templates );
+		}
+	}
+
 	// endregion templates
 
 	/**

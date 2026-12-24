@@ -87,6 +87,28 @@ final class Limits {
 	}
 
 	/**
+	 * Builds limits from what was typed in the form's limits inputs.
+	 *
+	 * Each input is trimmed with {@see Validator::trim()}, the rule that the browser's script repeats, and an input left blank means no limit. An input that
+	 * the type has no use for is ignored.
+	 *
+	 * @param Type                 $type  The value's type.
+	 * @param array<string,string> $typed What is typed, by `min`, `max` and `max_length`. A missing key counts as blank.
+	 * @throws InvalidLimits When a typed limit cannot be used.
+	 */
+	public static function fromTyped( Type $type, array $typed ): self {
+		$given = array();
+		foreach ( $type->isNumeric() ? array( 'min', 'max' ) : ( $type->isText() ? array( 'max_length' ) : array() ) as $key ) {
+			$text = Validator::trim( $typed[ $key ] ?? '' );
+			if ( '' !== $text ) {
+				$given[ $key ] = $text;
+			}
+		}
+
+		return self::fromArray( $type, $given );
+	}
+
+	/**
 	 * Reads limits from stored text. Null when the text is damaged, including the text `[]`.
 	 *
 	 * @param Type   $type The value's type.

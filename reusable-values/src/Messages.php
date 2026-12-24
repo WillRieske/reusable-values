@@ -89,7 +89,9 @@ final class Messages {
 		'limits_order',
 		'limits_invalid',
 		'label_blank',
+		'label_too_long',
 		'description_blank',
+		'description_too_long',
 		'loop',
 	);
 

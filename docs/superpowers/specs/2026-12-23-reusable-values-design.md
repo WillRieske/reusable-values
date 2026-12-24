@@ -99,11 +99,14 @@ The same rules run twice:
   bypassed.
 
 Input is refused, never silently corrected, with two exceptions: spaces around a value are trimmed,
-and formatted text has disallowed HTML removed. If anything was removed, the person sees the result
+and formatted text has disallowed HTML removed. Every field of the form is trimmed by the same rule,
+in the browser and on the server: space, tab, carriage return, line feed and the no-break space. The
+label and the description are held to 200 and 1,000 characters, counted as Unicode code points. If anything was removed, the person sees the result
 and saves again to accept it.
 
-One file of example inputs, each marked valid or invalid, drives both the browser and server tests,
-so the two sets of rules can't drift apart unnoticed.
+Files of example inputs, each marked valid or invalid, drive both the browser and server tests, so
+the two sets of rules can't drift apart unnoticed: one for values, one for names, one for the limits
+inputs and one for labels and descriptions.
 
 ### Editing at the same time
 
@@ -447,8 +450,9 @@ place. Change them here and they change everywhere."
 3. **History:** all sources in one table.
 4. **Backup:** download and restore.
 
-The form and tables work by keyboard and screen reader. Errors are announced and tied to their
-fields.
+The form and tables work by keyboard and screen reader. Errors are tied to their fields. A message
+beside a field is announced once, when it appears or changes for the field being edited, and not on
+every key press. After a refused save the error summary announces itself.
 
 ### Help
 
@@ -528,7 +532,7 @@ This plugin contains no site's name, values or rules.
 - **Unit tests** for the core, including property tests: any accepted input reads back as the same
   value, any chain of included values ends, and `range_below` never shows a range that is backward
   or starts below 1.
-- **Shared validation examples** run against both the PHP and JavaScript rules.
+- **Shared validation examples** (values, names, limits, labels and descriptions) run against both the PHP and JavaScript rules.
 - **Integration tests** on real WordPress, MariaDB and WooCommerce:
   - a failed history write leaves the value unchanged
   - two people saving the same value

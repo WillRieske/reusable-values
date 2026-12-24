@@ -821,6 +821,38 @@ final class ValuesTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When a conflict is shown, the form should trim the fields with the one rule of the browser and the store, so that a no-break space around unchanged text is not a difference.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_a_conflict_trims_fields_with_the_one_rule(): void {
+		// Arrange.
+		$nb = "\xc2\xa0";
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone', array( 'max_length' => 80 ), 'A description.' );
+		$opened = (int) $this->history->latestId( ItemKey::value( 'phone' ) );
+		$this->createOtherEdit( 'phone', '555 0111' );
+		$post = $this->form(
+			'edit',
+			array(
+				'rv_name'        => 'phone',
+				'rv_type'        => 'short-text',
+				'rv_version'     => (string) $opened,
+				'rv_value'       => '555 0199',
+				'rv_max_length'  => $nb . '80' . $nb,
+				'rv_label'       => $nb . 'Phone' . $nb,
+				'rv_description' => $nb . 'A description.' . $nb,
+			)
+		);
+
+		// Act.
+		$path = $this->xpath( $this->open( array( 'edit' => 'phone' ), $post ) );
+
+		// Assert.
+		$this->assertSame( 1, $this->countAt( $path, '//*[contains(@class,"rv-stored")]' ), 'Only the value differs.' );
+		$this->assertSame( 1, $this->countAt( $path, '//*[@data-stored-for="value"]' ) );
+	}
+
+	/**
 	 * When another save lands right after the row was read, the form should carry the version of the value it shows, so that saving it reports a conflict.
 	 *
 	 * Method under test: {@see ValuesTab::render()}
@@ -1241,6 +1273,23 @@ final class ValuesTabTest extends AdminTestCase {
 		$this->assertSame( 'rv-value', $this->attributeAt( $path, '//label[normalize-space()="Value"]', 'for' ) );
 		$this->assertSame( 'prep-hours', $this->textAt( $path, '//*[@id="rv-name-text"]' ) );
 		$this->assertSame( 0, $this->countAt( $path, '//input[@id="rv-name"]' ), 'The name is fixed once the value is created.' );
+	}
+
+	/**
+	 * When the edit screen is shown, the label and the description should carry no length attribute, because the browser counts characters and the script says when a text is too long.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_the_label_and_the_description_have_no_length_attribute(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+
+		// Act.
+		$path = $this->xpath( $this->open( array( 'edit' => 'phone' ) ) );
+
+		// Assert.
+		$this->assertSame( 1, $this->countAt( $path, '//input[@id="rv-label"]' ) );
+		$this->assertSame( 0, $this->countAt( $path, '//*[@id="rv-label" or @id="rv-description"][@maxlength]' ) );
 	}
 
 	/**

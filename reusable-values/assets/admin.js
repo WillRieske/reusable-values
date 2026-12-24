@@ -9,6 +9,8 @@
 
 	var data = ( 'undefined' !== typeof window && window.reusableValuesAdmin ) || { messages: {}, strings: {} };
 	var WHOLE_NUMBER = /^(0|-?[1-9][0-9]{0,14})$/;
+	// The page loads validation.js first. Its trim() is the one rule for trimming text in the form, the same as Validator::trim() in PHP.
+	var shared = 'undefined' !== typeof module && module.exports ? require( './validation.js' ) : window.reusableValuesValidation;
 
 	/**
 	 * Fills the {placeholders} of a message in one pass, so that a value that looks like a placeholder is left alone.
@@ -51,7 +53,7 @@
 		var i;
 		var typed;
 		for ( i = 0; i < keys.length; i++ ) {
-			typed = ( raw[ keys[ i ] ] || '' ).trim();
+			typed = shared.trim( raw[ keys[ i ] ] || '' );
 			if ( '' === typed ) {
 				continue;
 			}
@@ -70,6 +72,19 @@
 			}
 		}
 		return { limits: limits, error: null };
+	}
+
+	/**
+	 * Says what to announce to screen readers when a field's message is checked again: the message, but only when it is new.
+	 *
+	 * Typing in a field with an error gives the same message on every key press, and that is said once.
+	 *
+	 * @param {string}  previous The message the field showed before.
+	 * @param {?string} message  The message it shows now, or null or empty for none.
+	 * @return {string} The text to announce, or an empty text.
+	 */
+	function announcement( previous, message ) {
+		return message && message !== previous ? message : '';
 	}
 
 	/**
@@ -138,7 +153,7 @@
 	}
 
 	if ( 'undefined' === typeof document ) {
-		module.exports = { fillTemplate: fillTemplate, messageFor: messageFor, limitsFrom: limitsFrom, deleteState: deleteState, usageItems: usageItems, flashLabel: flashLabel };
+		module.exports = { fillTemplate: fillTemplate, messageFor: messageFor, limitsFrom: limitsFrom, announcement: announcement, deleteState: deleteState, usageItems: usageItems, flashLabel: flashLabel };
 		return;
 	}
 
@@ -177,6 +192,7 @@
 		var save = byId( 'rv-save' );
 		var validation = window.reusableValuesValidation;
 		var touched = {};
+		var shown = {};
 		var groups = {
 			name: [ 'rv-name' ],
 			value: [ 'rv-value', 'rv-value-to' ],
@@ -229,12 +245,13 @@
 			}
 			result = validation.validateValue( type, limits.limits, readValue() );
 			out.value = result.valid ? null : messageFor( result.error, result.params );
-			if ( byId( 'rv-label' ) ) {
-				out.label = '' === typed( 'rv-label' ).trim() ? messageFor( 'label_blank', {} ) : null;
-			}
-			if ( byId( 'rv-description' ) ) {
-				out.description = '' === typed( 'rv-description' ).trim() ? messageFor( 'description_blank', {} ) : null;
-			}
+			[ 'label', 'description' ].forEach( function ( field ) {
+				var code;
+				if ( byId( 'rv-' + field ) ) {
+					code = validation.labelRefusal( field, typed( 'rv-' + field ) );
+					out[ field ] = code ? messageFor( code, {} ) : null;
+				}
+			} );
 			return out;
 		}
 
@@ -263,8 +280,13 @@
 
 		/**
 		 * Checks the form again: messages for the fields a person has touched, and the Save button for all of them.
+		 *
+		 * A message is announced once, when it appears or changes for the field being edited. The error summary of a refused save announces itself.
+		 *
+		 * @param {?string} edited The field the person is at, or nothing when no field is being edited.
+		 * @return {boolean} Whether every field is valid.
 		 */
-		function check() {
+		function check( edited ) {
 			var found = problems();
 			var allValid = true;
 			Object.keys( found ).forEach( function ( group ) {
@@ -273,6 +295,10 @@
 				}
 				if ( touched[ group ] ) {
 					show( group, found[ group ] );
+					if ( group === edited ) {
+						speak( announcement( shown[ group ] || '', found[ group ] ) );
+					}
+					shown[ group ] = found[ group ] || '';
 				}
 			} );
 			if ( save ) {
@@ -285,22 +311,30 @@
 		 * Notes that a person has been at a field, so that its message may show.
 		 *
 		 * @param {?string} id The id of the input.
+		 * @return {?string} The name of the field the input belongs to, or null.
 		 */
 		function touch( id ) {
+			var found = null;
 			Object.keys( groups ).forEach( function ( group ) {
 				if ( id && groups[ group ].indexOf( id ) > -1 ) {
 					touched[ group ] = true;
+					found = group;
 				}
 			} );
+			return found;
 		}
 
+		// A message the server printed after a refused save is already known, so editing the field does not announce it again.
+		Object.keys( groups ).forEach( function ( group ) {
+			var error = byId( 'rv-' + group + '-error' );
+			shown[ group ] = error ? error.textContent : '';
+		} );
+
 		form.addEventListener( 'input', function ( event ) {
-			touch( event.target.id );
-			check();
+			check( touch( event.target.id ) );
 		} );
 		form.addEventListener( 'focusout', function ( event ) {
-			touch( event.target.id );
-			check();
+			check( touch( event.target.id ) );
 		} );
 		form.addEventListener( 'submit', function ( event ) {
 			if ( ! check() ) {
@@ -323,7 +357,7 @@
 			}
 			editor.on( 'change keyup input blur', function () {
 				touched.value = true;
-				check();
+				check( 'value' );
 			} );
 		}
 		if ( window.jQuery ) {

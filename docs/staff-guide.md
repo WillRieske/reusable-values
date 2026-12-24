@@ -28,7 +28,8 @@ else saved this field. Saving now replaces it."
 2. The form now shows only the fields for that type: the value, any limits, a label, a description and
    an optional reason for the history.
 3. Choose the save button. If a field is wrong, the message sits beside it and says what is accepted,
-   and an alert at the top of the form links to each problem.
+   and an alert at the top of the form links to each problem. A screen reader announces a message
+   once, when it appears or changes in the field you are typing in.
 
 **Names** use lowercase letters, digits and hyphens, start with a letter, and have at most 64
 characters. The name and the type are fixed once the value is created. To change either, add a new
@@ -46,6 +47,7 @@ meaning.
 | Email | One valid email address. | None |
 | Web link | One full `https://` or `http://` address. The letters of the scheme can be in any case, such as `HTTPS://`; the text is kept as typed, and a link on the page uses the scheme in lower case. | None |
 
+The label can have up to 200 characters and the description up to 1,000, and neither can be blank.
 A blank value is refused for every type. Limits can be edited later, but not to bounds that the
 current value breaks. A required value's limits, label and description are set by its code, so the
 form shows them as text and explains why they cannot be edited.

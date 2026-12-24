@@ -12,9 +12,9 @@ namespace ReusableValues\Admin;
 defined( 'ABSPATH' ) || exit;
 
 use ReusableValues\Core\InvalidLimits;
-use ReusableValues\Core\LabelRules;
 use ReusableValues\Core\Limits;
 use ReusableValues\Core\Type;
+use ReusableValues\Core\Validator;
 use ReusableValues\Core\Validation;
 use ReusableValues\Messages;
 use ReusableValues\Registry\Registration;
@@ -248,15 +248,8 @@ final class ValueForm {
 		if ( null !== $required ) {
 			return new Draft( $typed['name'], $type, $value, $required->limits, $required->label, $required->description );
 		}
-		$given = array();
-		foreach ( $type->isNumeric() ? array( 'min', 'max' ) : ( $type->isText() ? array( 'max_length' ) : array() ) as $key ) {
-			$text = trim( $typed[ $key ] );
-			if ( '' !== $text ) {
-				$given[ $key ] = $text;
-			}
-		}
 		try {
-			$limits = Limits::fromArray( $type, $given );
+			$limits = Limits::fromTyped( $type, $typed );
 		} catch ( InvalidLimits $e ) {
 			return Outcome::refused( array( 'limits' => $e->reason ) );
 		}
@@ -342,19 +335,19 @@ final class ValueForm {
 		$now   = self::typedFromStored( $current );
 		$type  = $current->typeOrNull();
 		$stale = array();
-		if ( trim( $typed['value'] ) !== trim( $now['value'] ) || trim( $typed['value_to'] ) !== trim( $now['value_to'] ) ) {
+		if ( Validator::trim( $typed['value'] ) !== Validator::trim( $now['value'] ) || Validator::trim( $typed['value_to'] ) !== Validator::trim( $now['value_to'] ) ) {
 			// Formatted text is shown as stored, so a change of markup alone can be seen and copied.
 			$stale['value'] = null === $type || Type::FormattedText === $type ? $current->value : ValueRenderer::plain( $type, $current->value );
 		}
 		if ( ! $required ) {
 			foreach ( array( 'min', 'max', 'max_length' ) as $key ) {
-				if ( trim( $typed[ $key ] ) !== $now[ $key ] ) {
+				if ( Validator::trim( $typed[ $key ] ) !== $now[ $key ] ) {
 					$stale['limits'] = $this->limitsText( $current );
 					break;
 				}
 			}
 			foreach ( array( 'label', 'description' ) as $key ) {
-				if ( trim( $typed[ $key ] ) !== trim( $now[ $key ] ) ) {
+				if ( Validator::trim( $typed[ $key ] ) !== Validator::trim( $now[ $key ] ) ) {
 					$stale[ $key ] = $now[ $key ];
 				}
 			}
@@ -557,10 +550,9 @@ final class ValueForm {
 	private function textRow( string $field, string $label, string $text, string $help, array $report, array $stale ): void {
 		$this->open( $field, $label );
 		printf(
-			'<input type="text" id="rv-%1$s" name="rv_%1$s" value="%2$s" class="regular-text"%3$s',
+			'<input type="text" id="rv-%1$s" name="rv_%1$s" value="%2$s" class="regular-text"',
 			esc_attr( $field ),
-			reusable_values_escape_text( $text ),
-			'label' === $field ? ' maxlength="' . absint( LabelRules::LABEL_LENGTH ) . '"' : ''
+			reusable_values_escape_text( $text )
 		);
 		$this->describe( $field, $report );
 		echo '>';

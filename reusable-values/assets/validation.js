@@ -1,6 +1,6 @@
 /**
  * Browser validation for reusable values. It repeats the rules of src/Core/Validator.php, and both are
- * tested against tests/examples/validation.json. The server stays the authority.
+ * tested against tests/examples/validation.json, limits.json and labels.json. The server stays the authority.
  *
  * @license GPL-2.0-or-later
  */
@@ -183,7 +183,25 @@
 		return NAME.test( name );
 	}
 
-	var api = { validateValue: validateValue, isValidName: isValidName };
+	/**
+	 * Judges a label or a description the way src/Core/LabelRules.php does: trimmed, not blank, and counted in Unicode code points.
+	 *
+	 * @param {string} field "label" or "description".
+	 * @param {string} text  What was typed.
+	 * @return {?string} The error code (label_blank, label_too_long, description_blank or description_too_long), or null when the text is accepted.
+	 */
+	function labelRefusal( field, text ) {
+		var trimmed = trim( text );
+		if ( '' === trimmed ) {
+			return field + '_blank';
+		}
+		if ( [ ...trimmed ].length > ( 'label' === field ? 200 : 1000 ) ) {
+			return field + '_too_long';
+		}
+		return null;
+	}
+
+	var api = { validateValue: validateValue, isValidName: isValidName, trim: trim, labelRefusal: labelRefusal };
 
 	if ( 'undefined' !== typeof module && module.exports ) {
 		module.exports = api;

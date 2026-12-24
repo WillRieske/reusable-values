@@ -90,7 +90,7 @@ final class Help {
 	 */
 	private static function adding(): string {
 		return '<ol><li>' . __( 'Choose Add value. Give the value a name and choose its type, then choose Show fields.', 'reusable-values' ) . '</li>'
-			. '<li>' . __( 'Type the value, a label that people will recognize, and a description that says what it is for. Limits are optional.', 'reusable-values' ) . '</li>'
+			. '<li>' . __( 'Type the value, a label that people will recognize (up to 200 characters), and a description that says what it is for (up to 1,000 characters). Limits are optional.', 'reusable-values' ) . '</li>'
 			. '<li>' . __( 'Choose the save button. If a field is wrong, the message sits beside it and says what is accepted.', 'reusable-values' ) . '</li></ol>'
 			. '<p>' . __( 'A name uses lowercase letters, digits and hyphens, starts with a letter, and has at most 64 characters. The name and the type cannot be changed later. To change either, add a new value.', 'reusable-values' ) . '</p>'
 			. '<p>' . __( 'Input is refused, never silently corrected, with two exceptions: spaces around a value are trimmed, and formatted text has disallowed HTML removed. If anything was removed, you see the result and save again to accept it.', 'reusable-values' ) . '</p>';

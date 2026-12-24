@@ -208,6 +208,63 @@ final class LimitsTest extends TestCase {
 
 	// endregion fromArray
 
+	// region fromTyped
+
+	/**
+	 * When limits are typed in the form, fromTyped should trim them with the rule of the browser, and agree with the shared examples file.
+	 *
+	 * Method under test: {@see Limits::fromTyped()}
+	 *
+	 * @param string               $type   The type's slug.
+	 * @param array<string,string> $raw    What is typed in the limits inputs.
+	 * @param array<string,int>    $limits The limits that should result, without the default length.
+	 * @param string|null          $error  The code of the refusal, or null when the limits are accepted.
+	 */
+	#[DataProvider( 'provide_typed_limits' )]
+	public function test_typed_limits_match_the_shared_examples( string $type, array $raw, array $limits, ?string $error ): void {
+		// Arrange.
+		$kind = Type::from( $type );
+
+		// Act.
+		try {
+			$built  = Limits::fromTyped( $kind, $raw );
+			$caught = null;
+		} catch ( InvalidLimits $e ) {
+			$built  = null;
+			$caught = $e->reason;
+		}
+
+		// Assert.
+		$this->assertSame( $error, $caught );
+		if ( null === $built ) {
+			return;
+		}
+		$defaults = array(
+			'short-text'     => 200,
+			'formatted-text' => 10000,
+		);
+		$this->assertSame( $limits['min'] ?? null, $built->min );
+		$this->assertSame( $limits['max'] ?? null, $built->max );
+		$this->assertSame( $limits['max_length'] ?? ( $defaults[ $type ] ?? null ), $built->maxLength );
+	}
+
+	/**
+	 * Gives every row of the shared examples of typed limits.
+	 *
+	 * @return array<string,array{0:string,1:array<string,string>,2:array<string,int>,3:?string}>
+	 */
+	public static function provide_typed_limits(): array {
+		$rows = json_decode( (string) file_get_contents( __DIR__ . '/../../examples/limits.json' ), true, 512, JSON_THROW_ON_ERROR );
+		$data = array();
+		foreach ( $rows as $index => $row ) {
+			$data[ $index . ': ' . $row['type'] . ' ' . json_encode( $row['raw'] ) ] = array( $row['type'], $row['raw'], $row['limits'], $row['error'] );
+		}
+
+		return $data;
+	}
+
+	// endregion fromTyped
+
 	// region fromJson
 
 	/**

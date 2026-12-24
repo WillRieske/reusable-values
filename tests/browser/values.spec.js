@@ -97,6 +97,84 @@ test.describe( 'Checking input in the form', () => {
 	} );
 
 	/**
+	 * When the label or the description is too long, the page should show the message beside it and disable Save, without a trip to the server.
+	 *
+	 * Rule under test: "Save stays disabled until every field is valid."
+	 */
+	test( 'When the label or the description is too long, the page should show the message and disable Save until it is shortened', async ( { page } ) => {
+		// Arrange.
+		await openPlugin( page, { add: '1' } );
+		await page.locator( '#rv-name' ).fill( 'phone' );
+		await page.locator( '#rv-type' ).selectOption( { label: 'Short text' } );
+		await page.getByRole( 'button', { name: 'Show fields' } ).click();
+		await page.locator( '#rv-value' ).fill( '555 0100' );
+		await page.locator( '#rv-label' ).fill( 'Phone' );
+		await page.locator( '#rv-description' ).fill( 'The phone number.' );
+		await expect( page.locator( '#rv-save' ) ).toBeEnabled();
+
+		// Act.
+		await page.locator( '#rv-description' ).fill( 'a'.repeat( 1001 ) );
+		await page.locator( '#rv-label' ).fill( 'b'.repeat( 201 ) );
+
+		// Assert.
+		await expect( page.locator( '#rv-description-error' ) ).toContainText( '1,000 characters' );
+		await expect( page.locator( '#rv-label-error' ) ).toContainText( '200 characters' );
+		await expect( page.locator( '#rv-save' ) ).toBeDisabled();
+
+		// Act. Two hundred emoji are two hundred characters, though each takes two UTF-16 units.
+		await page.locator( '#rv-description' ).fill( 'a'.repeat( 1000 ) );
+		await page.locator( '#rv-label' ).fill( String.fromCodePoint( 0x1F600 ).repeat( 200 ) );
+
+		// Assert.
+		await expect( page.locator( '#rv-description-error' ) ).toBeEmpty();
+		await expect( page.locator( '#rv-label-error' ) ).toBeEmpty();
+		await expect( page.locator( '#rv-save' ) ).toBeEnabled();
+	} );
+
+	/**
+	 * When someone types in a field with an error, the screen reader should hear the message once, not on every key press.
+	 *
+	 * Rule under test: "Errors are announced and tied to their fields."
+	 */
+	test( 'When a wrong value is typed, the page should announce its message once', async ( { page } ) => {
+		// Arrange.
+		await openPlugin( page, { add: '1' } );
+		await page.locator( '#rv-name' ).fill( 'prep-hours' );
+		await page.locator( '#rv-type' ).selectOption( { label: 'Whole number' } );
+		await page.getByRole( 'button', { name: 'Show fields' } ).click();
+		await expect( page.locator( '#rv-value' ) ).toBeVisible();
+		await expect( page.locator( '#a11y-speak-polite' ) ).toBeAttached();
+		// WordPress's announcer writes each message into its live region, so the test records what is written there.
+		await page.evaluate( () => {
+			window.rvSpoken = [];
+			const region = document.getElementById( 'a11y-speak-polite' );
+			new MutationObserver( () => {
+				const text = region.textContent.trim();
+				if ( text ) {
+					window.rvSpoken.push( text );
+				}
+			} ).observe( region, { childList: true, characterData: true, subtree: true } );
+		} );
+
+		// Act.
+		await page.locator( '#rv-value' ).pressSequentially( 'twelve' );
+
+		// Assert.
+		await expect( page.locator( '#rv-value-error' ) ).not.toBeEmpty();
+		const message = await page.locator( '#rv-value-error' ).innerText();
+		await page.waitForTimeout( 500 );
+		expect( await page.evaluate( () => window.rvSpoken ) ).toEqual( [ message ] );
+
+		// Act.
+		await page.locator( '#rv-value' ).fill( '12' );
+		await page.locator( '#rv-value' ).fill( 'x' );
+
+		// Assert. A message that went away and came back is announced again.
+		await page.waitForTimeout( 500 );
+		expect( await page.evaluate( () => window.rvSpoken ) ).toEqual( [ message, message ] );
+	} );
+
+	/**
 	 * When a name is not a valid name, the page should show the message beside the name and disable Save.
 	 *
 	 * Rule under test: "Names use lowercase letters, digits and hyphens, starting with a letter."
