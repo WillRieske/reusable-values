@@ -129,6 +129,20 @@ test.describe( 'Checking input in the form', () => {
 		await expect( page.locator( '#rv-description-error' ) ).toBeEmpty();
 		await expect( page.locator( '#rv-label-error' ) ).toBeEmpty();
 		await expect( page.locator( '#rv-save' ) ).toBeEnabled();
+
+		// Act. A line break is one character here, and the server counts it as one when the browser posts it as two: exactly 1,000 saves.
+		await page.locator( '#rv-description' ).fill( 'a\n'.repeat( 499 ) + 'ab' );
+
+		// Assert.
+		await expect( page.locator( '#rv-description-error' ) ).toBeEmpty();
+		await expect( page.locator( '#rv-save' ) ).toBeEnabled();
+
+		// Act.
+		await page.locator( '#rv-save' ).click();
+
+		// Assert.
+		await expect( page.locator( '.notice-success' ) ).toBeVisible();
+		await expect( page.locator( '.notice-error, .rv-error:not(:empty)' ) ).toHaveCount( 0 );
 	} );
 
 	/**

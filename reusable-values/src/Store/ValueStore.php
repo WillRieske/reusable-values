@@ -156,8 +156,9 @@ final class ValueStore {
 	/**
 	 * Reads every value fresh from the database, and fails when it cannot.
 	 *
-	 * Unlike {@see self::all()} it never gives an empty list for a failed read, and it drops the request's copy first and does not fill it again. Use it
-	 * where an empty list would pass for a site without values: a backup, or the comparison before a restore.
+	 * Unlike {@see self::all()} it never gives an empty list for a failed read, and it drops the request's copy first. After a successful read it keeps the
+	 * result as the request's copy, so that later calls of {@see self::all()} see the very rows it gave and the table is read once. Use it where an empty
+	 * list would pass for a site without values: the list of values, a backup, or the comparison before a restore.
 	 *
 	 * @return array<string,StoredValue> Empty only when there are none, or the tables are not ready.
 	 * @throws DbError When the read fails.
@@ -165,7 +166,12 @@ final class ValueStore {
 	public function readAllOrFail(): array {
 		$this->forget();
 
-		return $this->schema->isReady() ? $this->readAll() : array();
+		if ( ! $this->schema->isReady() ) {
+			return array();
+		}
+		$this->all = $this->readAll();
+
+		return $this->all;
 	}
 
 	/**

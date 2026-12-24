@@ -277,6 +277,40 @@ final class ValuesTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When a browser posts a description with line breaks as CRLF, handle should count each break as one character, as the browser did, and store it with plain line feeds.
+	 *
+	 * Method under test: {@see ValuesTab::handle()}
+	 */
+	public function test_a_description_with_crlf_breaks_is_counted_like_the_browser_counts_it(): void {
+		// Arrange. A thousand characters as the browser counted them: 499 times "a" and a break, then "ab".
+		$post = $this->form(
+			'add',
+			array(
+				'rv_name'        => 'phone',
+				'rv_type'        => 'short-text',
+				'rv_value'       => '555 0100',
+				'rv_label'       => 'Phone',
+				'rv_description' => str_repeat( "a\r\n", 499 ) . 'ab',
+				'rv_reason'      => 'First setup.',
+			)
+		);
+
+		// Act.
+		try {
+			$this->open( array( 'add' => '1' ), $post );
+			$this->fail( 'The request did not redirect.' );
+		} catch ( RedirectException $redirect ) {
+			$url = $redirect->url;
+		}
+
+		// Assert.
+		$stored = Plugin::store()->find( 'phone' );
+		$this->assertNotNull( $stored, 'The description is not too long.' );
+		$this->assertSame( str_repeat( "a\n", 499 ) . 'ab', $stored->description );
+		$this->assertStringContainsString( 'notice=added', $url );
+	}
+
+	/**
 	 * When a number range is posted as two fields, handle should store it as one range.
 	 *
 	 * Method under test: {@see ValuesTab::handle()}
@@ -1490,6 +1524,38 @@ final class ValuesTabTest extends AdminTestCase {
 		$this->assertStringContainsString( 'could not be read', (string) $this->textAt( $path, '//*[contains(@class,"notice-error")]' ) );
 		$this->assertSame( 0, $this->countAt( $path, '//*[contains(@class,"rv-empty")]' ) );
 		$this->assertContains( 'read_failed', array_column( $events, 'event' ) );
+	}
+
+	/**
+	 * When the list is printed, the page should read the values table once, so that the rows, the checks and the usage hints come from one result.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_the_list_reads_the_values_table_once(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$this->createValue( 'fax', Type::ShortText, '555 0101', 'Fax' );
+		Plugin::store()->forget();
+		$reads = 0;
+		$count = static function ( string $sql ) use ( &$reads ): string {
+			// Only the reads while the page prints: the check for outside changes, before it, reads once of its own.
+			if ( str_contains( $sql, 'SELECT * FROM' ) && str_contains( $sql, 'reusable_values`' ) && str_contains( $sql, 'ORDER BY name' ) && str_contains( ( new \Exception() )->getTraceAsString(), 'Page->render(' ) ) {
+				++$reads;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
+
+		// Act.
+		try {
+			$path = $this->xpath( $this->open( array() ) );
+		} finally {
+			remove_filter( 'query', $count );
+		}
+
+		// Assert.
+		$this->assertSame( 2, $this->countAt( $path, '//table[contains(@class,"rv-values")]/tbody/tr' ) );
+		$this->assertSame( 1, $reads );
 	}
 
 	/**

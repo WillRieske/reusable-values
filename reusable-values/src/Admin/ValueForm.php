@@ -98,13 +98,14 @@ final class ValueForm {
 	 * Reads the typed fields from posted data that has already had its slashes removed.
 	 *
 	 * @param array<mixed> $posted The posted fields.
-	 * @return array<string,string> Every field, with an empty text for any that is missing or is not text.
+	 * @return array<string,string> Every field with its line breaks as line feeds, and an empty text for any that is missing or is not text.
 	 */
 	public static function typedFromPost( array $posted ): array {
 		$typed = array();
 		foreach ( self::FIELDS as $field ) {
-			$raw             = $posted[ 'rv_' . $field ] ?? '';
-			$typed[ $field ] = is_string( $raw ) ? $raw : '';
+			$raw = $posted[ 'rv_' . $field ] ?? '';
+			// A browser posts each line break of a textarea as CRLF, though it counted it as one character. Keep one form, so that what is stored is what was counted.
+			$typed[ $field ] = is_string( $raw ) ? (string) preg_replace( '/\r\n?/', "\n", $raw ) : '';
 		}
 
 		return $typed;

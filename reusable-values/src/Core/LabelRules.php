@@ -34,7 +34,7 @@ final class LabelRules {
 	}
 
 	/**
-	 * Gives the code of the first rule the text breaks, judging it trimmed: `label_blank`, `label_too_long`, `description_blank` or `description_too_long`.
+	 * Gives the code of the first rule the text breaks, judging it trimmed and counting each line break (CRLF, CR or LF) as one character: `label_blank`, `label_too_long`, `description_blank` or `description_too_long`.
 	 *
 	 * @param string $field `label` or `description`.
 	 * @param string $text  The text as typed.
@@ -45,7 +45,9 @@ final class LabelRules {
 		if ( '' === $text ) {
 			return $field . '_blank';
 		}
-		if ( mb_strlen( $text, 'UTF-8' ) > self::maxLength( $field ) ) {
+		// A browser counts a line break as one character, though it posts it as two: count it as one here too.
+		$counted = (string) preg_replace( '/\r\n?/', "\n", $text );
+		if ( mb_strlen( $counted, 'UTF-8' ) > self::maxLength( $field ) ) {
 			return $field . '_too_long';
 		}
 

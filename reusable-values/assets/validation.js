@@ -195,7 +195,8 @@
 		if ( '' === trimmed ) {
 			return field + '_blank';
 		}
-		if ( [ ...trimmed ].length > ( 'label' === field ? 200 : 1000 ) ) {
+		// A line break counts as one character, however it is written (CRLF, CR or LF).
+		if ( [ ...trimmed.replace( /\r\n?/g, '\n' ) ].length > ( 'label' === field ? 200 : 1000 ) ) {
 			return field + '_too_long';
 		}
 		return null;

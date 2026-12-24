@@ -16,5 +16,9 @@
 	{"field":"description","text":"a","times":1000,"error":null},
 	{"field":"description","text":"a","times":1001,"error":"description_too_long"},
 	{"field":"description","text":"😀","times":1000,"error":null},
-	{"field":"description","text":"😀","times":1001,"error":"description_too_long"}
+	{"field":"description","text":"😀","times":1001,"error":"description_too_long"},
+	{"field":"description","text":"a\r\n","times":500,"error":null},
+	{"field":"description","text":"a\r\n","times":501,"error":"description_too_long"},
+	{"field":"description","text":"a\n","times":500,"error":null},
+	{"field":"description","text":"a\r","times":500,"error":null}
 ]
