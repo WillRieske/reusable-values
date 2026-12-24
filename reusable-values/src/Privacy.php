@@ -16,6 +16,7 @@ use ReusableValues\Store\DbError;
 use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryEntry;
 use ReusableValues\Store\HistoryQuery;
+use ReusableValues\Store\ItemKey;
 
 /**
  * Gives a person the history entries that carry their ID and display name, and says that an erasure request keeps them as an audit record.
@@ -122,6 +123,7 @@ final class Privacy {
 			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
 			throw $e;
 		}
+		$this->view->preload( array_map( static fn( HistoryEntry $entry ): ItemKey => new ItemKey( $entry->source, $entry->item ), $entries ) );
 		$data = array();
 		foreach ( $entries as $entry ) {
 			$data[] = array(
@@ -144,7 +146,6 @@ final class Privacy {
 	 * @param string $email The person's address.
 	 * @param int    $page  The page, counted from 1. It is not used, because nothing is removed.
 	 * @return array{items_removed:bool,items_retained:bool,messages:list<string>,done:bool}
-	 * @throws DbError When the history cannot be read.
 	 */
 	public function erase( string $email, int $page = 1 ): array {
 		unset( $page );
@@ -152,8 +153,15 @@ final class Privacy {
 		try {
 			$has = false !== $user && array() !== $this->history->page( new HistoryQuery( userId: $user->ID ), 1 );
 		} catch ( DbError $e ) {
+			// The eraser changes nothing, so a read failure must not stop the other plugins' erasers.
 			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
-			throw $e;
+
+			return array(
+				'items_removed'  => false,
+				'items_retained' => true,
+				'messages'       => array( __( 'The history could not be read, so entries may have been kept.', 'reusable-values' ) ),
+				'done'           => true,
+			);
 		}
 
 		return array(
@@ -162,7 +170,7 @@ final class Privacy {
 			'messages'       => array(
 				$has
 					? __( 'Reusable Values keeps its history of changes as a permanent audit record, so the entries that carry this person\'s name were kept.', 'reusable-values' )
-					: __( 'Reusable Values has no history entries for this person.', 'reusable-values' ),
+					: __( 'Reusable Values found no history entries for an account with this address.', 'reusable-values' ),
 			),
 			'done'           => true,
 		);
@@ -180,7 +188,7 @@ final class Privacy {
 	 */
 	public static function policyText(): string {
 		return '<strong class="privacy-policy-tutorial">' . __( 'Suggested text:', 'reusable-values' ) . '</strong> '
-			. __( 'Reusable Values keeps a permanent history of every change to the values it manages, and to WooCommerce prices and coupons when WooCommerce is active. Each entry records what changed, when, the reason typed, and the ID and display name of the staff member who made the change. The display name is saved as text, so the entry still names the person after their account is deleted. Entries are kept for as long as the site uses the plugin, as an audit record, so an erasure request cannot remove them. They are included in a personal data export. The plugin collects nothing from visitors.', 'reusable-values' );
+			. __( 'Reusable Values keeps a permanent history of every change to the values it manages, and to WooCommerce prices and coupons when WooCommerce is active. Each entry records what changed, when, the reason typed, and the ID and display name of the staff member who made the change. The display name is saved as text, so the entry still names the person after their account is deleted. Entries are kept for as long as the site uses the plugin, as an audit record, so an erasure request cannot remove them. They are included in a personal data export. Entries of an account that was deleted cannot be found by its email address, because the history does not store one. The plugin collects nothing from visitors.', 'reusable-values' );
 	}
 
 	/**
@@ -191,21 +199,23 @@ final class Privacy {
 	 */
 	private function pairs( HistoryEntry $entry ): array {
 		$cells = array(
-			__( 'Time (UTC)', 'reusable-values' ) => $this->view->utcText( $entry ),
-			__( 'Source', 'reusable-values' )     => EntryView::sourceLabel( $entry->source ),
-			__( 'Item', 'reusable-values' )       => $this->view->itemLabel( $entry->source, $entry->item ),
-			__( 'Field', 'reusable-values' )      => $this->view->fieldLabel( $entry ),
-			__( 'Old value', 'reusable-values' )  => $this->view->oldText( $entry ),
-			__( 'New value', 'reusable-values' )  => $this->view->newText( $entry ),
-			__( 'Change', 'reusable-values' )     => EntryView::typeLabel( $entry->type ),
-			__( 'Route', 'reusable-values' )      => EntryView::routeLabel( $entry->route ),
-			__( 'Reason', 'reusable-values' )     => $this->view->reason( $entry ),
+			array( __( 'Time (UTC)', 'reusable-values' ), $this->view->utcText( $entry ) ),
+			array( __( 'Source', 'reusable-values' ), EntryView::sourceLabel( $entry->source ) ),
+			array( __( 'Item', 'reusable-values' ), $this->view->itemLabel( $entry->source, $entry->item ) ),
+			array( __( 'Field', 'reusable-values' ), $this->view->fieldLabel( $entry ) ),
+			array( __( 'Old value', 'reusable-values' ), $this->view->oldText( $entry ) ),
+			array( __( 'New value', 'reusable-values' ), $this->view->newText( $entry ) ),
+			array( __( 'Change', 'reusable-values' ), EntryView::typeLabel( $entry->type ) ),
+			array( __( 'Route', 'reusable-values' ), EntryView::routeLabel( $entry->route ) ),
+			array( __( 'Reason', 'reusable-values' ), $this->view->reason( $entry ) ),
+			array( __( 'Name saved with the entry', 'reusable-values' ), $entry->userName ),
 		);
+		// WordPress runs the export through wp_kses(), which strips tags, so the text is escaped to arrive as it was stored.
 		$pairs = array();
-		foreach ( $cells as $name => $value ) {
+		foreach ( $cells as list( $name, $value ) ) {
 			$pairs[] = array(
-				'name'  => (string) $name,
-				'value' => $value,
+				'name'  => $name,
+				'value' => esc_html( $value ),
 			);
 		}
 

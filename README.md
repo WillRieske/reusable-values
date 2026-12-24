@@ -125,7 +125,8 @@ This repository contains no site's name, values or rules.
 The history stores the ID and display name of the person who made each change. The entries are part of
 WordPress's personal data export. An erasure request removes nothing and says that the entries are
 kept as an audit record. Suggested text for a site's privacy policy is added to WordPress's privacy
-policy guide.
+policy guide. The history stores no email address, so entries of an account that was deleted cannot
+be found by its address.
 
 ## Development
 

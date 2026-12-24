@@ -12,6 +12,7 @@ namespace ReusableValues\Tests\Integration;
 use PHPUnit\Framework\Attributes\Group;
 use ReusableValues\Privacy;
 use ReusableValues\Store\Db;
+use ReusableValues\Store\DbError;
 use ReusableValues\Tests\Integration\Admin\AdminTestCase;
 use ReusableValues\Tests\Integration\Admin\HistoryFixtures;
 
@@ -187,6 +188,67 @@ final class PrivacyTest extends AdminTestCase {
 	}
 
 	/**
+	 * When a person has an entry, the export should include the display name saved with it, even when it differs from the current one.
+	 *
+	 * Method under test: {@see Privacy::export()}
+	 */
+	public function test_the_export_includes_the_name_saved_with_the_entry(): void {
+		// Arrange.
+		$id = $this->person( 'named@example.test' );
+		$this->entry( 'value', 'phone', 'label', 'a', 'b', 'Edit', $id, 'Old Display Name' );
+
+		// Act.
+		$result = ( $this->exporter() )( 'named@example.test', 1 );
+
+		// Assert.
+		$pairs = array_column( $result['data'][0]['data'], 'value', 'name' );
+		$this->assertSame( 'Old Display Name', $pairs['Name saved with the entry'] );
+	}
+
+	/**
+	 * When a language gives two labels the same word, the export should still hold every pair.
+	 *
+	 * Method under test: {@see Privacy::export()}
+	 */
+	public function test_equal_labels_do_not_drop_pairs(): void {
+		// Arrange.
+		$id = $this->person( 'same@example.test' );
+		$this->entry( 'value', 'phone', 'label', 'a', 'b', 'Edit', $id, 'Some Name' );
+		$same = static fn( string $text ): string => in_array( $text, array( 'Item', 'Field', 'Source', 'Route' ), true ) ? 'Same' : $text;
+		add_filter( 'gettext_reusable-values', $same );
+
+		// Act.
+		try {
+			$result = ( $this->exporter() )( 'same@example.test', 1 );
+		} finally {
+			remove_filter( 'gettext_reusable-values', $same );
+		}
+
+		// Assert.
+		$this->assertCount( 10, $result['data'][0]['data'] );
+	}
+
+	/**
+	 * When a value holds markup, the export should carry it as escaped text, so that WordPress's own filtering does not strip it.
+	 *
+	 * Method under test: {@see Privacy::export()}
+	 */
+	public function test_markup_in_a_value_is_escaped(): void {
+		// Arrange.
+		$id = $this->person( 'html@example.test' );
+		$this->entry( 'value', 'phone', 'value', '<b>bold</b> a < b', '<i>new</i>', 'Edit', $id );
+
+		// Act.
+		$result = ( $this->exporter() )( 'html@example.test', 1 );
+
+		// Assert.
+		$pairs = array_column( $result['data'][0]['data'], 'value', 'name' );
+		$this->assertSame( '&lt;b&gt;bold&lt;/b&gt; a &lt; b', $pairs['Old value'] );
+		$this->assertSame( '&lt;i&gt;new&lt;/i&gt;', $pairs['New value'] );
+		$this->assertSame( '<b>bold</b> a < b', wp_specialchars_decode( $pairs['Old value'], ENT_QUOTES ) );
+	}
+
+	/**
 	 * When a person changed a coupon, the export should call it "Coupon" and its number, and the code should appear nowhere, whoever asks.
 	 *
 	 * Method under test: {@see Privacy::export()}
@@ -260,6 +322,64 @@ final class PrivacyTest extends AdminTestCase {
 		}
 	}
 
+	/**
+	 * When the history cannot be read, the eraser should not throw, and should say that entries may have been kept.
+	 *
+	 * Method under test: {@see Privacy::erase()}
+	 */
+	public function test_the_eraser_does_not_throw_when_the_history_is_unreadable(): void {
+		// Arrange.
+		global $wpdb;
+		$this->person( 'broken@example.test' );
+		$table = ( new Db( $wpdb ) )->table( 'history' );
+		$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table, $table . '_away' ) );
+
+		// Act.
+		try {
+			$result = ( $this->eraser() )( 'broken@example.test', 1 );
+			$thrown = false;
+		} catch ( DbError ) {
+			$result = array();
+			$thrown = true;
+		} finally {
+			$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table . '_away', $table ) );
+		}
+
+		// Assert.
+		$this->assertFalse( $thrown );
+		$this->assertEqualsCanonicalizing( array( 'items_removed', 'items_retained', 'messages', 'done' ), array_keys( $result ) );
+		$this->assertFalse( $result['items_removed'] );
+		$this->assertTrue( $result['items_retained'] );
+		$this->assertStringContainsString( 'could not be read', $result['messages'][0] );
+		$this->assertTrue( $result['done'] );
+	}
+
+	/**
+	 * When the history cannot be read, the exporter should still throw, so that a gap is never silent.
+	 *
+	 * Method under test: {@see Privacy::export()}
+	 */
+	public function test_the_exporter_throws_when_the_history_is_unreadable(): void {
+		// Arrange.
+		global $wpdb;
+		$this->person( 'broken2@example.test' );
+		$table = ( new Db( $wpdb ) )->table( 'history' );
+		$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table, $table . '_away' ) );
+
+		// Act.
+		try {
+			( $this->exporter() )( 'broken2@example.test', 1 );
+			$thrown = false;
+		} catch ( DbError ) {
+			$thrown = true;
+		} finally {
+			$wpdb->query( $wpdb->prepare( 'RENAME TABLE %i TO %i', $table . '_away', $table ) );
+		}
+
+		// Assert.
+		$this->assertTrue( $thrown );
+	}
+
 	// endregion
 
 	// region policy text
@@ -272,6 +392,8 @@ final class PrivacyTest extends AdminTestCase {
 	public function test_the_suggested_policy_text_includes_the_plugins(): void {
 		// Arrange.
 		$this->asManager();
+		$property = new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' );
+		$property->setValue( null, array() ); // The static content may hold text from an earlier test.
 
 		// Act.
 		// The other plugins' admin_init callbacks expect a real admin request, so only this plugin's own run.
@@ -297,6 +419,7 @@ final class PrivacyTest extends AdminTestCase {
 		$text = \WP_Privacy_Policy_Content::get_suggested_policy_text();
 
 		// Assert.
+		$this->assertSame( array( 'Reusable Values' ), array_column( (array) $property->getValue(), 'plugin_name' ) );
 		$this->assertStringContainsString( 'Reusable Values', (string) wp_json_encode( $text ) );
 		$this->assertStringContainsString( 'display name', (string) wp_json_encode( $text ) );
 	}
