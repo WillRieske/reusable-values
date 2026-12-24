@@ -139,9 +139,11 @@ final class Validator {
 	/**
 	 * Trims space, tab, carriage return, line feed and the no-break space from both ends. It works on invalid UTF-8.
 	 *
+	 * Public so that labels and descriptions are trimmed by the same rule as values.
+	 *
 	 * @param string $text What was typed.
 	 */
-	private static function trim( string $text ): string {
+	public static function trim( string $text ): string {
 		return (string) preg_replace( '/^(?:[ \t\r\n]|\xc2\xa0)+|(?:[ \t\r\n]|\xc2\xa0)+$/D', '', $text );
 	}
 

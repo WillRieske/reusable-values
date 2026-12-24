@@ -11,8 +11,11 @@ namespace ReusableValues;
 
 defined( 'ABSPATH' ) || exit;
 
+use ReusableValues\Core\Validator;
 use ReusableValues\Store\Db;
+use ReusableValues\Store\History;
 use ReusableValues\Store\Schema;
+use ReusableValues\Store\ValueStore;
 
 /**
  * Builds the plugin's objects once and registers their WordPress hooks.
@@ -25,14 +28,32 @@ final class Plugin {
 	public const CAPABILITY = 'manage_reusable_values';
 
 	/**
+	 * The value store, built once by {@see self::boot()}.
+	 *
+	 * @var ValueStore|null
+	 */
+	private static ?ValueStore $store = null;
+
+	/**
+	 * Gives the value store.
+	 *
+	 * @throws \LogicException When the plugin has not started.
+	 */
+	public static function store(): ValueStore {
+		return self::$store ?? throw new \LogicException( 'The plugin has not started.' );
+	}
+
+	/**
 	 * Starts the plugin. Later tasks register the shortcodes and the admin page here.
 	 *
 	 * @param string $file The main plugin file, which WordPress needs for its activation hook.
 	 */
 	public static function boot( string $file ): void {
 		global $wpdb;
-		$schema     = new Schema( new Db( $wpdb ) );
-		$change_log = new ChangeLog();
+		$db          = new Db( $wpdb );
+		$schema      = new Schema( $db );
+		$change_log  = new ChangeLog();
+		self::$store = new ValueStore( $db, new History( $db, $change_log ), $schema, new Validator( new WpHtmlCleaner() ) );
 		( new RouteDetector() )->register();
 
 		register_activation_hook(
