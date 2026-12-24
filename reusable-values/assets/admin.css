@@ -120,3 +120,8 @@
 .rv-admin .rv-restore {
 	max-width: 50em;
 }
+
+.rv-admin .rv-full-text {
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}

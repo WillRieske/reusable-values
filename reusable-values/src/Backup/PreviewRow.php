@@ -50,7 +50,7 @@ final class PreviewRow {
 	 * @param string                                          $label       The label in the file.
 	 * @param string                                          $description The description in the file.
 	 * @param RestoreItem|null                                $item        What to restore, or null for a row that cannot be restored.
-	 * @param list<array{field:string,old:string,new:string}> $changes What would change in a `change` row: each differing field with the text on the site and in the file, in full. Empty for the other rows.
+	 * @param list<array{field:string,old:string,new:string}> $changes What would be written: each differing field with the text on the site and in the file, in full. An `add` row lists every field that would be written, with an empty old text. The list is empty only for `same` and `cannot` rows.
 	 */
 	public function __construct(
 		public readonly string $name,

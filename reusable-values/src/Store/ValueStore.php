@@ -353,9 +353,8 @@ final class ValueStore {
 				if ( $version !== $this->history->latestId( ItemKey::value( $name ) ) ) {
 					return Outcome::refused( array( 'form' => 'changed_since' ), array(), $current );
 				}
-				$required = $this->required[ $name ] ?? null;
 				if ( null === $current ) {
-					$limits = $required->limits ?? Limits::fromJson( $type, (string) $state['limits'] );
+					$limits = $this->restoreLimits( $name, $type, $state, null );
 					if ( null === $limits ) {
 						return Outcome::refused( array( 'limits' => 'limits_invalid' ) );
 					}
@@ -363,7 +362,7 @@ final class ValueStore {
 					return $this->add( $draft, ChangeType::RestoreVersion, $actor, $reason );
 				}
 				$same   = $type->value === $current->type;
-				$limits = $required->limits ?? ( $same ? $current->limitsOrNull() : Limits::fromJson( $type, (string) $state['limits'] ) );
+				$limits = $this->restoreLimits( $name, $type, $state, $current );
 				if ( null === $limits ) {
 					return Outcome::refused( array( 'limits' => 'limits_invalid' ), array(), $current );
 				}
@@ -389,10 +388,32 @@ final class ValueStore {
 	}
 
 	/**
+	 * Chooses the limits a restore writes and checks the value against: the registration's for a value that plugin code depends on, the
+	 * value's own when its type stays, and otherwise the entry's.
+	 *
+	 * @param string                    $name    The name.
+	 * @param Type                      $type    The entry's type.
+	 * @param array<string,string|null> $state The state at the entry.
+	 * @param StoredValue|null          $current The stored row, or null for a deleted value.
+	 * @return Limits|null Null when the entry's limits cannot be read.
+	 */
+	private function restoreLimits( string $name, Type $type, array $state, ?StoredValue $current ): ?Limits {
+		$required = $this->required[ $name ] ?? null;
+		if ( null !== $required ) {
+			return $required->limits;
+		}
+		if ( null !== $current && $type->value === $current->type ) {
+			return $current->limitsOrNull();
+		}
+
+		return Limits::fromJson( $type, (string) $state['limits'] );
+	}
+
+	/**
 	 * Lists the fields that {@see self::restoreVersion()} would write for an entry, with the text now and the text after the restore.
 	 *
 	 * It reads and changes nothing else. A value that exists gets its value back, and its type and limits as well when its type differs from the
-	 * entry's. A deleted value gets all five fields back. A value that plugin code depends on gets only its value back. A call that
+	 * entry's. A deleted value gets all five fields back. A value that plugin code depends on gets its registration's limits, like any other. A call that
 	 * `restoreVersion()` would refuse because the entry is not the value's own gives an empty list.
 	 *
 	 * @param string $name    The name.
@@ -423,9 +444,10 @@ final class ValueStore {
 			return array();
 		}
 		$current = $this->find( $name );
+		$limits  = $this->restoreLimits( $name, $type, $state, $current );
 		$target  = array(
 			'type'        => $type->value,
-			'limits'      => (string) $state['limits'],
+			'limits'      => null === $limits ? (string) $state['limits'] : $limits->toJson(),
 			'label'       => (string) $state['label'],
 			'description' => (string) $state['description'],
 			'value'       => (string) $state['value'],
@@ -436,16 +458,10 @@ final class ValueStore {
 			if ( $type->value === $current->type ) {
 				$target['type']   = $current->type;
 				$target['limits'] = $current->limits;
-			} else {
-				$limits           = Limits::fromJson( $type, $target['limits'] );
-				$target['limits'] = null === $limits ? $target['limits'] : $limits->toJson();
 			}
 		}
 		$changed = Fields::changed( null === $current ? array() : $current->fields(), $target );
-		if ( isset( $this->required[ $name ] ) ) {
-			$changed = array_intersect_key( $changed, array( 'value' => true ) );
-		}
-		$list = array();
+		$list    = array();
 		foreach ( $changed as $field => $texts ) {
 			$list[] = array(
 				'field' => $field,

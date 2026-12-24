@@ -760,6 +760,71 @@ final class ValueStoreTest extends IntegrationTestCase {
 
 	// endregion restoreVersion
 
+	// region restoreChanges
+
+	/**
+	 * When the value is required and its type was changed directly, restoreChanges should list the type and limits that restoreVersion then writes.
+	 *
+	 * Method under test: {@see ValueStore::restoreChanges()}
+	 */
+	public function test_restore_changes_of_a_required_value_lists_what_restore_version_writes(): void {
+		// Arrange.
+		global $wpdb;
+		$limits = Limits::fromArray( Type::ShortText, array() );
+		$this->store->create( $this->draft( 'phone', '12' ), $this->actor );
+		$first = $this->entryId( 'phone', 'value', 0 );
+		$this->store->update( $this->draft( 'phone', '13' ), $this->versionOf( 'phone' ), $this->actor );
+		$this->store->setRequired( array( 'phone' => new Registration( 'phone', Type::ShortText, '1', $limits, 'Phone', 'A phone number.' ) ) );
+		$wpdb->update(
+			$this->db->table( 'values' ),
+			array(
+				'type'   => 'whole-number',
+				'limits' => '{}',
+			),
+			array( 'name' => 'phone' )
+		);
+
+		// Act.
+		$listed = array_column( $this->store->restoreChanges( 'phone', $first ), 'field' );
+		// The first try finds the direct change, which the form could not have known.
+		$stale   = $this->store->restoreVersion( 'phone', $first, $this->versionOf( 'phone' ), $this->actor );
+		$count   = count( $this->entriesOf( 'phone' ) );
+		$outcome = $this->store->restoreVersion( 'phone', $first, (int) $stale->current?->version, $this->actor );
+		$written = array_column( array_slice( $this->entriesOf( 'phone' ), $count ), 'field' );
+
+		// Assert.
+		$this->assertSame( array( 'type', 'limits', 'value' ), $listed );
+		$this->assertTrue( $outcome->saved );
+		$this->assertSame( $listed, $written );
+	}
+
+	/**
+	 * When the value is required and was deleted, restoreChanges should list all five fields that restoreVersion then writes.
+	 *
+	 * Method under test: {@see ValueStore::restoreChanges()}
+	 */
+	public function test_restore_changes_of_a_deleted_required_value_lists_all_five_fields(): void {
+		// Arrange.
+		$limits = Limits::fromArray( Type::ShortText, array() );
+		$this->store->create( $this->draft( 'phone', '12' ), $this->actor );
+		$first = $this->entryId( 'phone', 'value', 0 );
+		$this->store->delete( 'phone', $this->versionOf( 'phone' ), static fn(): array => array(), $this->actor );
+		$this->store->setRequired( array( 'phone' => new Registration( 'phone', Type::ShortText, '1', $limits, 'Phone', 'A phone number.' ) ) );
+		$count = count( $this->entriesOf( 'phone' ) );
+
+		// Act.
+		$listed  = array_column( $this->store->restoreChanges( 'phone', $first ), 'field' );
+		$outcome = $this->store->restoreVersion( 'phone', $first, $this->history->latestId( ItemKey::value( 'phone' ) ), $this->actor );
+		$written = array_column( array_slice( $this->entriesOf( 'phone' ), $count ), 'field' );
+
+		// Assert.
+		$this->assertSame( Fields::ALL, $listed );
+		$this->assertTrue( $outcome->saved );
+		$this->assertSame( $listed, $written );
+	}
+
+	// endregion restoreChanges
+
 	// region failed reads
 
 	/**
