@@ -1488,6 +1488,55 @@ final class ValuesTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the signed-in user's display name holds an ampersand, as WordPress stores it entity-encoded, the history and the value's own history should show a single ampersand.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_a_display_name_with_an_ampersand_shows_once(): void {
+		// Arrange.
+		$id = get_current_user_id();
+		wp_update_user(
+			array(
+				'ID'           => $id,
+				'display_name' => 'Smith & Sons',
+			)
+		);
+		wp_set_current_user( 0 ); // Signing in the same user again would keep the old name.
+		wp_set_current_user( $id );
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+
+		// Act.
+		$edit    = $this->textAt( $this->xpath( $this->open( array( 'edit' => 'phone' ) ) ), '//section[contains(@class,"rv-history-section")]' );
+		$history = $this->xpath( $this->open( array( 'tab' => 'history' ) ) );
+		$all     = $this->textAt( $history, '//table' );
+
+		// Assert.
+		$this->assertStringContainsString( 'Smith & Sons', (string) $edit );
+		$this->assertStringNotContainsString( '&amp;', (string) $edit );
+		$this->assertStringContainsString( 'Smith & Sons', (string) $all );
+		$this->assertStringNotContainsString( '&amp;', (string) $all );
+	}
+
+	/**
+	 * When a label and a value hold entity-like text, the edit heading and the delete window should show the typed characters.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_the_heading_and_the_delete_window_show_entity_like_text_as_typed(): void {
+		// Arrange.
+		$typed = 'Tom &amp; Jo &#91;x&#93;';
+		$this->createValue( 'phone', Type::ShortText, $typed, $typed );
+
+		// Act.
+		$path = $this->xpath( $this->open( array( 'edit' => 'phone' ) ) );
+
+		// Assert.
+		$this->assertSame( $typed, $this->textAt( $path, '//h2[contains(.,"Tom")]' ) );
+		$this->assertStringContainsString( $typed, (string) $this->textAt( $path, '//dialog[@id="rv-delete-dialog"]//strong' ) );
+		$this->assertSame( $typed, $this->textAt( $path, '//dialog[@id="rv-delete-dialog"]//span[@class="rv-delete-current"]' ) );
+	}
+
+	/**
 	 * When the value field is for an email or a web link, it should stop a phone keyboard from capitalizing, and no other type's field should.
 	 *
 	 * Method under test: {@see ValuesTab::render()}

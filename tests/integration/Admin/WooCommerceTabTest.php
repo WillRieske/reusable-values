@@ -185,6 +185,27 @@ final class WooCommerceTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When a search holds entity-like text, the search box should show it as typed.
+	 *
+	 * Method under test: {@see WooCommerceTab::render()}
+	 */
+	public function test_the_search_box_shows_entity_like_text_as_typed(): void {
+		// Arrange.
+		$typed = 'Tom &amp; Jo &#91;x&#93;';
+
+		// Act.
+		$html = $this->open(
+			array(
+				'tab' => 'woocommerce',
+				's'   => $typed,
+			)
+		);
+
+		// Assert.
+		$this->assertSame( $typed, $this->attributeAt( $this->xpath( $html ), '//input[@id="rv-store-search"]', 'value' ) );
+	}
+
+	/**
 	 * When a check has finished, the tab should say when, and otherwise that none has.
 	 *
 	 * Method under test: {@see WooCommerceTab::render()}

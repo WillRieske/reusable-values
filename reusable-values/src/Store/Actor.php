@@ -60,6 +60,8 @@ final class Actor {
 		if ( $id <= 0 ) {
 			return self::system( $route );
 		}
-		return new self( $id, wp_get_current_user()->display_name, $route );
+		// WordPress stores a display name entity-encoded ("Smith &amp; Sons"), so decode it to the text a person typed.
+		$name = html_entity_decode( wp_get_current_user()->display_name, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return new self( $id, $name, $route );
 	}
 }

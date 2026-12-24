@@ -770,6 +770,35 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the restore form is shown for a value with entity-like text, it should show the typed characters in both values, and keep the reason as typed.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_the_confirmation_form_shows_entity_like_text_as_typed(): void {
+		// Arrange.
+		$typed = 'Tom &amp; Jo &#91;x&#93;';
+		$this->createValue( 'phone', Type::ShortText, $typed, 'Phone' );
+		$this->changeValue( 'phone', '555 0200' );
+		$entry = $this->earlierValueEntry( 'phone', $typed );
+		$this->changeValue( 'phone', $typed . '!' );
+
+		// Act.
+		$path = $this->xpath(
+			$this->open(
+				array(
+					'tab'   => 'history',
+					'offer' => 'restore',
+					'entry' => (string) $entry,
+				)
+			)
+		);
+
+		// Assert.
+		$this->assertSame( $typed . '!', $this->textAt( $path, '//td[contains(@class,"rv-current-value")]' ) );
+		$this->assertStringStartsWith( $typed, (string) $this->textAt( $path, '//td[contains(@class,"rv-restore-value")]' ) );
+	}
+
+	/**
 	 * When a product or coupon entry is listed, the tab should offer no button, whatever the entry holds.
 	 *
 	 * Method under test: {@see HistoryTab::render()}

@@ -318,6 +318,25 @@ final class BackupTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When a file holds entity-like text, the preview should show the typed characters in the label, description and values.
+	 *
+	 * Method under test: {@see BackupTab::render()}
+	 */
+	public function test_the_preview_shows_entity_like_text_as_typed(): void {
+		// Arrange.
+		$typed = 'Tom &amp; Jo &#91;x&#93;';
+		$json  = $this->fileOf( array( $this->rowOf( 'phone', 'short-text', $typed, array(), $typed, $typed ) ) );
+		$this->request( 'backup-upload', array(), $this->uploadOf( $json, 'backup.json' ) );
+
+		// Act.
+		$html = $this->submit();
+
+		// Assert.
+		$this->assertGreaterThanOrEqual( 3, substr_count( (string) $this->textAt( $this->xpath( $html ), '//tr[@data-name="phone"]' ), $typed ) );
+		$this->assertStringNotContainsString( '[x]', $html );
+	}
+
+	/**
 	 * When the tab is shown, it should say that the file holds staff names, and state the server's upload limit.
 	 *
 	 * Method under test: {@see BackupTab::render()}
