@@ -144,14 +144,17 @@ final class RecorderTest extends WooCommerceTestCase {
 		$this->act( 'product-edit-sale', 'admin', $user, array( (string) $id ) );
 
 		// Assert.
-		$price = $this->fieldEntries( 'product', $id, 'sale_price' );
-		$this->assertSame( '8', $price[ count( $price ) - 1 ]->newValue );
-		$this->assertContains( $price[ count( $price ) - 1 ]->oldValue, array( null, '' ) );
-		foreach ( array( 'sale_start', 'sale_end' ) as $field ) {
-			$dates = $this->fieldEntries( 'product', $id, $field );
-			$last  = $dates[ count( $dates ) - 1 ];
-			$this->assertNotNull( $last->newValue, "{$field} was recorded." );
-			$this->assertContains( $last->oldValue, array( null, '' ) );
+		$expected = array(
+			'sale_price' => '8',
+			'sale_start' => (string) gmmktime( 0, 0, 0, 1, 1, 2030 ),
+			'sale_end'   => (string) gmmktime( 23, 59, 59, 2, 1, 2030 ),
+		);
+		foreach ( $expected as $field => $value ) {
+			$entries = $this->fieldEntries( 'product', $id, $field );
+			$this->assertCount( 2, $entries, "{$field} has its baseline and its change." );
+			$this->assertSame( ChangeType::WooCommerce, $entries[1]->type );
+			$this->assertSame( '', $entries[1]->oldValue );
+			$this->assertSame( $value, $entries[1]->newValue );
 		}
 	}
 

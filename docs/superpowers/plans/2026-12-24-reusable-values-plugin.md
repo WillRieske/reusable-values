@@ -1129,7 +1129,7 @@ final class Recorder { public function register(): void; public const SAVE_WAIT 
 
 **Baselines.** Every baseline uses `ChangeType::WooCommerceBaseline` and `Actor::system( $route )`. The catch-up check (Task 9) uses the same for an item with no history.
 
-- [ ] **Step 1: Write the failing tests.** `woo-action.php` requires `_common.php`, then performs one named action in its own process as a given user, because recording happens when a request ends. It simulates a route before it saves: `rest` with `define( 'REST_REQUEST', true )`, `admin` with `set_current_screen( 'edit-product' )`, `scheduled` with `do_action( 'action_scheduler_before_execute', 1 )`. `RouteDetector::route()` reads its inputs when called, not at boot, and checks in the order Scheduled, Rest, Admin, Cli, Code (Task 4 gives the same order). Port the cases from the live tests listed in the spec:
+- [x] **Step 1: Write the failing tests.** `woo-action.php` requires `_common.php`, then performs one named action in its own process as a given user, because recording happens when a request ends. It simulates a route before it saves: `rest` with `define( 'REST_REQUEST', true )`, `admin` with `set_current_screen( 'edit-product' )`, `scheduled` with `do_action( 'action_scheduler_before_execute', 1 )`. `RouteDetector::route()` reads its inputs when called, not at boot, and checks in the order Scheduled, Rest, Admin, Cli, Code (Task 4 gives the same order). Port the cases from the live tests listed in the spec:
 
   - Baseline then change, both old and new values recorded, for the first change to: a product by code, by `edit_post()` with the edit screen's fields, and by REST `PUT`; a variation; a coupon by code and by `edit_post()`; trash; restoring from the trash (status `trash` to `draft`); permanent deletion; a scheduled publication (`wp_publish_post`); a scheduled sale starting (`wc_scheduled_sales()`).
   - The person's name and route are recorded, for each of `rest`, `admin` and `scheduled` as `woo-action.php` simulates them; WooCommerce's background queue is `scheduled`.
@@ -1153,9 +1153,9 @@ final class Recorder { public function register(): void; public const SAVE_WAIT 
   - Three items whose locks are held for 10 seconds: `finish()` returns after about 3 seconds, logs "N items left", and a catch-up run records them.
   - `woo-action.php` accepts `PAUSE_BEFORE_FINISH=<seconds>` (read by `_common.php`, which sleeps in a `shutdown` callback at priority 1). Task 9's test uses it.
 
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
 
-- [ ] **Step 3: Write the code.** The recorder's rules, proven with a prototype on 2026-12-23:
+- [x] **Step 3: Write the code.** The recorder's rules, proven with a prototype on 2026-12-23:
 
 ```php
 public function register(): void {
@@ -1275,9 +1275,11 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 
   `baseline()` and every comparison use `Fields::changed()`. A field that is null in both the history and the stored values is not recorded. A field that changes from a value to null is recorded with new value none, as for a deleted item or a product changed to variable. `WooCommerceSource::read()` uses one query for posts and product types and one for meta, for up to 200 items. It is registered only when `class_exists( 'WooCommerce' )` on `plugins_loaded`.
 
-- [ ] **Step 4: Update the spec.** In **WooCommerce** history, in the sentences that say "A variable product has no price of its own, so its variations are recorded instead. Only the status of the variable product itself is recorded, because WooCommerce saves it again after each change to a variation." make them cover grouped products: "A variable or grouped product has no price of its own, so its variations or children are recorded instead. Only the status of the variable or grouped product itself is recorded, because WooCommerce saves it again after each change to a variation or child." Re-wrap the paragraph at 100 columns.
+- [x] **Step 4: Update the spec.** In **WooCommerce** history, in the sentences that say "A variable product has no price of its own, so its variations are recorded instead. Only the status of the variable product itself is recorded, because WooCommerce saves it again after each change to a variation." make them cover grouped products: "A variable or grouped product has no price of its own, so its variations or children are recorded instead. Only the status of the variable or grouped product itself is recorded, because WooCommerce saves it again after each change to a variation or child." Re-wrap the paragraph at 100 columns.
 
-- [ ] **Step 5: Run, see them pass, `composer check`, and commit** `feat: record WooCommerce price and coupon changes as they are saved`.
+- [x] **Step 5: Run, see them pass, `composer check`, and commit** `feat: record WooCommerce price and coupon changes as they are saved`.
+
+> **As built (`956d96e`):** diverged — the three-second budget counts only time spent waiting for locks; an item that is gone and was never recorded is skipped; restoring from the trash gives WooCommerce's previous status, not always draft; the skipped-items log line is `recorder_skipped` with `time_budget` and `items_left`; reason: counting all work dropped items from a large import with nobody holding a lock, and WordPress's cleanup of abandoned drafts would have filled the history.
 
 ---
 
@@ -1299,15 +1301,15 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 - Consumes: `WooCommerceSource`, `Recorder::SAVE_WAIT` (seconds, 300), `History`, `Warning`, `Log`, `ChangeType`, `Actor`.
 - Produces: `CatchUp::batch( string $cursor ): CatchUpStep` (readonly `string $next`, empty only when both phases are done; `int $recorded`; `bool $failed`, true when a database error occurred, except a lock timeout, which is not an error), `CatchUp::finishedAt(): ?int` from the option `reusable_values_catch_up_finished`, `CatchUp::BATCH = 200`; shortcodes `reusable_product_price` and `reusable_coupon_discount`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   - CatchUp: the first run records baselines for every product, variation and coupon, as `WooCommerceBaseline` by `Actor::system( $route )`, and sets the finished time; a second run records nothing; a direct price edit is recorded as `WooCommerceCatchUp` with the user unknown; an item saved less than five minutes ago is left alone, and is checked when `saving_at` is older; an item in the history that is gone from the site is recorded as deleted; `auto-draft` items are skipped; a run that stops halfway restarts from the beginning; 450 items take three calls, and a batch with no differences takes no locks (count queries containing `FOR UPDATE`); eight simultaneous runs record a change once; a check run between someone's save and the end of their request keeps their name (`woo-action.php` is started with `PAUSE_BEFORE_FINISH=<seconds>`, the run happens during the pause).
   - Prices: `$995` and `$995.50`; regular and sale; `show="sale"` empty with no sale price and before a scheduled sale starts, and empty when the sale dates say it is on but `_price` still holds the regular price; the lowest and highest prices of a variable product, in the form `$10 – $20.50`, and one price when they are equal; a product with no price (stored `''`) shows nothing; an invalid `show` value (`show="bogus"`) shows the current price; store tax display settings; drafts, trashed products, unpublished parents, unknown IDs and non-numeric IDs follow the unknown-name rule; a coupon ID in `[reusable_product_price]` follows the unknown-name rule; brackets never appear in the output.
   - Coupons: `20%`, `12.5%`, `$20`; an amount stored as `20.00` shows `20%`; an unknown discount type and an unpublished coupon follow the unknown-name rule; a product ID in `[reusable_coupon_discount]` follows the unknown-name rule; the coupon's code is in neither the output nor the manager's warning.
 
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
 
-- [ ] **Step 3: Write the code.** The first call uses the cursor `''`, which means `live:0`. The cursor is `live:<id>` and then `gone:<source>:<item>`. Each batch reads up to 200 items and their latest history in bulk without locks, then for each one that differs takes its lock, checks `saving_at`, reads both again and records what still differs. If a lock can't be had within one second, that item is left for the next check.
+- [x] **Step 3: Write the code.** The first call uses the cursor `''`, which means `live:0`. The cursor is `live:<id>` and then `gone:<source>:<item>`. Each batch reads up to 200 items and their latest history in bulk without locks, then for each one that differs takes its lock, checks `saving_at`, reads both again and records what still differs. If a lock can't be had within one second, that item is left for the next check.
 
   The phases:
   - A live batch that reads fewer than 200 items goes on into the gone phase in the same call. If it has time left, it checks the gone items too.
@@ -1326,9 +1328,11 @@ private function begin( int $id, ?string $oldStatus = null ): void {
   - The coupon shortcode uses `percent`, `fixed_cart` and `fixed_product`.
   - Format the amount with `wc_format_decimal( $amount, false, true )` (trims zeros). Show a percent coupon as that text plus `%`. Show a fixed amount with `wc_price()` and the same zero-cent rule as prices.
 
-- [ ] **Step 4: Update the spec.** In **Shortcodes** under WooCommerce, replace "A product with no sale price shows nothing for `show="sale"`." with "`show="sale"` shows nothing for a product with no sale price, or whose sale isn't on, because customers don't pay that price." The sentence spans two lines in the file. Replace both lines and re-wrap the paragraph at 100 columns.
+- [x] **Step 4: Update the spec.** In **Shortcodes** under WooCommerce, replace "A product with no sale price shows nothing for `show="sale"`." with "`show="sale"` shows nothing for a product with no sale price, or whose sale isn't on, because customers don't pay that price." The sentence spans two lines in the file. Replace both lines and re-wrap the paragraph at 100 columns.
 
-- [ ] **Step 5: Run, see them pass, `composer check`, and commit** `feat: add the catch-up check and the price and discount shortcodes`.
+- [x] **Step 5: Run, see them pass, `composer check`, and commit** `feat: add the catch-up check and the price and discount shortcodes`.
+
+> **As built (`21d22f9`):** diverged — both shortcodes are registered without WooCommerce too, where they follow the unknown-item rule; the discount type is read from the stored meta; the gone phase skips deleted items in SQL; adds `CatchUpStep`, `ShownItem` and `Plugin::catchUp()`; a caller must stop at the first failed step; reason: a page never shows raw shortcode text, WooCommerce hides an unknown discount type, and the check would have slowed down with every deleted item.
 
 ---
 
@@ -1346,20 +1350,22 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 - Consumes: `ShortcodeText::names()` and `ShortcodeText::TAG`, `ValueStore::all()`, `Db::rows()`, and a `\wpdb` used only for `->posts` and `->esc_like()`.
 - Produces: `UsageSearch::find( string $name ): array` of `UsageHit` (readonly `string $kind` — `content`, `widget` or `value`; `string $title`; `string $detail`, such as the post type and status; `?string $url`).
 
-- [ ] **Step 1: Write the failing tests.** Found in: a published, draft, pending, private and scheduled page; an excerpt; a product; a synced pattern; a template part; a block-editor paragraph where the quotes are encoded as `\u0022`; a text widget; a block widget; another formatted value. Not found: `prep-hours` when only `prep-hours-online` is used; an escaped `[[reusable_value …]]`; trashed posts; revisions. A value inside itself through another is listed once. Titles are returned as plain text. A custom HTML widget that holds the shortcode isn't listed, because it never shows a value. Also:
+- [x] **Step 1: Write the failing tests.** Found in: a published, draft, pending, private and scheduled page; an excerpt; a product; a synced pattern; a template part; a block-editor paragraph where the quotes are encoded as `\u0022`; a text widget; a block widget; another formatted value. Not found: `prep-hours` when only `prep-hours-online` is used; an escaped `[[reusable_value …]]`; trashed posts; revisions. A value inside itself through another is listed once. Titles are returned as plain text. A custom HTML widget that holds the shortcode isn't listed, because it never shows a value. Also:
   - 201 matching posts: both batches are read, so the `ID > %d` loop reaches the 201st.
   - A formatted value that includes itself (damaged data) isn't listed for itself.
   - A short-text value that holds the literal text `[reusable_value name="x"]` isn't listed as using `x`, because it shows inert text.
   - A text widget that is only in `wp_inactive_widgets`, or in no sidebar, is listed and its `detail` says "inactive".
   - A widget with an empty title gets the title `(no title)`.
 
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
 
-- [ ] **Step 3: Write the code.** Post types are `get_post_types( array( 'public' => true ) )` plus `wp_block`, `wp_template` and `wp_template_part`; statuses `publish`, `draft`, `pending`, `private`, `future`. Select IDs, content and excerpt with `Db::rows()`: `WHERE ( post_content LIKE %s OR post_excerpt LIKE %s ) AND ID > %d ORDER BY ID LIMIT 200`, with the table name as `%i`. Pass the pattern as an argument, `'%' . $wpdb->esc_like( '[' . ShortcodeText::TAG ) . '%'`, never inside the SQL text. Let `ShortcodeText::names()` decide. The class holds no `$wpdb->get_*` call, so it needs no PHPCS exclusion.
+- [x] **Step 3: Write the code.** Post types are `get_post_types( array( 'public' => true ) )` plus `wp_block`, `wp_template` and `wp_template_part`; statuses `publish`, `draft`, `pending`, `private`, `future`. Select IDs, content and excerpt with `Db::rows()`: `WHERE ( post_content LIKE %s OR post_excerpt LIKE %s ) AND ID > %d ORDER BY ID LIMIT 200`, with the table name as `%i`. Pass the pattern as an argument, `'%' . $wpdb->esc_like( '[' . ShortcodeText::TAG ) . '%'`, never inside the SQL text. Let `ShortcodeText::names()` decide. The class holds no `$wpdb->get_*` call, so it needs no PHPCS exclusion.
 
   Scan only values of type `formatted-text`, and never list the searched value itself. Widgets are the options `widget_text` (read the key `text`) and `widget_block` (read the key `content`). A custom HTML widget is not searched. A widget is inactive if its id (`text-3`, `block-2`) appears only in `wp_inactive_widgets`, or in no sidebar of `wp_get_sidebars_widgets()`. Inactive widgets are included, and `detail` says "inactive", because they can be put back. An empty title becomes `__( '(no title)', 'reusable-values' )`.
 
-- [ ] **Step 4: Run, see them pass, `composer check`, and commit** `feat: find where a value is used`.
+- [x] **Step 4: Run, see them pass, `composer check`, and commit** `feat: find where a value is used`.
+
+> **As built (`d9d8364`):** diverged — a post without a title is listed as "(no title)" too; post links are built directly, and templates, template parts and values have none; widgets in an orphaned sidebar count as inactive; adds `Plugin::usage()`; reason: `get_edit_post_link()` returns nothing when the current user can't edit the post, and WordPress treats orphaned sidebars as inactive.
 
 ---
 
@@ -1754,3 +1760,6 @@ Format rules:
 | 5 | `4e965a7` | an accepted save that changes nothing returns `saved` true and `changed` false; refusals about the whole request (`changed_since`, `gone`, `required`, `in_use`, `nothing_to_restore`, `not_saved`) are under `form`, type refusals under `type`, `name_taken` under `name`, and `limits_exclude_value` under `limits`; `convertAll()` throws `DbError` when it can't save; an unclosed tag at the end of a text counts as removed HTML; `Validator::trim()` is public; reason: the plan left these keys open, and a silent failed upgrade would later look like an outside change. |
 | 6 | `48a256a` | adds `Registry::register()` and `Reader::native()` for the two public functions; an unknown settings key is refused with a developer warning; `Sync::failures()` can also hold `type_fixed`; its hook-up to the notices moves to Task 11; reason: the public functions need them, and the notices don't exist yet. |
 | 7 | `811d05a` | brackets are encoded as `&#x5B;` and `&#x5D;`, not `&#91;` and `&#93;`; a web link with brackets can't be stored, so that case is tested on the renderer directly; the old-style text widget works, so the spec no longer lists it as an exception; reason: WordPress decodes `&#91;` at the end of every `do_shortcode()` call, so a second call would have run the shortcode. |
+| 8 | `956d96e` | the three-second budget counts only time spent waiting for locks; an item that is gone and was never recorded is skipped; restoring from the trash gives WooCommerce's previous status, not always draft; the skipped-items log line is `recorder_skipped` with `time_budget` and `items_left`; reason: counting all work dropped items from a large import with nobody holding a lock, and WordPress's cleanup of abandoned drafts would have filled the history. |
+| 9 | `21d22f9` | both shortcodes are registered without WooCommerce too, where they follow the unknown-item rule; the discount type is read from the stored meta; the gone phase skips deleted items in SQL; adds `CatchUpStep`, `ShownItem` and `Plugin::catchUp()`; a caller must stop at the first failed step; reason: a page never shows raw shortcode text, WooCommerce hides an unknown discount type, and the check would have slowed down with every deleted item. |
+| 10 | `d9d8364` | a post without a title is listed as "(no title)" too; post links are built directly, and templates, template parts and values have none; widgets in an orphaned sidebar count as inactive; adds `Plugin::usage()`; reason: `get_edit_post_link()` returns nothing when the current user can't edit the post, and WordPress treats orphaned sidebars as inactive. |
