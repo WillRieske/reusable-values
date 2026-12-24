@@ -389,6 +389,75 @@ final class ValueStore {
 	}
 
 	/**
+	 * Lists the fields that {@see self::restoreVersion()} would write for an entry, with the text now and the text after the restore.
+	 *
+	 * It reads and changes nothing else. A value that exists gets its value back, and its type and limits as well when its type differs from the
+	 * entry's. A deleted value gets all five fields back. A value that plugin code depends on gets only its value back. A call that
+	 * `restoreVersion()` would refuse because the entry is not the value's own gives an empty list.
+	 *
+	 * @param string $name    The name.
+	 * @param int    $entryId The history entry whose state to restore.
+	 * @return list<array{field:string,old:string,new:string}> In write order. The old text is empty for a field the value does not have yet.
+	 */
+	public function restoreChanges( string $name, int $entryId ): array {
+		if ( ! Name::isValid( $name ) || ! $this->schema->isReady() ) {
+			return array();
+		}
+		try {
+			$entry = $this->history->entry( $entryId );
+			$state = null === $entry ? array() : $this->history->stateAt( ItemKey::value( $name ), $entryId );
+		} catch ( DbError $e ) {
+			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
+			return array();
+		}
+		if ( null === $entry || 'value' !== $entry->source || $name !== $entry->item ) {
+			return array();
+		}
+		$type = Type::tryFrom( (string) ( $state['type'] ?? '' ) );
+		foreach ( Fields::ALL as $field ) {
+			if ( ! isset( $state[ $field ] ) ) {
+				return array();
+			}
+		}
+		if ( null === $type ) {
+			return array();
+		}
+		$current = $this->find( $name );
+		$target  = array(
+			'type'        => $type->value,
+			'limits'      => (string) $state['limits'],
+			'label'       => (string) $state['label'],
+			'description' => (string) $state['description'],
+			'value'       => (string) $state['value'],
+		);
+		if ( null !== $current ) {
+			$target['label']       = $current->label;
+			$target['description'] = $current->description;
+			if ( $type->value === $current->type ) {
+				$target['type']   = $current->type;
+				$target['limits'] = $current->limits;
+			} else {
+				$limits           = Limits::fromJson( $type, $target['limits'] );
+				$target['limits'] = null === $limits ? $target['limits'] : $limits->toJson();
+			}
+		}
+		$changed = Fields::changed( null === $current ? array() : $current->fields(), $target );
+		if ( isset( $this->required[ $name ] ) ) {
+			$changed = array_intersect_key( $changed, array( 'value' => true ) );
+		}
+		$list = array();
+		foreach ( $changed as $field => $texts ) {
+			$list[] = array(
+				'field' => $field,
+				'old'   => (string) $texts[0],
+				'new'   => (string) $texts[1],
+			);
+		}
+
+		return $list;
+	}
+
+	/**
 	 * Creates a registered value with its default, or brings an existing one's limits, label and description in line with the code.
 	 *
 	 * It never reads or changes the default or the stored value of an existing row, and it does not judge the stored value by

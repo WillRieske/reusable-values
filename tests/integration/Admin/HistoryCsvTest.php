@@ -154,6 +154,51 @@ final class HistoryCsvTest extends AdminTestCase {
 		$this->assertSame( 'b', $rows[1][8] );
 	}
 
+	/**
+	 * When the entries name many products, write should read their titles with a query for each chunk, not a query for each product.
+	 *
+	 * Method under test: {@see HistoryCsv::write()}
+	 */
+	#[Group( 'woocommerce' )]
+	public function test_the_titles_of_many_products_cost_one_query(): void {
+		// Arrange.
+		$names = array( 'Alpha', 'Bravo', 'Charlie', 'Delta' );
+		$ids   = array();
+		foreach ( $names as $name ) {
+			$ids[] = $this->makeProduct( $name ); // Each product empties the history, so the entries come after.
+		}
+		foreach ( $ids as $id ) {
+			$this->entry( 'product', (string) $id, 'regular_price', '10', '12' );
+		}
+		$singles = 0;
+		$count   = static function ( string $query ) use ( &$singles ): string {
+			if ( str_contains( $query, 'post_title AS title' ) && str_contains( $query, 'WHERE ID = ' ) ) {
+				++$singles;
+			}
+			return $query;
+		};
+		add_filter( 'query', $count );
+		$printed = '';
+
+		// Act.
+		try {
+			$this->csv()->write(
+				new HistoryQuery( array( 'product' ) ),
+				static function ( string $text ) use ( &$printed ): void {
+					$printed .= $text;
+				}
+			);
+		} finally {
+			remove_filter( 'query', $count );
+		}
+
+		// Assert.
+		$this->assertSame( 0, $singles );
+		$rows = $this->rowsOf( substr( $printed, 3 ) );
+		$this->assertCount( 5, $rows );
+		$this->assertContains( 'Delta (' . $ids[3] . ')', array_column( $rows, 4 ) );
+	}
+
 	// endregion write
 
 	// region handle
@@ -289,11 +334,11 @@ final class HistoryCsvTest extends AdminTestCase {
 	}
 
 	/**
-	 * When the history cannot be read after the file has begun, the tab should end the file with a line that says it is incomplete.
+	 * When the history cannot be read at all, the tab should send no file and no header, and the page should say that the history could not be read.
 	 *
 	 * Method under test: {@see HistoryTab::handle()}
 	 */
-	public function test_a_failed_read_ends_the_file_with_a_notice(): void {
+	public function test_a_failed_read_sends_no_file_and_shows_an_error(): void {
 		// Arrange.
 		global $wpdb;
 		$table = $wpdb->prefix . 'reusable_values_history';
@@ -304,18 +349,69 @@ final class HistoryCsvTest extends AdminTestCase {
 
 		// Act.
 		try {
-			$out = $this->download( array() );
+			[ $out, $html ] = $this->downloadAndRender( array() );
 		} finally {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table goes back.
 			$wpdb->query( "RENAME TABLE `{$moved}` TO `{$table}`" );
 		}
 
 		// Assert.
-		$rows = $this->rowsOf( substr( $out, 3 ) );
-		$this->assertCount( 2, $rows );
-		$this->assertSame( HistoryCsv::columns(), $rows[0] );
-		$this->assertSame( array( 'The file is incomplete: the history could not be read.' ), $rows[1] );
-		$this->assertSame( 1, $this->finished );
+		$this->assertSame( '', $out );
+		$this->assertSame( array(), $this->headers );
+		$this->assertSame( 0, $this->finished );
+		$this->assertStringContainsString( 'The history could not be read.', $html );
+		$this->assertStringContainsString( 'role="alert"', $html );
+	}
+
+	/**
+	 * When the history cannot be read after the first thousand entries were read, the tab should send nothing of the file, so that no cut file can pass for a whole one.
+	 *
+	 * Method under test: {@see HistoryTab::handle()}
+	 */
+	public function test_a_read_that_fails_half_way_sends_no_file(): void {
+		// Arrange.
+		$this->manyEntries( 2500 );
+		$reads = 0;
+		$break = static function ( string $query ) use ( &$reads ): string {
+			if ( str_contains( $query, 'reusable_values_history' ) && str_contains( $query, 'LIMIT' ) && str_contains( $query, 'ORDER BY' ) ) {
+				++$reads;
+				if ( 2 === $reads ) {
+					return 'SELECT * FROM reusable_values_does_not_exist';
+				}
+			}
+			return $query;
+		};
+		add_filter( 'query', $break );
+
+		// Act.
+		try {
+			[ $out, $html ] = $this->downloadAndRender( array() );
+		} finally {
+			remove_filter( 'query', $break );
+		}
+
+		// Assert.
+		$this->assertGreaterThanOrEqual( 2, $reads );
+		$this->assertSame( '', $out );
+		$this->assertSame( array(), $this->headers );
+		$this->assertSame( 0, $this->finished );
+		$this->assertStringContainsString( 'The history could not be read.', $html );
+	}
+
+	/**
+	 * When the file is sent, the headers should say its length, and the length should be the file's.
+	 *
+	 * Method under test: {@see HistoryTab::handle()}
+	 */
+	public function test_the_file_says_its_length(): void {
+		// Arrange.
+		$this->entry( 'value', 'phone', 'label', 'a', 'b' );
+
+		// Act.
+		$out = $this->download( array() );
+
+		// Assert.
+		$this->assertContains( 'Content-Length: ' . strlen( $out ), $this->headers );
 	}
 
 	// endregion handle
@@ -387,6 +483,29 @@ final class HistoryCsvTest extends AdminTestCase {
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Requests the file as the current person, then prints the page, and gives what was sent and what the page printed.
+	 *
+	 * @param array<string,string> $filters The filters.
+	 * @return array{0:string,1:string}
+	 */
+	private function downloadAndRender( array $filters ): array {
+		ob_start();
+		$tab = $this->tab();
+		$this->prepareRequest( $filters );
+		try {
+			$tab->handle();
+			$sent = (string) ob_get_contents();
+			ob_clean();
+			$tab->render();
+			$page = (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+		}
+
+		return array( $sent, $page );
 	}
 
 	/**

@@ -346,6 +346,26 @@ final class RestoreTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * When a value is not on the site, of should list every field the restore would write, with the type and the limits, in full.
+	 *
+	 * Method under test: {@see RestorePreview::of()}
+	 */
+	public function test_an_added_value_lists_every_field_it_would_write(): void {
+		// Arrange.
+		$json = $this->fileOf( array( $this->rowOf( 'seats', 'whole-number', '5', array( 'max' => 9 ), 'Seats', 'How many seats.' ) ) );
+
+		// Act.
+		$preview = $this->previewOf( $json );
+
+		// Assert.
+		$row = $preview->rows[0];
+		$this->assertSame( 'add', $row->status );
+		$this->assertSame( array( 'value', 'type', 'limits', 'label', 'description' ), array_column( $row->changes, 'field' ) );
+		$this->assertSame( array( '5', 'whole-number', '{"max":9}', 'Seats', 'How many seats.' ), array_column( $row->changes, 'new' ) );
+		$this->assertSame( array( '', '', '', '', '' ), array_column( $row->changes, 'old' ) );
+	}
+
+	/**
 	 * When formatted texts differ only in their markup, of should show the stored text of both, because the plain texts are equal.
 	 *
 	 * Method under test: {@see RestorePreview::of()}

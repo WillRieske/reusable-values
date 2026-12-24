@@ -285,7 +285,9 @@ Each value also stores its own created time, created-by user, modified time and 
   load happened to trigger them. So does any other entry with no logged-in user. The route is shown
   too.
 - The history can be filtered by item, source, change type, user and date, and downloaded as CSV. Cells that a
-  spreadsheet could run as a formula are neutralized.
+  spreadsheet could run as a formula are neutralized. The file is built whole before its headers are sent,
+  so a read that fails gives an error message and no file, never a cut file that looks complete. The page
+  says that the file contains staff names and should be stored privately.
 
 ### Outside changes
 
@@ -308,8 +310,8 @@ work is never reported as an outside change.
 
 The change isn't undone, because it may have been deliberate. Administrators see a notice naming the
 value until one of them dismisses it, and the earlier value can be restored from the history. If the
-type was changed directly, that restore puts the type back too. A value that breaks its type or limits
-isn't used in the meantime (see **Reading from code**).
+type was changed directly, that restore puts the type back too. The confirmation page lists every field the restore would change,
+with the text now and after. A value that breaks its type or limits isn't used in the meantime (see **Reading from code**).
 
 This finds accidents and careless code. It doesn't stop someone who edits the history table to match,
 and a change is only noticed at one of the moments above. The help says so.
@@ -417,12 +419,20 @@ asks for the page to be opened straight away.
 
 - **Database backups** include everything, because values and history are ordinary database tables.
   This is the only way to restore the history itself.
-- **Download backup** saves one JSON file with every value (its name, type, value, limits, label and
+- **Download backup** builds the file whole first (in a temporary stream, with the time limit lifted),
+  and only when it is complete sends its headers and length. If any read fails, no file is sent and the
+  page says so. It saves one JSON file with every value (its name, type, value, limits, label and
   description), the full history, and the current WooCommerce values. The file states its format
   version and creation time.
-- **Restore from backup** first shows a preview of what would be added or changed, and what
+- **Restore from backup** reads only the `values` part of the file, which the plugin writes first. The
+  rest is for people. A file with the plugin's own marker between the values and the rest is decoded up
+  to that marker, after a check that the whole file ends the way the plugin ends it, and a file that does
+  not is refused as cut short. A file without the marker (edited or reformatted by hand) is decoded whole
+  if enough memory is left, and refused with a message if not. It first shows a preview of what would be added or changed, and what
   can't be, with reasons. Nothing changes until the person confirms. All chosen changes succeed
   together or none do.
+  - A value that would be added shows its type and limits as well as its other fields. A long text shows
+    a window around the first difference, and the whole old and new text under a details element.
   - Each change has a checkbox. Changes to required values start unchecked, because code depends on
     them. The rest start checked. An unchecked value is left alone.
   - For a required value, only the value is restored, never its limits, label or description. It must

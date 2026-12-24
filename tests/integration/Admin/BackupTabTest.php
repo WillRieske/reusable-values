@@ -232,6 +232,59 @@ final class BackupTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the preview shows a value that would be added, it should show the type and the limits as well as the value, the label and the description.
+	 *
+	 * Method under test: {@see BackupTab::render()}
+	 */
+	public function test_the_preview_of_an_added_value_shows_its_type_and_limits(): void {
+		// Arrange.
+		$json = $this->fileOf( array( $this->rowOf( 'seats', 'whole-number', '5', array( 'max' => 9 ), 'Seats', 'How many seats.' ) ) );
+		$this->request( 'backup-upload', array(), $this->uploadOf( $json ) );
+
+		// Act.
+		$html = $this->submit();
+
+		// Assert.
+		$new = (string) $this->textAt( $this->xpath( $html ), '//tr[@data-name="seats"]/td[4]' );
+		$this->assertStringContainsString( 'Type: whole-number', $new );
+		$this->assertStringContainsString( 'Limits: {"max":9}', $new );
+		$this->assertStringContainsString( 'Value: 5', $new );
+		$this->assertStringContainsString( 'Label: Seats', $new );
+		$this->assertStringContainsString( 'Description: How many seats.', $new );
+	}
+
+	/**
+	 * When a text is longer than the window of the preview, the row should hold the full old and new text in a details element, escaped, so that every difference can be seen.
+	 *
+	 * Method under test: {@see BackupTab::render()}
+	 */
+	public function test_a_long_text_is_in_full_in_a_details_element(): void {
+		// Arrange. Two differences, one near the start and one far away from it.
+		$old = 'AAA ' . str_repeat( 'x', 400 ) . ' old end';
+		$new = 'BBB ' . str_repeat( 'x', 400 ) . ' new end';
+		$this->createValue( 'essay', Type::FormattedText, $old );
+		$json = $this->fileOf( array( $this->rowOf( 'essay', 'formatted-text', $new ), $this->rowOf( 'fresh', 'formatted-text', $new ) ) );
+		$this->request( 'backup-upload', array(), $this->uploadOf( $json ) );
+
+		// Act.
+		$html = $this->submit();
+
+		// Assert.
+		$path = $this->xpath( $html );
+		foreach ( array( 'essay' => 'old', 'fresh' => 'new' ) as $name => $side ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- A short line.
+			$cell    = 'old' === $side ? 3 : 4;
+			$details = $path->query( '//tr[@data-name="' . $name . '"]/td[' . $cell . ']//details' );
+			$this->assertNotFalse( $details, $name );
+			$this->assertSame( 1, $details->length, $name );
+			$node = $details->item( 0 );
+			$text = $node instanceof \DOMNode ? (string) $node->textContent : '';
+			$this->assertStringContainsString( 'old' === $side ? 'old end' : 'new end', $text, $name );
+		}
+		$newCell = (string) $this->textAt( $path, '//tr[@data-name="essay"]/td[4]//details' );
+		$this->assertStringContainsString( 'BBB', $newCell );
+	}
+
+	/**
 	 * When two very long texts differ near the end, inside characters that share their first byte, the preview should show whole characters.
 	 *
 	 * Method under test: {@see BackupTab::render()}
@@ -682,6 +735,67 @@ final class BackupTabTest extends AdminTestCase {
 		$this->assertSame( array(), $this->headers );
 		$this->assertSame( 0, $this->finished );
 		$this->assertStringContainsString( 'The values could not be read.', (string) $this->textAt( $this->xpath( $html ), '//*[@role="alert"]' ) );
+	}
+
+	/**
+	 * When the file is built, the headers should say its length, and the length should be the file's.
+	 *
+	 * Method under test: {@see BackupTab::handle()}
+	 */
+	public function test_download_says_the_length_of_the_file(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555' );
+		$this->request( 'backup-download', array() );
+		ob_start();
+		$tab = $this->tab();
+
+		// Act.
+		try {
+			$tab->handle();
+		} finally {
+			$out = (string) ob_get_clean();
+		}
+
+		// Assert.
+		$this->assertContains( 'Content-Length: ' . strlen( $out ), $this->headers );
+	}
+
+	/**
+	 * When the history cannot be read after the values were read, handle should send no file at all, so that a cut backup is never offered, and the page should say so.
+	 *
+	 * Method under test: {@see BackupTab::handle()}
+	 */
+	public function test_download_sends_nothing_when_the_history_fails_after_the_values(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555' );
+		$this->request( 'backup-download', array() );
+		$break = static function ( string $query ): string {
+			if ( str_contains( $query, 'reusable_values_history' ) && str_contains( $query, 'ORDER BY' ) && str_contains( $query, 'LIMIT' ) ) {
+				return 'SELECT * FROM reusable_values_does_not_exist';
+			}
+			return $query;
+		};
+		add_filter( 'query', $break );
+		ob_start();
+		$tab = $this->tab();
+
+		// Act.
+		try {
+			$tab->handle();
+			$sent = (string) ob_get_contents();
+			ob_clean();
+			$tab->render();
+			$html = (string) ob_get_contents();
+		} finally {
+			remove_filter( 'query', $break );
+			ob_end_clean();
+		}
+
+		// Assert.
+		$this->assertSame( '', $sent );
+		$this->assertSame( array(), $this->headers );
+		$this->assertSame( 0, $this->finished );
+		$this->assertStringContainsString( 'The history could not be read.', (string) $this->textAt( $this->xpath( $html ), '//*[@role="alert"]' ) );
 	}
 
 	// endregion handle

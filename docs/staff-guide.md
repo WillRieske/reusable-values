@@ -90,8 +90,10 @@ because that would run every plugin's shortcodes there.
 
 Open the **History** tab, or the history at the bottom of the value's own screen, and find the entry
 that holds the value you want back. Choose **Restore this value**. A confirmation page shows the
-current value and the value to restore, and asks for a reason, which is optional. Confirm, and the
-restore is saved as a new entry, so nothing in the history is erased.
+current value and the value to restore, and asks for a reason, which is optional. If the restore
+would change anything besides the value, the page lists those fields too, with the text now and the
+text after the restore. Confirm, and the restore is saved as a new entry, so nothing in the history
+is erased.
 
 A value that was deleted comes back the same way. Its entries offer **Bring back** instead, and the
 value returns with all its fields from that time. If someone changed the type directly in the
@@ -123,6 +125,11 @@ that restore.
 **Download CSV** saves every entry that matches the filters, not only the page you see. The file
 starts with a byte order mark, so spreadsheets read it as UTF-8, and it has the time both in UTC and
 in the site's time zone. Text that a spreadsheet could run as a formula gets an apostrophe in front.
+The file contains staff names. Store it privately.
+
+The file is built whole before it is sent. If the history cannot be read while it is built, no file is
+sent and the page says so, so you never get a CSV that stops early and looks complete. A long history
+can take a while to prepare.
 
 The tab shows only what you may see. Product and coupon entries need WooCommerce's own permission as
 well, also when the address is typed by hand. A coupon is shown as `Coupon 456`, never by its code.
@@ -198,15 +205,22 @@ description, and the whole history of values, products and coupons that you may 
 WooCommerce values. It states its format version and when it was created. Coupon codes are not in it.
 The file contains staff names, so store it privately.
 
+The file is built whole before it is sent, and a long history can take a while. If any part cannot be
+read, no file is sent and the page says so, so you never keep a backup that stops half-way.
+
 ### Restore from a backup file
 
 1. Under **Restore from a backup file**, choose a file you downloaded here, and choose **Show the
    preview**. The page says how large a file the server accepts. A file that is not a backup of this
    plugin, is damaged, is too big (32 MB is the most), or was made by a newer version of the plugin is
-   refused with the reason.
+   refused with the reason. A file that stops before its end is refused with a message to download it
+   again. A restore reads only the values, which come first in the file. A file that was edited or
+   reformatted by hand has to be read whole, and is refused if the server has too little memory for it.
 2. The preview lists each value in the file: **Would be added**, **Would be changed**, **The same as on
    the site**, or **Cannot be restored**, with the reason, such as a type that differs from the
-   site's. Changes to required values start unchecked, because code depends on them, and only their
+   site's. A value that would be added shows its type and limits as well as its value, label and
+   description. When a text is longer than the window, **Show the whole text** opens the full old and
+   new text. Changes to required values start unchecked, because code depends on them, and only their
    value is restored. Values that would contain each other if all were restored start unchecked too.
    **Nothing has been changed yet.**
 3. Check the values to restore, and choose **Restore the checked values**. All of them succeed

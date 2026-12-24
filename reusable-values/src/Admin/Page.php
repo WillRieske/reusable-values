@@ -216,6 +216,22 @@ final class Page {
 	}
 
 	/**
+	 * Gives the posted action when it is one of the given actions, and null for any other request.
+	 *
+	 * It only finds which token a tab has to check. It checks nothing itself.
+	 *
+	 * @param list<string> $actions The actions a tab handles.
+	 */
+	public static function postedAction( array $actions ): ?string {
+		if ( ! isset( $_POST[ self::ACTION_FIELD ] ) || ! is_string( $_POST[ self::ACTION_FIELD ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only finds which token to check.
+			return null;
+		}
+		$action = sanitize_key( wp_unslash( $_POST[ self::ACTION_FIELD ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
+
+		return in_array( $action, $actions, true ) ? $action : null;
+	}
+
+	/**
 	 * Gives the visible tab that lists the posted action, or null when no action is posted.
 	 */
 	private function postedTab(): ?Tab {

@@ -16,6 +16,7 @@ use ReusableValues\Store\DbError;
 use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryEntry;
 use ReusableValues\Store\HistoryQuery;
+use ReusableValues\Store\ItemKey;
 
 /**
  * Writes the entries a query finds as CSV, newest first, 1,000 at a time so that a long history never has to fit in memory.
@@ -87,6 +88,8 @@ final class HistoryCsv {
 			if ( 0 === $count ) {
 				break;
 			}
+			// One query for the titles of the chunk's products, not one for each product.
+			$this->view->preload( array_map( static fn( HistoryEntry $entry ): ItemKey => new ItemKey( $entry->source, $entry->item ), $entries ) );
 			$text = '';
 			foreach ( $entries as $entry ) {
 				$text .= self::line( $this->row( $entry ) );
@@ -105,15 +108,6 @@ final class HistoryCsv {
 	public function writeEmpty( callable $emit ): void {
 		$emit( "\xEF\xBB\xBF" );
 		$emit( self::line( array_map( array( CsvCell::class, 'safe' ), self::columns() ) ) );
-	}
-
-	/**
-	 * Prints a last line that says the file is not whole, for an export whose read failed after the file had begun.
-	 *
-	 * @param callable(string):void $emit Gets each piece of the file.
-	 */
-	public function writeIncomplete( callable $emit ): void {
-		$emit( self::line( array( CsvCell::safe( __( 'The file is incomplete: the history could not be read.', 'reusable-values' ) ) ) ) );
 	}
 
 	/**
@@ -137,7 +131,7 @@ final class HistoryCsv {
 			$this->view->userLabel( $entry ),
 			null === $entry->userId ? '' : (string) $entry->userId,
 			EntryView::routeLabel( $entry->route ),
-			$this->view->reason( $entry ),
+			$entry->reason,
 			null === $entry->restoreId ? '' : (string) $entry->restoreId,
 			$entry->restoreFile ?? '',
 		);

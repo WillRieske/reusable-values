@@ -770,6 +770,96 @@ final class HistoryTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When a restore changes only the value, the form should list no other field.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_a_restore_of_only_the_value_lists_no_other_field(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$this->changeValue( 'phone', '555 0200' );
+		$entry = $this->earlierValueEntry( 'phone', '555 0100' );
+
+		// Act.
+		$html = $this->open(
+			array(
+				'tab'   => 'history',
+				'offer' => 'restore',
+				'entry' => (string) $entry,
+			)
+		);
+
+		// Assert.
+		$this->assertSame( 0, $this->countAt( $this->xpath( $html ), '//div[contains(@class,"rv-field-change")]' ) );
+	}
+
+	/**
+	 * When the type of the value was changed in the database after the entry, the form should list the type and the limits that the restore would put back.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_a_restore_lists_the_type_and_limits_it_would_put_back(): void {
+		// Arrange.
+		global $wpdb;
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
+		$this->changeValue( 'phone', '555 0200' );
+		$entry = $this->earlierValueEntry( 'phone', '555 0100' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The test changes the type behind the plugin's back.
+		$wpdb->update( $wpdb->prefix . 'reusable_values', array( 'type' => 'formatted-text', 'limits' => '{}' ), array( 'name' => 'phone' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- A short line.
+		Plugin::store()->forget();
+
+		// Act.
+		$html = $this->open(
+			array(
+				'tab'   => 'history',
+				'offer' => 'restore',
+				'entry' => (string) $entry,
+			)
+		);
+
+		// Assert.
+		$path   = $this->xpath( $html );
+		$fields = (string) $this->textAt( $path, '//tr[contains(@class,"rv-other-fields")]' );
+		$this->assertStringContainsString( 'Type: formatted-text', $fields );
+		$this->assertStringContainsString( 'short-text', $fields );
+		$this->assertStringContainsString( 'Limits:', $fields );
+		$this->assertStringNotContainsString( 'Label:', $fields );
+	}
+
+	/**
+	 * When a deleted value is offered back, the form should list all five fields as they were, so that nothing comes back unseen.
+	 *
+	 * Method under test: {@see HistoryTab::render()}
+	 */
+	public function test_bring_back_lists_every_field_it_would_put_back(): void {
+		// Arrange.
+		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone', array( 'max_length' => 40 ), 'The main number.' );
+		$stored = Plugin::store()->find( 'phone' );
+		$this->assertNotNull( $stored );
+		Plugin::store()->delete( 'phone', $stored->version, static fn(): array => array(), Actor::current( Route::Admin ) );
+		Plugin::store()->forget();
+		$entry = $this->earlierValueEntry( 'phone', '555 0100' );
+
+		// Act.
+		$html = $this->open(
+			array(
+				'tab'   => 'history',
+				'offer' => 'bring-back',
+				'entry' => (string) $entry,
+			)
+		);
+
+		// Assert.
+		$fields = (string) $this->textAt( $this->xpath( $html ), '//tr[contains(@class,"rv-other-fields")]' );
+		$this->assertStringContainsString( 'Type: (none)', $fields );
+		$this->assertStringContainsString( 'short-text', $fields );
+		$this->assertStringContainsString( '{"max_length":40}', $fields );
+		$this->assertStringContainsString( 'Label: (none)', $fields );
+		$this->assertStringContainsString( 'Phone', $fields );
+		$this->assertStringContainsString( 'The main number.', $fields );
+	}
+
+	/**
 	 * When the restore form is shown for a value with entity-like text, it should show the typed characters in both values.
 	 *
 	 * Method under test: {@see HistoryTab::render()}

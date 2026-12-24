@@ -288,19 +288,6 @@ final class EntryView {
 	}
 
 	/**
-	 * Gives the reason the entry carries.
-	 *
-	 * The check that finds WooCommerce changes writes when the previous check finished as the reason of what it records, such as
-	 * "Previous check finished 2026-12-20 10:00 UTC", so that people can tell how long the change may have gone unseen. It is empty
-	 * when no check ran before. Every other kind of entry shows the reason the person typed.
-	 *
-	 * @param HistoryEntry $entry The entry.
-	 */
-	public function reason( HistoryEntry $entry ): string {
-		return $entry->reason;
-	}
-
-	/**
 	 * Tells whether the entry is a value's own `value` entry that holds a value, the only kind that can offer a restore.
 	 *
 	 * @param HistoryEntry $entry The entry.

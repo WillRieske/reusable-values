@@ -207,7 +207,7 @@ final class Privacy {
 			array( __( 'New value', 'reusable-values' ), $this->view->newText( $entry ) ),
 			array( __( 'Change', 'reusable-values' ), EntryView::typeLabel( $entry->type ) ),
 			array( __( 'Route', 'reusable-values' ), EntryView::routeLabel( $entry->route ) ),
-			array( __( 'Reason', 'reusable-values' ), $this->view->reason( $entry ) ),
+			array( __( 'Reason', 'reusable-values' ), $entry->reason ),
 			array( __( 'Name saved with the entry', 'reusable-values' ), $entry->userName ),
 		);
 		// WordPress runs the export through wp_kses(), which strips tags, so the text is escaped to arrive as it was stored. esc_html() would leave a stored `&amp;` alone, and the reader would see `&`.

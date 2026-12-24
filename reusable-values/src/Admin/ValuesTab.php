@@ -120,7 +120,7 @@ final class ValuesTab implements Tab {
 	 */
 	public function handle(): void {
 		$this->refused = null;
-		$action        = $this->postedAction();
+		$action        = Page::postedAction( $this->actions() );
 		if ( null === $action ) {
 			return;
 		}
@@ -178,18 +178,6 @@ final class ValuesTab implements Tab {
 		} else {
 			$this->printList( $find );
 		}
-	}
-
-	/**
-	 * Gives the posted action when it is one this tab handles.
-	 */
-	private function postedAction(): ?string {
-		if ( ! isset( $_POST[ Page::ACTION_FIELD ] ) || ! is_string( $_POST[ Page::ACTION_FIELD ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only finds which token to check.
-			return null;
-		}
-		$action = sanitize_key( wp_unslash( $_POST[ Page::ACTION_FIELD ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
-
-		return in_array( $action, $this->actions(), true ) ? $action : null;
 	}
 
 	/**
@@ -506,7 +494,7 @@ final class ValuesTab implements Tab {
 				reusable_values_escape_text( $this->view->newText( $entry ) ),
 				esc_html( EntryView::typeLabel( $entry->type ) ),
 				reusable_values_escape_text( $this->view->userLabel( $entry ) ),
-				reusable_values_escape_text( $this->view->reason( $entry ) )
+				reusable_values_escape_text( $entry->reason )
 			);
 			if ( null !== $offer ) {
 				printf( '<a class="button rv-offer" href="%1$s">%2$s</a>', esc_url( EntryView::offerUrl( $entry, $offer ) ), esc_html( 'restore' === $offer ? __( 'Restore this value', 'reusable-values' ) : __( 'Bring back', 'reusable-values' ) ) );

@@ -77,10 +77,39 @@ final class RestorePreview {
 		if ( null !== $reason ) {
 			return new PreviewRow( $row['name'], PreviewRow::CANNOT, $reason, null, $required, false, $old, $new, $row['label'], $row['description'], null );
 		}
-		$changes = null === $site ? array() : self::changesOf( $item, $site, $required );
+		$changes = null === $site ? self::fieldsOf( $item, $required ) : self::changesOf( $item, $site, $required );
 		$status  = null === $site ? PreviewRow::ADD : ( array() !== $changes ? PreviewRow::CHANGE : PreviewRow::SAME );
 
 		return new PreviewRow( $row['name'], $status, null, null, $required, PreviewRow::SAME !== $status && ! $required, $old, $new, $row['label'], $row['description'], $item, $changes );
+	}
+
+	/**
+	 * Lists the fields that restoring a value that is not on the site would write, with the text in the file. For a required value only the value counts.
+	 *
+	 * @param RestoreItem $item     The value in the file.
+	 * @param bool        $required Whether plugin code depends on the value.
+	 * @return list<array{field:string,old:string,new:string}>
+	 */
+	private static function fieldsOf( RestoreItem $item, bool $required ): array {
+		$fields = array(
+			'value'       => self::shown( $item->type, $item->value ),
+			'type'        => $item->type->value,
+			'limits'      => $item->limits,
+			'label'       => Validator::trim( $item->label ),
+			'description' => Validator::trim( $item->description ),
+		);
+		$list   = array();
+		foreach ( $fields as $field => $text ) {
+			if ( ! $required || 'value' === $field ) {
+				$list[] = array(
+					'field' => $field,
+					'old'   => '',
+					'new'   => $text,
+				);
+			}
+		}
+
+		return $list;
 	}
 
 	/**

@@ -53,16 +53,6 @@ final class BackupTab implements Tab {
 	private const FILE_FIELD = 'rv_backup_file';
 
 	/**
-	 * How many characters of a value a preview row shows.
-	 */
-	private const SHORT = 200;
-
-	/**
-	 * How many characters before the first difference a cut text still shows.
-	 */
-	private const CONTEXT = 40;
-
-	/**
 	 * The most characters kept of the uploaded file's name.
 	 */
 	private const NAME_LENGTH = 255;
@@ -94,25 +84,11 @@ final class BackupTab implements Tab {
 	private \Closure $isUploaded;
 
 	/**
-	 * Ends the request after the file.
+	 * Builds the file and sends it.
 	 *
-	 * @var \Closure():void
+	 * @var Download
 	 */
-	private \Closure $finish;
-
-	/**
-	 * Sends one header line.
-	 *
-	 * @var \Closure(string):void
-	 */
-	private \Closure $sendHeader;
-
-	/**
-	 * The output buffer level at construction, which a download goes back to.
-	 *
-	 * @var int
-	 */
-	private int $baseLevel;
+	private Download $download;
 
 	/**
 	 * Creates the tab.
@@ -134,17 +110,7 @@ final class BackupTab implements Tab {
 		?callable $sendHeader = null,
 		?callable $isUploaded = null
 	) {
-		$this->baseLevel  = ob_get_level();
-		$this->finish     = null === $finish
-			? static function (): void {
-				exit;
-			}
-			: \Closure::fromCallable( $finish );
-		$this->sendHeader = null === $sendHeader
-			? static function ( string $line ): void {
-				header( $line );
-			}
-			: \Closure::fromCallable( $sendHeader );
+		$this->download   = new Download( $finish, $sendHeader );
 		$this->isUploaded = null === $isUploaded
 			? static fn( string $path ): bool => is_uploaded_file( $path )
 			: \Closure::fromCallable( $isUploaded );
@@ -184,7 +150,7 @@ final class BackupTab implements Tab {
 	public function handle(): void {
 		$this->error = null;
 		$this->shown = null;
-		$action      = $this->postedAction();
+		$action      = Page::postedAction( $this->actions() );
 		if ( null === $action ) {
 			if ( self::postWasTooLarge() ) {
 				$this->error = Messages::text( 'upload_too_large', array( 'limit' => self::uploadLimit() ) );
@@ -217,18 +183,6 @@ final class BackupTab implements Tab {
 	}
 
 	/**
-	 * Gives the posted action when it is one this tab handles.
-	 */
-	private function postedAction(): ?string {
-		if ( ! isset( $_POST[ Page::ACTION_FIELD ] ) || ! is_string( $_POST[ Page::ACTION_FIELD ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only finds which token to check.
-			return null;
-		}
-		$action = sanitize_key( wp_unslash( $_POST[ Page::ACTION_FIELD ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
-
-		return in_array( $action, $this->actions(), true ) ? $action : null;
-	}
-
-	/**
 	 * Tells whether PHP threw the whole post away because it was larger than `post_max_size`: then both `$_POST` and `$_FILES` are empty.
 	 */
 	private static function postWasTooLarge(): bool {
@@ -253,45 +207,29 @@ final class BackupTab implements Tab {
 	}
 
 	/**
-	 * Sends the backup file, then ends the request.
+	 * Builds the backup file and sends it, then ends the request. A file that cannot be built whole is not sent at all, and the tab shows why.
 	 */
 	private function download(): void {
-		// Nothing printed so far may end up in the file.
-		while ( ob_get_level() > $this->baseLevel ) {
-			ob_end_clean();
-		}
-		if ( ob_get_level() > 0 ) {
-			ob_clean();
-		}
-		$started = false;
-		$out     = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The response itself, not a file.
-		$emit    = function ( string $text ) use ( $out, &$started ): void {
-			if ( ! $started ) {
-				// Only now, because the exporter reads the values first: if that fails, the page can still say so.
-				$started = true;
-				( $this->sendHeader )( 'Content-Type: application/json; charset=utf-8' );
-				( $this->sendHeader )( 'Content-Disposition: attachment; filename="reusable-values-backup-' . gmdate( 'Ymd-His' ) . '.json"' );
-				( $this->sendHeader )( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
-				( $this->sendHeader )( 'X-Content-Type-Options: nosniff' );
+		$began   = false;
+		$failure = $this->download->send(
+			'application/json; charset=utf-8',
+			'reusable-values-backup-' . gmdate( 'Ymd-His' ) . '.json',
+			function ( callable $emit ) use ( &$began ): void {
+				$this->exporter->write(
+					static function ( string $piece ) use ( $emit, &$began ): void {
+						$began = true;
+						$emit( $piece );
+					}
+				);
 			}
-			if ( false !== $out ) {
-				fwrite( $out, $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- The response itself, not a file.
-			}
-		};
-		try {
-			$this->exporter->write( $emit );
-		} catch ( DbError $e ) {
-			// Once the file has begun it ends here, so it is not valid JSON, and a restore refuses it.
-			Log::event( 'backup_export_failed', array( 'message' => $e->getMessage() ) );
+		);
+		if ( null !== $failure ) {
+			Log::event( 'backup_export_failed', array( 'message' => $failure->getMessage() ) );
+			// The exporter reads the values before it prints anything, so a failure before the first piece is a failure to read the values.
+			$this->error = $began
+				? __( 'The history could not be read. No backup file was made. Try again, and check the database if it keeps happening.', 'reusable-values' )
+				: self::unreadableText();
 		}
-		if ( false !== $out ) {
-			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- As above.
-		}
-		if ( ! $started ) {
-			$this->error = self::unreadableText();
-			return;
-		}
-		( $this->finish )();
 	}
 
 	/**
@@ -334,8 +272,8 @@ final class BackupTab implements Tab {
 		if ( '' !== $token ) {
 			delete_transient( self::key( $token ) ); // A preview is used once.
 		}
-		$file = is_array( $kept ) && isset( $kept['rows'], $kept['allowed'], $kept['file'], $kept['seen'] ) && is_array( $kept['rows'] ) && is_array( $kept['allowed'] ) && is_string( $kept['file'] ) && is_int( $kept['seen'] ) ? BackupFile::fromRows( $kept['rows'] ) : null;
-		if ( ! is_array( $kept ) || null === $file ) {
+		$file = self::isKeptPreview( $kept ) ? BackupFile::fromRows( $kept['rows'] ) : null;
+		if ( ! self::isKeptPreview( $kept ) || null === $file ) {
 			$this->error = Messages::text( 'backup_expired' );
 			return;
 		}
@@ -369,6 +307,21 @@ final class BackupTab implements Tab {
 		}
 		$this->error = $this->refusalText( $outcome );
 		$this->keepPreview( $file, $kept['file'] );
+	}
+
+	/**
+	 * Tells whether what a transient gave back is a preview this tab kept: the rows, the names a person may restore, the file's name, and the history number seen.
+	 *
+	 * @param mixed $kept What the transient gave, or false when it is gone.
+	 * @phpstan-assert-if-true array{rows:array<mixed>,allowed:array<mixed>,file:string,seen:int} $kept
+	 */
+	private static function isKeptPreview( mixed $kept ): bool {
+		return is_array( $kept )
+			&& isset( $kept['rows'], $kept['allowed'], $kept['file'], $kept['seen'] )
+			&& is_array( $kept['rows'] )
+			&& is_array( $kept['allowed'] )
+			&& is_string( $kept['file'] )
+			&& is_int( $kept['seen'] );
 	}
 
 	/**
@@ -640,74 +593,9 @@ final class BackupTab implements Tab {
 			printf( '<td>%s</td><td>%s</td></tr>', reusable_values_escape_text( self::short( $row->old ) ), reusable_values_escape_text( self::short( $row->new ) ) );
 			return;
 		}
-		$old = '';
-		$new = '';
-		foreach ( $row->changes as $change ) {
-			$texts = self::excerpts( $change['old'], $change['new'] );
-			$name  = esc_html( self::fieldName( $change['field'] ) );
-			$old  .= sprintf( '<div><strong>%s</strong> %s</div>', $name, reusable_values_escape_text( $texts[0] ) );
-			$new  .= sprintf( '<div><strong>%s</strong> %s</div>', $name, reusable_values_escape_text( $texts[1] ) );
-		}
-		printf( '<td>%s</td><td>%s</td></tr>', $old, $new ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped parts.
-	}
-
-	/**
-	 * Gives the heading of a field that a row would change.
-	 *
-	 * @param string $field The field: value, type, limits, label or description.
-	 */
-	private static function fieldName( string $field ): string {
-		return match ( $field ) {
-			'value'       => __( 'Value:', 'reusable-values' ),
-			'type'        => __( 'Type:', 'reusable-values' ),
-			'limits'      => __( 'Limits:', 'reusable-values' ),
-			'label'       => __( 'Label:', 'reusable-values' ),
-			default       => __( 'Description:', 'reusable-values' ),
-		};
-	}
-
-	/**
-	 * Cuts two texts that differ for the table, around the place where they first differ, so that the difference is always in view.
-	 *
-	 * @param string $old The text on the site.
-	 * @param string $new The text in the file.
-	 * @return array{0:string,1:string}
-	 */
-	private static function excerpts( string $old, string $new ): array { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.newFound -- Old and new are the plain names.
-		$longest = max( mb_strlen( $old, 'UTF-8' ), mb_strlen( $new, 'UTF-8' ) );
-		if ( $longest <= self::SHORT ) {
-			return array( $old, $new );
-		}
-		// Find the first byte that differs, then step back to the start of its character. Comparing character by character takes seconds on a long text.
-		$byte = strspn( $old ^ $new, "\0" );
-		while ( $byte > 0 && ( self::isInsideCharacter( $old, $byte ) || self::isInsideCharacter( $new, $byte ) ) ) {
-			--$byte;
-		}
-		$start = max( 0, mb_strlen( substr( $old, 0, $byte ), 'UTF-8' ) - self::CONTEXT );
-
-		return array( self::window( $old, $start ), self::window( $new, $start ) );
-	}
-
-	/**
-	 * Tells whether a byte of a UTF-8 text continues a character that began before it.
-	 *
-	 * @param string $text The text.
-	 * @param int    $at   The position of the byte.
-	 */
-	private static function isInsideCharacter( string $text, int $at ): bool {
-		return $at < strlen( $text ) && 0x80 === ( ord( $text[ $at ] ) & 0xC0 );
-	}
-
-	/**
-	 * Gives one window of a text, with dots where text was left out.
-	 *
-	 * @param string $text  The text.
-	 * @param int    $start The first character.
-	 */
-	private static function window( string $text, int $start ): string {
-		$part = mb_substr( $text, $start, self::SHORT, 'UTF-8' );
-
-		return ( $start > 0 ? '...' : '' ) . $part . ( mb_strlen( $text, 'UTF-8' ) > $start + self::SHORT ? '...' : '' );
+		// A value that would be added has nothing on the site to show.
+		$old = PreviewRow::ADD === $row->status ? '' : FieldChanges::side( $row->changes, 'old' );
+		printf( '<td>%s</td><td>%s</td></tr>', $old, FieldChanges::side( $row->changes, 'new' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 	}
 
 	/**
@@ -730,6 +618,6 @@ final class BackupTab implements Tab {
 	 * @param string $text The text.
 	 */
 	private static function short( string $text ): string {
-		return mb_strimwidth( $text, 0, self::SHORT, '...', 'UTF-8' );
+		return mb_strimwidth( $text, 0, FieldChanges::SHORT, '...', 'UTF-8' );
 	}
 }

@@ -54,6 +54,11 @@ final class HistoryTab implements Tab {
 	public const CSV_NONCE = 'reusable-values-history-csv';
 
 	/**
+	 * The form of an ID in a request: digits only, and no more than fit in a 64-bit integer.
+	 */
+	private const ID_PATTERN = '/\A[0-9]{1,18}\z/';
+
+	/**
 	 * The address arguments the tab reads, which the tests send hostile text in.
 	 *
 	 * @var list<string>
@@ -68,25 +73,18 @@ final class HistoryTab implements Tab {
 	private \Closure $sources;
 
 	/**
-	 * Ends the request after the CSV is sent.
+	 * Builds the CSV file and sends it.
 	 *
-	 * @var \Closure():void
+	 * @var Download
 	 */
-	private \Closure $finish;
+	private Download $download;
 
 	/**
-	 * Sends one header line.
+	 * The message of a CSV that could not be made, for {@see self::render()}.
 	 *
-	 * @var \Closure(string):void
+	 * @var string|null
 	 */
-	private \Closure $sendHeader;
-
-	/**
-	 * How many output buffers were open when the tab was made. Only the ones opened after that are cleared before the CSV.
-	 *
-	 * @var int
-	 */
-	private int $baseLevel;
+	private ?string $downloadError = null;
 
 	/**
 	 * A restore that was refused, so that {@see self::render()} can show the form again with the reason.
@@ -117,18 +115,8 @@ final class HistoryTab implements Tab {
 		?callable $finish = null,
 		?callable $sendHeader = null
 	) {
-		$this->sources    = \Closure::fromCallable( $sources );
-		$this->baseLevel  = ob_get_level();
-		$this->finish     = null === $finish
-			? static function (): void {
-				exit;
-			}
-			: \Closure::fromCallable( $finish );
-		$this->sendHeader = null === $sendHeader
-			? static function ( string $line ): void {
-				header( $line );
-			}
-			: \Closure::fromCallable( $sendHeader );
+		$this->sources  = \Closure::fromCallable( $sources );
+		$this->download = new Download( $finish, $sendHeader );
 	}
 
 	/**
@@ -191,10 +179,10 @@ final class HistoryTab implements Tab {
 			$sources,
 			$item,
 			null === $type ? array() : array( $type ),
-			1 === preg_match( '/\A[0-9]{1,18}\z/', $user ) ? (int) $user : null,
+			1 === preg_match( self::ID_PATTERN, $user ) ? (int) $user : null,
 			self::bound( $args['from'] ?? '', false ),
 			self::bound( $args['to'] ?? '', true ),
-			1 === preg_match( '/\A[0-9]{1,18}\z/', $group ) ? (int) $group : null
+			1 === preg_match( self::ID_PATTERN, $group ) ? (int) $group : null
 		);
 	}
 
@@ -202,8 +190,9 @@ final class HistoryTab implements Tab {
 	 * Handles a posted restore, or a request for the CSV file. Anything else is a request to look at the page, and changes nothing.
 	 */
 	public function handle(): void {
-		$this->refused = null;
-		$action        = $this->postedAction();
+		$this->refused       = null;
+		$this->downloadError = null;
+		$action              = Page::postedAction( $this->actions() );
 		if ( null !== $action ) {
 			$this->restore( $action );
 			return;
@@ -217,6 +206,9 @@ final class HistoryTab implements Tab {
 	 * Prints the list with its filters, or the confirmation form of a restore.
 	 */
 	public function render(): void {
+		if ( null !== $this->downloadError ) {
+			printf( '<div class="notice notice-error" role="alert"><p>%s</p></div>', esc_html( $this->downloadError ) );
+		}
 		$confirm = $this->confirmation();
 		if ( null !== $confirm ) {
 			$this->printConfirmation( $confirm['offer'], $confirm['entry'], $confirm['outcome'], $confirm['reason'] );
@@ -234,7 +226,7 @@ final class HistoryTab implements Tab {
 			$entries = $this->history->page( $query, self::PER_PAGE + 1, $before );
 		} catch ( DbError $e ) {
 			Log::event( 'read_failed', array( 'message' => $e->getMessage() ) );
-			printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html__( 'The history could not be read. Try again, and check the database if it keeps happening.', 'reusable-values' ) );
+			printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html( self::unreadableText() ) );
 			return;
 		}
 		$more    = count( $entries ) > self::PER_PAGE;
@@ -249,18 +241,6 @@ final class HistoryTab implements Tab {
 	}
 
 	/**
-	 * Gives the posted action when it is one this tab handles.
-	 */
-	private function postedAction(): ?string {
-		if ( ! isset( $_POST[ Page::ACTION_FIELD ] ) || ! is_string( $_POST[ Page::ACTION_FIELD ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only finds which token to check.
-			return null;
-		}
-		$action = sanitize_key( wp_unslash( $_POST[ Page::ACTION_FIELD ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
-
-		return in_array( $action, $this->actions(), true ) ? $action : null;
-	}
-
-	/**
 	 * Restores or brings back a value from a posted form. A success redirects; a refusal is kept for {@see self::render()}.
 	 *
 	 * @param string $action `restore` or `bring-back`.
@@ -272,8 +252,8 @@ final class HistoryTab implements Tab {
 		check_admin_referer( 'reusable-values-' . $action, '_wpnonce' );
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- The token was checked just above.
-		$id      = isset( $_POST['rv_entry'] ) && is_string( $_POST['rv_entry'] ) && 1 === preg_match( '/\A[0-9]{1,18}\z/', $_POST['rv_entry'] ) ? (int) $_POST['rv_entry'] : 0;
-		$version = isset( $_POST['rv_version'] ) && is_string( $_POST['rv_version'] ) && 1 === preg_match( '/\A[0-9]{1,18}\z/', $_POST['rv_version'] ) ? (int) $_POST['rv_version'] : 0;
+		$id      = self::idOf( $_POST['rv_entry'] ?? null );
+		$version = self::idOf( $_POST['rv_version'] ?? null );
 		$reason  = isset( $_POST['rv_reason'] ) && is_string( $_POST['rv_reason'] ) ? trim( wp_unslash( $_POST['rv_reason'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Kept as typed; it is escaped where it is printed.
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
@@ -315,6 +295,15 @@ final class HistoryTab implements Tab {
 	}
 
 	/**
+	 * Gives a posted ID as a number, or 0 when it is not a plain number of up to 18 digits.
+	 *
+	 * @param mixed $posted What was posted.
+	 */
+	private static function idOf( mixed $posted ): int {
+		return is_string( $posted ) && 1 === preg_match( self::ID_PATTERN, $posted ) ? (int) $posted : 0;
+	}
+
+	/**
 	 * Sends the CSV file for the filters in the address, then ends the request.
 	 */
 	private function download(): void {
@@ -322,41 +311,31 @@ final class HistoryTab implements Tab {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do this.', 'reusable-values' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::CSV_NONCE );
-		$query = $this->queryFor( $this->requestArgs() );
+		$query   = $this->queryFor( $this->requestArgs() );
+		$failure = $this->download->send(
+			'text/csv; charset=utf-8',
+			'reusable-values-history-' . gmdate( 'Ymd-His' ) . '.csv',
+			function ( callable $emit ) use ( $query ): void {
+				if ( null === $query ) {
+					// A filter for what the person may not see: the file holds the header row and no entries.
+					$this->csv->writeEmpty( $emit );
+				} else {
+					$this->csv->write( $query, $emit );
+				}
+			}
+		);
+		if ( null !== $failure ) {
+			// Nothing was sent, so no cut file exists. The page says that no file was made.
+			Log::event( 'history_csv_failed', array( 'message' => $failure->getMessage() ) );
+			$this->downloadError = self::unreadableText();
+		}
+	}
 
-		// Nothing printed so far may end up in the file.
-		while ( ob_get_level() > $this->baseLevel ) {
-			ob_end_clean();
-		}
-		if ( ob_get_level() > 0 ) {
-			ob_clean();
-		}
-		( $this->sendHeader )( 'Content-Type: text/csv; charset=utf-8' );
-		( $this->sendHeader )( 'Content-Disposition: attachment; filename="reusable-values-history-' . gmdate( 'Ymd-His' ) . '.csv"' );
-		( $this->sendHeader )( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
-		( $this->sendHeader )( 'X-Content-Type-Options: nosniff' );
-		$out  = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The response itself, not a file.
-		$emit = static function ( string $text ) use ( $out ): void {
-			if ( false !== $out ) {
-				fwrite( $out, $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- The response itself, not a file.
-			}
-		};
-		try {
-			if ( null === $query ) {
-				// A filter for what the person may not see: the file holds the header row and no entries.
-				$this->csv->writeEmpty( $emit );
-			} else {
-				$this->csv->write( $query, $emit );
-			}
-		} catch ( DbError $e ) {
-			Log::event( 'history_csv_failed', array( 'message' => $e->getMessage() ) );
-			// The headers are gone, so the file ends with a line that says it is not whole.
-			$this->csv->writeIncomplete( $emit );
-		}
-		if ( false !== $out ) {
-			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- The response itself, not a file.
-		}
-		( $this->finish )();
+	/**
+	 * Gives the message for a history that the database could not give.
+	 */
+	private static function unreadableText(): string {
+		return __( 'The history could not be read. Try again, and check the database if it keeps happening.', 'reusable-values' );
 	}
 
 	/**
@@ -465,7 +444,7 @@ final class HistoryTab implements Tab {
 			return $this->refused;
 		}
 		$args = $this->requestArgs();
-		if ( ! isset( $args['offer'], $args['entry'] ) || ! in_array( $args['offer'], $this->actions(), true ) || 1 !== preg_match( '/\A[0-9]{1,18}\z/', $args['entry'] ) ) {
+		if ( ! isset( $args['offer'], $args['entry'] ) || ! in_array( $args['offer'], $this->actions(), true ) || 1 !== preg_match( self::ID_PATTERN, $args['entry'] ) ) {
 			return null;
 		}
 		try {
@@ -544,6 +523,15 @@ final class HistoryTab implements Tab {
 			reusable_values_escape_text( $this->view->newText( $entry ) ),
 			esc_html( $this->view->whenText( $entry ) )
 		);
+		$others = array_values( array_filter( $this->store->restoreChanges( $entry->item, $entry->id ), static fn( array $change ): bool => 'value' !== $change['field'] ) );
+		if ( array() !== $others ) {
+			printf(
+				'<tr class="rv-other-fields"><th scope="row">%1$s</th><td>%2$s<p class="description">%3$s</p></td></tr>',
+				esc_html__( 'Also restored', 'reusable-values' ),
+				FieldChanges::lines( $others ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+				esc_html__( 'The text now, then the text after the restore.', 'reusable-values' )
+			);
+		}
 		printf(
 			'<tr><th scope="row"><label for="rv-restore-reason">%1$s</label></th><td><input type="text" id="rv-restore-reason" name="rv_reason" class="regular-text" value="%2$s"><p class="description">%3$s</p></td></tr>',
 			esc_html__( 'Reason', 'reusable-values' ),
@@ -615,6 +603,7 @@ final class HistoryTab implements Tab {
 			esc_url( wp_nonce_url( $this->link( $args, array( self::CSV_FIELD => '1' ), false ), self::CSV_NONCE ) ),
 			esc_html__( 'Download CSV', 'reusable-values' )
 		);
+		printf( ' <span class="description">%s</span>', esc_html__( 'The file contains staff names. Store it privately.', 'reusable-values' ) );
 		echo '</p></form>';
 		if ( isset( $args['group'] ) && '' !== $args['group'] ) {
 			printf(
@@ -825,7 +814,7 @@ final class HistoryTab implements Tab {
 		}
 		echo '</td>';
 		printf( '<td>%1$s<br><span class="description">%2$s</span></td>', reusable_values_escape_text( $this->view->userLabel( $entry ) ), esc_html( EntryView::routeLabel( $entry->route ) ) );
-		printf( '<td class="rv-reason">%s</td>', reusable_values_escape_text( $this->view->reason( $entry ) ) );
+		printf( '<td class="rv-reason">%s</td>', reusable_values_escape_text( $entry->reason ) );
 		echo '<td>';
 		$offer = EntryView::offer( $entry, $this->currentFor( $entry ) );
 		if ( null !== $offer ) {
