@@ -29,7 +29,8 @@ repos:
         name: php (phpcs, phpstan, unit and fitness tests)
         entry: docker compose run --rm -T php composer check
         language: system
-        types_or: [php, json, xml, yaml]
+        # By name, not by type: pre-commit gives the .dist settings files no type.
+        files: \.(php|json|xml|ya?ml|dist)$
         pass_filenames: false
       - id: js
         name: js (validation, admin and catch-up script tests)

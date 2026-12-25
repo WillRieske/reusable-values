@@ -1795,6 +1795,7 @@ The review of the finished branch found no critical fault. Its fixes changed the
 - **Recorder (Task 8):** no hook can stop a WooCommerce save, and one item that fails does not stop the others.
 - **Form (Task 11):** a red asterisk marks each required field, and the text beside the save button names the fields that are still empty and the ones to correct. This came from the first use of the page, not from the review.
 - **Test site (Tasks 1 and 15):** the integration and browser tests have their own site on port 8096, selected by `docker/test.env`, and refuse to run on the site at port 8095, which is for trying things on. Commands above that run tests need `--env-file docker/test.env`.
+- **Check cache (Task 1):** phpcs and PHPStan keep their results in `.check-cache/`, and PHPStan keeps its parsed files in the `phpstan` volume, because a run from nothing could pass the 300-second limit of the commit gate. Both checks take about 134 seconds from nothing and 25 after a change to one file. The commit hook now also runs when only a `.dist` settings file changes.
 - **Tooling (Tasks 1 and 15):** CI pins Node and waits for the site. The token scan reads PHP tokens.
 
 ## Resume State

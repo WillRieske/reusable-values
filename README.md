@@ -150,8 +150,10 @@ Install the commit hooks once with `pre-commit install`.
 
 `composer check` runs the coding standard (phpcs), static analysis (phpstan) and the unit and fitness tests.
 Phpcs and phpstan keep their results in `.check-cache/` and check again only what changed, so the first run
-takes minutes and later ones much less. To start from nothing, delete the files in that folder, but keep the
-folder and its `.gitignore`.
+takes minutes and later ones much less. A run that is stopped keeps no results, so if a commit runs out of time,
+run `composer check` once by itself first. PHPStan also keeps the files it has parsed in a Docker volume. To start
+from nothing, delete the files in `.check-cache/`, but keep the folder and its `.gitignore`, and run
+`docker volume rm reusable-values-dev_phpstan`.
 
 ### A site to try things on
 
