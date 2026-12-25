@@ -1,0 +1,109 @@
+<?xml version="1.0"?>
+<ruleset name="reusable-values">
+	<description>Coding standards for the Reusable Values plugin and its tests.</description>
+
+	<file>reusable-values</file>
+	<file>tests</file>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+	<arg name="parallel" value="8"/>
+	<!-- Only files that changed since the last run are checked again. -->
+	<arg name="cache" value=".check-cache/phpcs.json"/>
+
+	<!-- The oldest PHP the plugin supports, and everything after it. -->
+	<config name="testVersion" value="8.2-"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<!-- The oldest WordPress the plugin supports, for the deprecation sniffs. -->
+	<config name="minimum_wp_version" value="6.8"/>
+
+	<rule ref="WordPress-Extra"/>
+	<rule ref="WordPress-Docs"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="reusable-values"/>
+			</property>
+		</properties>
+	</rule>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="reusable_values"/>
+				<element value="ReusableValues"/>
+				<element value="REUSABLE_VALUES"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- reusable_values_escape_text() encodes every ampersand, which esc_html() and esc_attr() do not, so stored plain text shows as typed. -->
+	<rule ref="WordPress.Security.EscapeOutput">
+		<properties>
+			<property name="customEscapingFunctions" type="array">
+				<element value="reusable_values_escape_text"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- Class names follow PSR-4, so file names are the class names. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>
+		<exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+	</rule>
+	<!-- Classes use camelCase methods and properties. -->
+	<rule ref="WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid">
+		<severity>0</severity>
+	</rule>
+	<rule ref="WordPress.NamingConventions.ValidVariableName">
+		<severity>0</severity>
+	</rule>
+
+	<!-- This sniff cannot read generic types: it compares the documented type with the declared one and
+	     reports list<string> or callable(array<string,int>): Outcome against array or callable. Without
+	     this exclusion, 34 files report the same false alarm (checked: every report has this cause), so
+	     an exclusion pattern per file would list nearly every file that documents a list. PHPStan checks
+	     the generic types instead. -->
+	<rule ref="Squiz.Commenting.FunctionComment.IncorrectTypeHint">
+		<severity>0</severity>
+	</rule>
+	<!-- The unit test style labels sections with "// Arrange" and "// region ..." comments, which are
+	     labels, not sentences. The harness starts real processes. -->
+	<rule ref="Squiz.Commenting.InlineComment.InvalidEndChar">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+
+	<!-- The core calls no WordPress function, so it cannot use wp_json_encode and the like. Tests
+	     need mt_rand and plain file functions. -->
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>reusable-values/src/Core/*</exclude-pattern>
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<!-- The core prints nothing, and its exception messages are for developers. -->
+	<rule ref="WordPress.Security.EscapeOutput">
+		<exclude-pattern>reusable-values/src/Core/*</exclude-pattern>
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<!-- The tests set the request variables by hand, and there is no form to verify. -->
+	<rule ref="WordPress.Security.NonceVerification">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<!-- All SQL goes through Db, and the test case empties tables directly. -->
+	<rule ref="WordPress.DB.DirectDatabaseQuery">
+		<exclude-pattern>reusable-values/src/Store/Db.php</exclude-pattern>
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.DB.PreparedSQL">
+		<exclude-pattern>reusable-values/src/Store/Db.php</exclude-pattern>
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.DB.PreparedSQLPlaceholders">
+		<exclude-pattern>reusable-values/src/Store/Db.php</exclude-pattern>
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+</ruleset>

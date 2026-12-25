@@ -1,18 +1,18 @@
 # Reusable Values: design
 
-**Status:** approved
+**Status:** implemented 2026-12-24 via `2026-12-24-reusable-values-plugin.md`
 
 Written 2026-12-23. This is the design of the general plugin. Anything specific to one site belongs
 in that site's own small plugin (see **Site plugins**).
 
 ## Summary
 
-Websites repeat the same facts: a number of hours, a contact address, an eligibility paragraph.
+Websites repeat the same facts: a delivery time, a contact address, a returns paragraph.
 When a fact changes, someone has to find every copy. They miss one, and the site contradicts
-itself. Rules kept in code, such as a discount percentage, have a second problem: only a
+itself. Rules kept in code, such as an order limit, have a second problem: only a
 programmer can change them.
 
-This WordPress plugin gives those facts one home, an admin page called **Reusable Values**. Staff
+This WordPress plugin gives those facts one home, an admin page called **Reusable Values**. Users
 type a value once and place it on any page with a shortcode. Changing it there changes it
 everywhere. Each value has a type, so words can't be saved where a number belongs. Every change is
 kept permanently: who made it, when, and the old and new values. An earlier value can be restored.
@@ -27,11 +27,11 @@ The complete history is part of the plugin. It needs no add-on, subscription or 
 | Term | Meaning here |
 |---|---|
 | Value | One reusable fact, with a name, a type, a label and a description. |
-| Name | The short identifier used in the shortcode, such as `prep-hours`. It never changes. |
+| Name | The short identifier used in the shortcode, such as `processing-days`. It never changes. |
 | Type | What a value may hold, such as a whole number. It never changes. |
 | Limits | A value's own bounds, such as a minimum and maximum, or a maximum length. |
 | Shortcode | A tag in square brackets that WordPress replaces with content when it shows a page. |
-| Required value | A value that another plugin's code depends on. Staff can edit it but not delete it. |
+| Required value | A value that another plugin's code depends on. Users can edit it but not delete it. |
 | History | The permanent list of changes. |
 | Source | Where a value lives: this plugin, or WooCommerce. |
 | Catch-up check | The comparison that runs when the page is opened, to record WooCommerce changes that weren't seen as they happened. |
@@ -40,7 +40,7 @@ The complete history is part of the plugin. It needs no add-on, subscription or 
 
 ## Goals
 
-1. Staff can add, edit and delete values without code.
+1. Users can add, edit and delete values without code.
 2. Input that doesn't fit a value's type and limits can't be saved, by any route.
 3. Every change to a value is recorded permanently, with user, time, old value and new value.
 4. WooCommerce price and coupon changes appear in the same history.
@@ -73,11 +73,11 @@ values, connections to other shortcode or audit-log plugins, and scheduled jobs.
 | Type | Accepts | Limits |
 |---|---|---|
 | Whole number | An optional minus sign and digits. No decimals, separators or words. | Minimum, maximum |
-| Number range | Two whole numbers, the first no higher than the second. Shown as `8–10`, or as `10` when both are the same. | Minimum, maximum |
+| Number range | Two whole numbers, the first no higher than the second. Shown as `3–5`, or as `5` when both are the same. | Minimum, maximum |
 | Short text | One line of plain text. | Maximum length (default 200) |
 | Formatted text | Paragraphs, line breaks, bold, italic, links, lists, and other reusable values. | Maximum length (default 10,000) |
 | Email | One valid email address. | None |
-| Web link | One full `https://` or `http://` address. | None |
+| Web link | One full `https://` or `http://` address; the scheme may be in any letter case, and the stored text is never changed. | None |
 
 - A blank value is refused for every type.
 - Name and type are fixed once the value is created. To change either, create a new value.
@@ -93,17 +93,22 @@ values, connections to other shortcode or audit-log plugins, and scheduled jobs.
 The same rules run twice:
 
 - **In the browser,** as the person types. The message sits beside the field and says what is
-  accepted ("Enter a whole number from 0 to 100"). Save stays disabled until every field is valid.
+  accepted ("Enter a whole number from 0 to 100"). Required fields have a red asterisk. Save stays
+  disabled until every field is valid. Beside Save, the page names the fields that are still empty and
+  the ones to correct.
 - **On the server,** on every write: the form, restoring an earlier value, restoring a backup file,
   and the default a plugin registers. This is the check that counts, because the browser's can be
   bypassed.
 
 Input is refused, never silently corrected, with two exceptions: spaces around a value are trimmed,
-and formatted text has disallowed HTML removed. If anything was removed, the person sees the result
+and formatted text has disallowed HTML removed. Every field of the form is trimmed by the same rule,
+in the browser and on the server: space, tab, carriage return, line feed and the no-break space. The
+label and the description are held to 200 and 1,000 characters, counted as Unicode code points. If anything was removed, the person sees the result
 and saves again to accept it.
 
-One file of example inputs, each marked valid or invalid, drives both the browser and server tests,
-so the two sets of rules can't drift apart unnoticed.
+Files of example inputs, each marked valid or invalid, drive both the browser and server tests, so
+the two sets of rules can't drift apart unnoticed: one for values, one for names, one for the limits
+inputs and one for labels and descriptions.
 
 ### Editing at the same time
 
@@ -113,12 +118,12 @@ was opened, the save is refused and the form shows the newer value.
 
 ## Using a value
 
-`[reusable_value name="prep-hours"]` shows a value.
+`[reusable_value name="processing-days"]` shows a value.
 
 - Output is escaped for its type. Email and web link show as plain text, or as a link with
   `link="yes"` and optional `text="..."`.
-- A whole number can be shown as a range that ends at it. With `prep-hours` at 10,
-  `[reusable_value name="prep-hours" range_below="2"]` shows `8–10`. When the value changes, the
+- A whole number can be shown as a range that ends at it. With `processing-days` at 5,
+  `[reusable_value name="processing-days" range_below="2"]` shows `3–5`. When the value changes, the
   range moves with it. `range_below` takes a whole number of 1 or more. If it isn't one, if the value
   isn't a whole number, or if the lower end would be below 1 or below the value's minimum, the plain
   value is shown, and people who can manage values see a short warning. This is the only arithmetic
@@ -133,7 +138,7 @@ was opened, the save is refused and the form shows the newer value.
 
 The edit screen lists the published, draft, private and scheduled content, and the widgets, that
 contain the value's shortcode, and the values that include it. It reads the name inside each
-shortcode it finds, so `prep-hours` doesn't match `prep-hours-online`. The search starts when the
+shortcode it finds, so `processing-days` doesn't match `processing-days-online`. The search starts when the
 screen is opened and fills in when it finishes, so a large site doesn't delay editing. Delete stays
 disabled until then. A value found in use can't be deleted.
 
@@ -157,26 +162,26 @@ says so, and so does the delete popup.
 ### Where the shortcode works
 
 It works in classic and block-editor text, headings, lists, tables and links, WPBakery text blocks
-and raw HTML, product descriptions and short descriptions, and current text and block widgets.
+and raw HTML, product descriptions and short descriptions, and text and block widgets.
 
-It doesn't work in WPBakery heading and button fields, page titles, menu labels, written excerpts
-or old-style text widgets. In a WPBakery heading field the square brackets also damage the heading.
+It doesn't work in WPBakery heading and button fields, page titles, menu labels or written excerpts.
+In a WPBakery heading field the square brackets also damage the heading.
 The help says to put the text in a text block instead. The plugin doesn't switch shortcodes on in
 these places, because that would run every plugin's shortcodes there.
 
 ### Reading from code
 
 ```php
-reusable_values_register( 'discount-percent', array(
+reusable_values_register( 'order-limit', array(
 	'type'        => 'whole-number',
 	'default'     => 10,
-	'min'         => 0,
+	'min'         => 1,
 	'max'         => 100,
-	'label'       => 'Discount (%)',
-	'description' => 'Changes what customers are charged at checkout.',
+	'label'       => 'Order limit',
+	'description' => 'The most of one item that an order may have.',
 ) );
 
-$percent = reusable_values_get( 'discount-percent' );
+$limit = reusable_values_get( 'order-limit' );
 ```
 
 - Plugins register on the action `reusable_values_init`, which runs on every request during
@@ -199,7 +204,9 @@ $percent = reusable_values_get( 'discount-percent' );
 - If a value with that name exists with another type, or was deleted with another type, registration
   fails with an admin notice, and reads return the default.
 - `reusable_values_get()` returns the right PHP type: an integer for a whole number, a two-item
-  array for a range, and a string for the rest.
+  array for a range, and a string for the rest. It works on or after `init` at priority 5, when the
+  registry opens; a call before then still answers, but fails with a developer warning, because the
+  registrations are not known yet.
 - If the stored value is missing or breaks its type or limits, the read returns the registered
   default and logs an error. Administrators also see a notice naming the value, because the site is
   then using a different number from the one on the page. A name that isn't registered or stored
@@ -243,6 +250,11 @@ Change types are stored as fixed codes and shown as plain labels:
 | `WooCommerceCatchUp` | A product or coupon change is found by the catch-up check |
 | `WooCommerceBaseline` | A product's or coupon's starting values are recorded for the first time |
 
+A row whose stored change type or route this version does not know, for example after the plugin was
+downgraded, is shown with the label "Unknown" in the History tab, the CSV file and the personal data
+export, and is never hidden. The backup file keeps the code as it was stored, so nothing is lost.
+Unknown is for display only: it is not a filter choice, and the plugin never writes it.
+
 Each entry covers one field, so the history alone can say what every value should be:
 
 - Adding a value by any route (`Create`, `Register`, `RestoreBackup`, or bringing back a deleted one)
@@ -256,7 +268,8 @@ restore can be viewed as a group.
 Each value also stores its own created time, created-by user, modified time and modified-by user.
 
 - **A change and its history entry are saved together** in one database transaction. If the entry
-  can't be written, the change isn't made.
+  can't be written, the change isn't made. Writing an entry outside such a transaction is refused as a
+  programming error.
 - **One request at a time writes to an item.** Every check, write and recording first locks the item,
   then reads its latest entry, and holds the lock until its own entries are saved. Several items are
   locked in a fixed order, so two requests can't block each other for good. The database frees the
@@ -274,7 +287,9 @@ Each value also stores its own created time, created-by user, modified time and 
   load happened to trigger them. So does any other entry with no logged-in user. The route is shown
   too.
 - The history can be filtered by item, source, change type, user and date, and downloaded as CSV. Cells that a
-  spreadsheet could run as a formula are neutralized.
+  spreadsheet could run as a formula are neutralized. The file is built whole before its headers are sent,
+  so a read that fails gives an error message and no file, never a cut file that looks complete. The page
+  says that the file contains the names of users and should be stored privately.
 
 ### Outside changes
 
@@ -297,8 +312,8 @@ work is never reported as an outside change.
 
 The change isn't undone, because it may have been deliberate. Administrators see a notice naming the
 value until one of them dismisses it, and the earlier value can be restored from the history. If the
-type was changed directly, that restore puts the type back too. A value that breaks its type or limits
-isn't used in the meantime (see **Reading from code**).
+type was changed directly, that restore puts the type back too. The confirmation page lists every field the restore would change,
+with the text now and after. A value that breaks its type or limits isn't used in the meantime (see **Reading from code**).
 
 This finds accidents and careless code. It doesn't stop someone who edits the history table to match,
 and a change is only noticed at one of the moments above. The help says so.
@@ -314,21 +329,23 @@ This section appears only when WooCommerce is active.
 - **Coupons:** discount type, amount, expiration date and status.
 
 The current price is recorded separately because a scheduled sale changes only that: when the sale
-starts or ends, the regular price, sale price and dates all stay the same. A variable product has no
-price of its own, so its variations are recorded instead. Only the status of the variable product
-itself is recorded, because WooCommerce saves it again after each change to a variation. Status
-shows when an item is published, unpublished, trashed, restored or deleted.
+starts or ends, the regular price, sale price and dates all stay the same. A variable or grouped
+product has no price of its own, so its variations or children are recorded instead. Only the status
+of the variable or grouped product itself is recorded, because WooCommerce saves it again after each
+change to a variation or child. Status shows when an item is published, unpublished, trashed,
+restored or deleted.
 Values are read live from WooCommerce, never from a copy. Each row links to WooCommerce's edit
-screen. Coupon rows are labeled with the coupon's code, which only staff can see here. There is no
-edit or restore here: the history shows the old value, and staff change it in
-WooCommerce, which keeps one place in charge of what customers pay.
+screen. Coupon rows are labeled with the coupon's code, which only people who can manage WooCommerce
+can see here. There is no edit or restore here: the history shows the old value, and users change it
+in WooCommerce, which keeps one place in charge of what customers pay.
 
 ### Shortcodes
 
 - `[reusable_product_price id="123"]` shows the current price. `show="regular"` and `show="sale"`
   show those prices. Prices follow the store's currency and tax display settings, with zero cents
-  left out: `$995`, not `$995.00`. A variable product shows its lowest and highest prices. A
-  product with no sale price shows nothing for `show="sale"`.
+  left out: `$995`, not `$995.00`. A variable product shows its lowest and highest prices.
+  `show="sale"` shows nothing for a product with no sale price, or whose sale isn't on, because
+  customers don't pay that price.
 - `[reusable_coupon_discount id="456"]` shows the discount, such as `20%` or `$20`. It takes the
   coupon's ID and never outputs its code.
 
@@ -366,7 +383,8 @@ and the catch-up check records the change later. That includes waiting for a loc
 
 - Before the save, the plugin tries once for each item and waits at most one second. If it can't get
   the lock, it keeps the old values in memory and records them at the end of the request.
-- At the end of the request it waits at most three seconds.
+- At the end of the request it waits about three seconds in all, and less than four. InnoDB waits in
+  whole seconds, so a wait that starts with a part of a second of the budget left is rounded up.
 - It then puts back the database connection's own waiting time, because WooCommerce uses the same
   connection.
 
@@ -404,12 +422,20 @@ asks for the page to be opened straight away.
 
 - **Database backups** include everything, because values and history are ordinary database tables.
   This is the only way to restore the history itself.
-- **Download backup** saves one JSON file with every value (its name, type, value, limits, label and
+- **Download backup** builds the file whole first (in a temporary stream, with the time limit lifted),
+  and only when it is complete sends its headers and length (left out when PHP compresses the response). If any read fails, or the server has no room for the temporary file, no file is sent and the
+  page says so. It saves one JSON file with every value (its name, type, value, limits, label and
   description), the full history, and the current WooCommerce values. The file states its format
   version and creation time.
-- **Restore from backup** first shows a preview of what would be added or changed, and what
+- **Restore from backup** reads only the `values` part of the file, which the plugin writes first. The
+  rest is for people. A file with the plugin's own marker between the values and the rest is decoded up
+  to that marker, after a check that the whole file ends the way the plugin ends it, and a file that does
+  not is refused as cut short. A file without the marker (edited or reformatted by hand) is decoded whole
+  if enough memory is left, and refused with a message if not. It first shows a preview of what would be added or changed, and what
   can't be, with reasons. Nothing changes until the person confirms. All chosen changes succeed
   together or none do.
+  - A value that would be added shows its type and limits as well as its other fields. A long text shows
+    a window around the first difference, and the whole old and new text under a details element.
   - Each change has a checkbox. Changes to required values start unchecked, because code depends on
     them. The rest start checked. An unchecked value is left alone.
   - For a required value, only the value is restored, never its limits, label or description. It must
@@ -423,7 +449,7 @@ asks for the page to be opened straight away.
   - Each restored value is recorded with the change type `RestoreBackup` and the file's name.
   - The history and WooCommerce values in the file are for reference. They are never imported.
 
-The file contains staff names and coupon details, so the page says to store it privately. It
+The file contains the names of users and coupon details, so the page says to store it privately. It
 identifies coupons by ID and leaves out their codes, in the history as well as the current values.
 
 ## The admin page
@@ -437,8 +463,9 @@ place. Change them here and they change everywhere."
 3. **History:** all sources in one table.
 4. **Backup:** download and restore.
 
-The form and tables work by keyboard and screen reader. Errors are announced and tied to their
-fields.
+The form and tables work by keyboard and screen reader. Errors are tied to their fields. A message
+beside a field is announced once, when it appears or changes for the field being edited, and not on
+every key press. After a refused save the error summary announces itself.
 
 ### Help
 
@@ -446,7 +473,7 @@ fields.
   restoring an earlier value, and backups.
 - A **How reusable values work** link beside the heading opens that tab.
 - Every value has a description, shown under its field.
-- `docs/staff-guide.md` is the longer version. The two are kept in step.
+- `docs/user-guide.md` is the longer version. The two are kept in step.
 
 ### Access
 
@@ -487,14 +514,19 @@ transactions and locks need it:
   it holds the time a WooCommerce save of that item last began. It is kept when the item is deleted.
 
 A version number in the site's options drives table upgrades. If the tables are missing or can't be
-created, the page shows an error, and reads return registered defaults.
+created, the page shows an error, and reads return registered defaults. A request tries to create them
+once, and a failed read of the values is remembered for the rest of the request, so that a broken
+database costs one failing query and one log line, not one for each shortcode. Each failed attempt to write is logged
+as one line: the tag `reusable_values` and a JSON object with an `event` and its details. The events are
+listed in the plugin's `Log::EVENTS` constant. A save that stops because another plugin has a
+transaction open is logged as `lock_failed` with the reason `transaction_open`.
 
 Deactivating or deleting the plugin keeps all three tables, so the history can't be lost by accident. The
-staff guide says how to remove them on purpose.
+user guide says how to remove them on purpose.
 
 ### Privacy
 
-The history stores staff display names. It is included in WordPress's personal data export. An
+The history stores user display names. It is included in WordPress's personal data export. An
 erasure request reports that the entries are kept as an audit record.
 
 ## Site plugins
@@ -513,7 +545,7 @@ This plugin contains no site's name, values or rules.
 - **Unit tests** for the core, including property tests: any accepted input reads back as the same
   value, any chain of included values ends, and `range_below` never shows a range that is backward
   or starts below 1.
-- **Shared validation examples** run against both the PHP and JavaScript rules.
+- **Shared validation examples** (values, names, limits, labels and descriptions) run against both the PHP and JavaScript rules.
 - **Integration tests** on real WordPress, MariaDB and WooCommerce:
   - a failed history write leaves the value unchanged
   - two people saving the same value
@@ -555,7 +587,7 @@ This plugin contains no site's name, values or rules.
 
 ## Tested assumptions
 
-Run on 2026-12-23 against a throwaway copy of a real site: WordPress 7.1.2, WooCommerce 11.1,
+Run on 2026-12-23 against a throwaway site with existing content: WordPress 7.1.2, WooCommerce 11.1,
 PHP 8.4, MariaDB 10.11. Each save ran in its own process, with a recorder that worked as described
 under **Recording changes**.
 

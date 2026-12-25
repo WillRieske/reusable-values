@@ -1,0 +1,13 @@
+{
+  "name": "reusable-values-development",
+  "private": true,
+  "description": "Browser tests for the Reusable Values WordPress plugin. The plugin itself is the reusable-values folder and needs no build step.",
+  "license": "GPL-2.0-or-later",
+  "scripts": {
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1"
+  }
+}

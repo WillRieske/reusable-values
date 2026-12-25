@@ -1,0 +1,14 @@
+{
+  "config": {
+    "default": true,
+    // Prose wraps at ~100; tables and commands run longer.
+    "MD013": false,
+    // PHP code samples use tabs, as the WordPress standard requires.
+    "MD010": { "code_blocks": false },
+    // Tables are written "| padded |" with "|---|---|" delimiter rows.
+    "MD060": { "style": "leading_and_trailing" },
+    // Headings such as "Step 1" repeat under different parents.
+    "MD024": { "siblings_only": true }
+  },
+  "ignores": ["vendor/**", "node_modules/**", "reviews/**", ".claude/**"]
+}
