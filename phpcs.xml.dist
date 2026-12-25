@@ -9,6 +9,8 @@
 	<arg name="colors"/>
 	<arg value="sp"/>
 	<arg name="parallel" value="8"/>
+	<!-- Only files that changed since the last run are checked again. -->
+	<arg name="cache" value=".check-cache/phpcs.json"/>
 
 	<!-- The oldest PHP the plugin supports, and everything after it. -->
 	<config name="testVersion" value="8.2-"/>

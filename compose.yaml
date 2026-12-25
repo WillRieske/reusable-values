@@ -38,6 +38,12 @@ services:
     working_dir: /var/www/html
   php:
     build: docker/tools
+    # PHPStan's compiled settings depend on the host name, so a fixed one lets the runs share them.
+    hostname: reusable-values-php
     profiles: [tools]
-    volumes: [".:/app", "vendor:/app/vendor"]
-volumes: {wp: {}, vendor: {}}
+    volumes:
+      - .:/app
+      - vendor:/app/vendor
+      # The files PHPStan has parsed. The results of the checks are in .check-cache (see README.md).
+      - phpstan:/tmp/phpstan
+volumes: {wp: {}, vendor: {}, phpstan: {}}

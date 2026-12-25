@@ -1,0 +1,3 @@
+# PHPStan and phpcs keep the results of their last run here. They do not create the folder themselves.
+*
+!.gitignore

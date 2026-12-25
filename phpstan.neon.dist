@@ -10,4 +10,6 @@ parameters:
 	scanFiles:
 		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
 		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
+	# A Docker volume. The results stay in the checkout, because branches would discard each other's.
 	tmpDir: /tmp/phpstan
+	resultCachePath: %currentWorkingDirectory%/.check-cache/phpstan.php
