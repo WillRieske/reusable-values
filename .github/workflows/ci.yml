@@ -31,6 +31,11 @@ jobs:
         run: |
           docker compose run --rm -T php composer validate --no-check-publish
           docker compose run --rm -T php composer check
+      # Containers run as root and create root-owned folders (such as the empty vendor mount point)
+      # in the checkout. Give them back, so later steps and the runner's cleanup can remove them.
+      - name: Give the checkout back to the runner
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
 
   js:
     name: JavaScript (validation tests)
@@ -38,7 +43,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The Node that ubuntu-latest ships; no setup-node.
+      # @axe-core/playwright needs Node 22.12 or later; ubuntu-latest's own Node is not pinned.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
       - run: node --test tests/js/validation.test.js tests/js/admin.test.js tests/js/catch-up.test.js
 
   lint:
@@ -91,6 +99,11 @@ jobs:
         run: docker compose run --rm -T cli php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist
       - name: Integration suite, WooCommerce deactivated
         run: docker compose run --rm -T cli sh /app/docker/run-without-woocommerce.sh
+      # Containers run as root and create root-owned folders (such as the empty vendor mount point)
+      # in the checkout. Give them back, so later steps and the runner's cleanup can remove them.
+      - name: Give the checkout back to the runner
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
 
   browser:
     name: Browser (Playwright on the real site)
@@ -104,13 +117,31 @@ jobs:
         run: docker compose run --rm -T php composer install --no-interaction --no-progress
       - name: Set up the test site
         run: docker compose run --rm -T cli sh /app/docker/setup.sh
-      # The Node that ubuntu-latest ships; no setup-node.
+      # @axe-core/playwright needs Node 22.12 or later; ubuntu-latest's own Node is not pinned.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      # The site container is healthy once wp-config.php exists, which is before Apache answers.
+      - name: Wait for the site
+        run: |
+          for _ in $(seq 1 60); do
+            curl -fsS -o /dev/null http://localhost:8095/wp-login.php && exit 0
+            sleep 2
+          done
+          echo "The test site did not answer at http://localhost:8095 within two minutes." >&2
+          docker compose logs --tail 50 wordpress >&2
+          exit 1
       - name: Install the browser tests
         run: npm ci
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: npx playwright test
+      # Containers run as root and create root-owned folders (such as the empty vendor mount point)
+      # in the checkout. Give them back, so later steps and the runner's cleanup can remove them.
+      - name: Give the checkout back to the runner
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
       - name: Keep the report of a failed run
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -135,6 +166,11 @@ jobs:
         run: docker compose run --rm -T -e WITH_WOOCOMMERCE=0 cli sh /app/docker/setup.sh
       - name: Integration suite without the woocommerce group
         run: docker compose run --rm -T cli php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist --exclude-group woocommerce
+      # Containers run as root and create root-owned folders (such as the empty vendor mount point)
+      # in the checkout. Give them back, so later steps and the runner's cleanup can remove them.
+      - name: Give the checkout back to the runner
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
 
   tag:
     name: Release tag matches the plugin version

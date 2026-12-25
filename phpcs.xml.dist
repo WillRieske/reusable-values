@@ -59,7 +59,11 @@
 		<severity>0</severity>
 	</rule>
 
-	<!-- Generic array types such as list<string> are the precise form, and PHPStan checks them. -->
+	<!-- This sniff cannot read generic types: it compares the documented type with the declared one and
+	     reports list<string> or callable(array<string,int>): Outcome against array or callable. Without
+	     this exclusion, 34 files report the same false alarm (checked: every report has this cause), so
+	     an exclusion pattern per file would list nearly every file that documents a list. PHPStan checks
+	     the generic types instead. -->
 	<rule ref="Squiz.Commenting.FunctionComment.IncorrectTypeHint">
 		<severity>0</severity>
 	</rule>
