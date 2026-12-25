@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/integration/bootstrap.php"
+         colors="true"
+         failOnEmptyTestSuite="true"
+         failOnIncomplete="true"
+         failOnRisky="true"
+         failOnSkipped="true"
+         failOnWarning="true"
+         cacheDirectory="/tmp/phpunit-integration-cache">
+    <testsuites>
+        <testsuite name="integration">
+            <directory>tests/integration</directory>
+        </testsuite>
+    </testsuites>
+    <!-- `exclude-group woocommerce` on the command line replaces this list, so the run without WooCommerce includes this group. -->
+    <groups>
+        <exclude>
+            <group>without-woocommerce</group>
+        </exclude>
+    </groups>
+</phpunit>

@@ -1,0 +1,17 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    // Mutation testing covers the pure core only; the unit suite is what should catch the mutants.
+    "source": {
+        "directories": ["reusable-values/src/Core"]
+    },
+    "phpUnit": {
+        "configDir": ".",
+        "customPath": "vendor/bin/phpunit"
+    },
+    "testFramework": "phpunit",
+    "testFrameworkOptions": "--testsuite=unit",
+    "logs": {
+        "text": "/tmp/infection.log"
+    },
+    "tmpDir": "/tmp/infection"
+}

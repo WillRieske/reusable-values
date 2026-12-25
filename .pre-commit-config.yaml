@@ -1,0 +1,52 @@
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+  - repo: https://github.com/jorisroovers/gitlint
+    rev: v0.19.1
+    hooks:
+      - id: gitlint
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.23.2
+    hooks:
+      - id: markdownlint-cli2
+  # PHP tools run in the `php` container (no PHP on the host). They read their own file lists
+  # (phpcs.xml.dist, phpstan.neon.dist, phpunit.xml.dist), so filenames aren't passed.
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (staged changes)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+      - id: php
+        name: php (phpcs, phpstan, unit and fitness tests)
+        entry: docker compose run --rm -T php composer check
+        language: system
+        # By name, not by type: pre-commit gives the .dist settings files no type.
+        files: \.(php|json|xml|ya?ml|dist)$
+        pass_filenames: false
+      - id: js
+        name: js (validation, admin and catch-up script tests)
+        entry: node --test tests/js/validation.test.js tests/js/admin.test.js tests/js/catch-up.test.js
+        language: system
+        files: ^(tests/(js|examples)|reusable-values/assets)/
+        pass_filenames: false
+      # The integration suite needs the tests' own throwaway site (docker/test.env), so it runs before a push.
+      # MSYS_NO_PATHCONV keeps Git Bash from rewriting the container paths.
+      - id: integration
+        name: integration (WooCommerce active, then deactivated)
+        entry: >-
+          sh -c 'export MSYS_NO_PATHCONV=1 COMPOSE_ENV_FILES=docker/test.env;
+          docker compose run --rm -T cli php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist &&
+          docker compose run --rm -T cli sh /app/docker/run-without-woocommerce.sh'
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true

@@ -1,0 +1,49 @@
+# A throwaway WordPress site. It holds no real data: remove it with `docker compose down -v` and create it
+# again with docker/setup.sh. As it stands, this is the site to try things on, at http://localhost:8095.
+# With docker/test.env it is a second, separate site for the automated tests, which empty it.
+name: reusable-values-dev
+services:
+  db:
+    image: mariadb:10.11.19
+    environment: {MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: wordpress, MYSQL_USER: wordpress, MYSQL_PASSWORD: wordpress}
+    healthcheck: {test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"], interval: 3s, retries: 40}
+  wordpress:
+    image: ${WORDPRESS_IMAGE:-wordpress:7.1.2-php8.4-apache}
+    depends_on: {db: {condition: service_healthy}}
+    environment: &env
+      RV_PORT: ${RV_PORT:-8095}
+      RV_TEST_SITE: ${RV_TEST_SITE:-0}
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_CONFIG_EXTRA: "define('WP_DEBUG', true); define('WP_DEBUG_DISPLAY', false); define('WP_DEBUG_LOG', '/tmp/wp-debug.log'); define('DISABLE_WP_CRON', true); define('AUTOMATIC_UPDATER_DISABLED', true);"
+    ports: ["127.0.0.1:${RV_PORT:-8095}:80"]
+    volumes: &volumes
+      - wp:/var/www/html
+      - ./reusable-values:/var/www/html/wp-content/plugins/reusable-values:ro
+    healthcheck: {test: ["CMD", "test", "-f", "/var/www/html/wp-config.php"], interval: 2s, retries: 60}
+  cli:
+    image: ${WPCLI_IMAGE:-wordpress:cli-2.12.0-php8.4}
+    user: root
+    entrypoint: []
+    profiles: [tools]
+    depends_on: {wordpress: {condition: service_healthy}}
+    environment: *env
+    volumes:
+      - wp:/var/www/html
+      - ./reusable-values:/var/www/html/wp-content/plugins/reusable-values:ro
+      - .:/app
+      - vendor:/app/vendor
+    working_dir: /var/www/html
+  php:
+    build: docker/tools
+    # PHPStan's compiled settings depend on the host name, so a fixed one lets the runs share them.
+    hostname: reusable-values-php
+    profiles: [tools]
+    volumes:
+      - .:/app
+      - vendor:/app/vendor
+      # The files PHPStan has parsed. The results of the checks are in .check-cache (see README.md).
+      - phpstan:/tmp/phpstan
+volumes: {wp: {}, vendor: {}, phpstan: {}}

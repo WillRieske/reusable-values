@@ -1,0 +1,15 @@
+includes:
+	# WordPress core stubs and WP-aware return types (szepeviktor/phpstan-wordpress).
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: 8
+	paths:
+		- reusable-values
+		- tests
+	scanFiles:
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
+	# A Docker volume. The results stay in the checkout, because branches would discard each other's.
+	tmpDir: /tmp/phpstan
+	resultCachePath: %currentWorkingDirectory%/.check-cache/phpstan.php
