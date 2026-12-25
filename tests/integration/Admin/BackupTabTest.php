@@ -390,7 +390,7 @@ final class BackupTabTest extends AdminTestCase {
 	}
 
 	/**
-	 * When the tab is shown, it should say that the file holds staff names, and state the server's upload limit.
+	 * When the tab is shown, it should say that the file holds the names of users, and state the server's upload limit.
 	 *
 	 * Method under test: {@see BackupTab::render()}
 	 */
@@ -399,7 +399,7 @@ final class BackupTabTest extends AdminTestCase {
 		$html = $this->show();
 
 		// Assert.
-		$this->assertStringContainsString( 'Store this file privately: it contains staff names.', $html );
+		$this->assertStringContainsString( 'Store this file privately: it contains the names of users.', $html );
 		$this->assertStringContainsString( (string) ini_get( 'upload_max_filesize' ), $html );
 		$path = $this->xpath( $html );
 		$this->assertSame( 'multipart/form-data', $this->attributeAt( $path, '//form[.//input[@type="file"]]', 'enctype' ) );

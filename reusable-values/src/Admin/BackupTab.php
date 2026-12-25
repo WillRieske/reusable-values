@@ -479,7 +479,7 @@ final class BackupTab implements Tab {
 	private function printDownloadForm(): void {
 		echo '<h2>' . esc_html__( 'Download a backup', 'reusable-values' ) . '</h2>';
 		echo '<p>' . esc_html__( 'The file holds every value with its type, limits, label and description, and the whole history of values, products and coupons that you may see. Coupon codes are not in it.', 'reusable-values' ) . '</p>';
-		echo '<p><strong>' . esc_html__( 'Store this file privately: it contains staff names.', 'reusable-values' ) . '</strong></p>';
+		echo '<p><strong>' . esc_html__( 'Store this file privately: it contains the names of users.', 'reusable-values' ) . '</strong></p>';
 		echo '<form method="post" action="' . esc_url( Page::url( array( 'tab' => $this->slug() ) ) ) . '" class="rv-backup-download">';
 		$this->printHidden( self::DOWNLOAD );
 		printf( '<p><button type="submit" class="button button-primary">%s</button></p></form>', esc_html__( 'Download the backup file', 'reusable-values' ) );

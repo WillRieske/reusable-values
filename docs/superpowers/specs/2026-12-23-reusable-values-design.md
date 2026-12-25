@@ -12,7 +12,7 @@ When a fact changes, someone has to find every copy. They miss one, and the site
 itself. Rules kept in code, such as a discount percentage, have a second problem: only a
 programmer can change them.
 
-This WordPress plugin gives those facts one home, an admin page called **Reusable Values**. Staff
+This WordPress plugin gives those facts one home, an admin page called **Reusable Values**. Users
 type a value once and place it on any page with a shortcode. Changing it there changes it
 everywhere. Each value has a type, so words can't be saved where a number belongs. Every change is
 kept permanently: who made it, when, and the old and new values. An earlier value can be restored.
@@ -31,7 +31,7 @@ The complete history is part of the plugin. It needs no add-on, subscription or 
 | Type | What a value may hold, such as a whole number. It never changes. |
 | Limits | A value's own bounds, such as a minimum and maximum, or a maximum length. |
 | Shortcode | A tag in square brackets that WordPress replaces with content when it shows a page. |
-| Required value | A value that another plugin's code depends on. Staff can edit it but not delete it. |
+| Required value | A value that another plugin's code depends on. Users can edit it but not delete it. |
 | History | The permanent list of changes. |
 | Source | Where a value lives: this plugin, or WooCommerce. |
 | Catch-up check | The comparison that runs when the page is opened, to record WooCommerce changes that weren't seen as they happened. |
@@ -40,7 +40,7 @@ The complete history is part of the plugin. It needs no add-on, subscription or 
 
 ## Goals
 
-1. Staff can add, edit and delete values without code.
+1. Users can add, edit and delete values without code.
 2. Input that doesn't fit a value's type and limits can't be saved, by any route.
 3. Every change to a value is recorded permanently, with user, time, old value and new value.
 4. WooCommerce price and coupon changes appear in the same history.
@@ -287,7 +287,7 @@ Each value also stores its own created time, created-by user, modified time and 
 - The history can be filtered by item, source, change type, user and date, and downloaded as CSV. Cells that a
   spreadsheet could run as a formula are neutralized. The file is built whole before its headers are sent,
   so a read that fails gives an error message and no file, never a cut file that looks complete. The page
-  says that the file contains staff names and should be stored privately.
+  says that the file contains the names of users and should be stored privately.
 
 ### Outside changes
 
@@ -333,9 +333,9 @@ of the variable or grouped product itself is recorded, because WooCommerce saves
 change to a variation or child. Status shows when an item is published, unpublished, trashed,
 restored or deleted.
 Values are read live from WooCommerce, never from a copy. Each row links to WooCommerce's edit
-screen. Coupon rows are labeled with the coupon's code, which only staff can see here. There is no
-edit or restore here: the history shows the old value, and staff change it in
-WooCommerce, which keeps one place in charge of what customers pay.
+screen. Coupon rows are labeled with the coupon's code, which only people who can manage WooCommerce
+can see here. There is no edit or restore here: the history shows the old value, and users change it
+in WooCommerce, which keeps one place in charge of what customers pay.
 
 ### Shortcodes
 
@@ -447,7 +447,7 @@ asks for the page to be opened straight away.
   - Each restored value is recorded with the change type `RestoreBackup` and the file's name.
   - The history and WooCommerce values in the file are for reference. They are never imported.
 
-The file contains staff names and coupon details, so the page says to store it privately. It
+The file contains the names of users and coupon details, so the page says to store it privately. It
 identifies coupons by ID and leaves out their codes, in the history as well as the current values.
 
 ## The admin page
@@ -471,7 +471,7 @@ every key press. After a refused save the error summary announces itself.
   restoring an earlier value, and backups.
 - A **How reusable values work** link beside the heading opens that tab.
 - Every value has a description, shown under its field.
-- `docs/staff-guide.md` is the longer version. The two are kept in step.
+- `docs/user-guide.md` is the longer version. The two are kept in step.
 
 ### Access
 
@@ -520,11 +520,11 @@ listed in the plugin's `Log::EVENTS` constant. A save that stops because another
 transaction open is logged as `lock_failed` with the reason `transaction_open`.
 
 Deactivating or deleting the plugin keeps all three tables, so the history can't be lost by accident. The
-staff guide says how to remove them on purpose.
+user guide says how to remove them on purpose.
 
 ### Privacy
 
-The history stores staff display names. It is included in WordPress's personal data export. An
+The history stores user display names. It is included in WordPress's personal data export. An
 erasure request reports that the entries are kept as an audit record.
 
 ## Site plugins

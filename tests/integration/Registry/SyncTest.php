@@ -267,7 +267,7 @@ final class SyncTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * When the code's default changes after staff saved another value, run should keep the saved value and record nothing.
+	 * When the code's default changes after a user saved another value, run should keep the saved value and record nothing.
 	 *
 	 * Method under test: {@see Sync::run()}
 	 */
@@ -283,8 +283,8 @@ final class SyncTest extends IntegrationTestCase {
 				'max' => 100,
 			)
 		);
-		$staff   = $this->store->update( new Draft( 'prep-hours', Type::WholeNumber, '20', $limits, 'Prep hours', 'How long the work takes.' ), (int) $created?->version, new Actor( 7, 'Pat', Route::Admin ) );
-		$this->assertTrue( $staff->saved );
+		$edited  = $this->store->update( new Draft( 'prep-hours', Type::WholeNumber, '20', $limits, 'Prep hours', 'How long the work takes.' ), (int) $created?->version, new Actor( 7, 'Pat', Route::Admin ) );
+		$this->assertTrue( $edited->saved );
 		$count = count( $this->entries() );
 		$later = new Registry( $this->store, new Validator( new WpHtmlCleaner() ) );
 		$this->registerInInit( $later, 'prep-hours', $this->settings( array( 'default' => 15 ) ) );

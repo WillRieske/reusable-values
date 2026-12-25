@@ -69,7 +69,7 @@ reusable-values/                     the plugin; everything a site copies
 docker/                              throwaway development site
 tests/unit  tests/fitness  tests/integration  tests/js  tests/browser
 tests/examples/validation.json       shared by PHP and JavaScript
-docs/staff-guide.md  README.md
+docs/user-guide.md  README.md
 ```
 
 ---
@@ -971,7 +971,7 @@ final class Access {
   - Sync:
     - An administrator's page creates the value with five `Register` entries by System. A visitor's page, a visitor's `admin-ajax.php` request and a logged-in editor's admin page create nothing. A command-line request does.
     - Changed limits, label and description are each recorded once as `RegistrationUpdate`, the value isn't touched, and a second request records nothing.
-    - Registering never overwrites a stored value, even if the code's default changes. A required value has default 10. Staff save 20. The code now registers default 15. The next admin request keeps 20 and records no entry.
+    - Registering never overwrites a stored value, even if the code's default changes. A required value has default 10. A user saves 20. The code now registers default 15. The next admin request keeps 20 and records no entry.
     - A value removed directly is recorded as `OutsideChange` and then created again.
     - A value deleted with another type isn't created, and an administrator sees a notice. After this refused registration, `failures()` holds the name and the code `type_differs_from_deleted`. A write that fails holds `not_saved`.
   - `reusable_values_changed` fires once per request after everything is saved. A registered value is saved as 10, then changed to 20 with `ValueStore::update()`. The listener reads the value with `reusable_values_get()` and must see 20, not the default and not 10.
@@ -1385,7 +1385,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 - Create: `reusable-values/src/Admin/Help.php`
 - Create: `reusable-values/assets/admin.js`
 - Create: `reusable-values/assets/admin.css`
-- Create: `docs/staff-guide.md`
+- Create: `docs/user-guide.md`
 - Modify: `reusable-values/src/Plugin.php`
 - Modify: `tests/bootstrap.php`
 - Test: `tests/integration/Admin/AdminTestCase.php`
@@ -1447,7 +1447,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 
 - Copy the facts from the spec sections "Where the shortcode works" and "Limits of the usage search". Do not paraphrase them. Do not mention old-style text widgets.
 - It includes that someone with database access can edit the history, and that a direct change is noticed only when the page is opened or the value is saved.
-- `docs/staff-guide.md` has a `##` heading with the same title for each section, and the longer text, plus how to remove the tables on purpose.
+- `docs/user-guide.md` has a `##` heading with the same title for each section, and the longer text, plus how to remove the tables on purpose.
 
 - [x] **Step 1: Write the failing tests.**
 
@@ -1498,7 +1498,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 - Modify: `reusable-values/src/Plugin.php`
 - Modify: `reusable-values/assets/admin.js`
 - Modify: `reusable-values/assets/admin.css`
-- Modify: `docs/staff-guide.md`
+- Modify: `docs/user-guide.md`
 - Modify: `.pre-commit-config.yaml`
 - Modify: `.github/workflows/ci.yml`
 - Test: `tests/unit/Core/CsvCellTest.php`
@@ -1549,7 +1549,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
   - The catch-up starts from `admin.js` when any tab of the page opens and WooCommerce data is visible to the person. The loop is `runCatchUp( post, onStatus )` in `assets/catch-up.js`. The ajax answer holds `next`, `recorded` and `failed`. The script stops when `next` is empty, when `failed` is true, or when a request fails. After a stop with `failed` or a failed request it announces "The check could not finish. Open the page again to retry." It never retries by itself.
   - Progress is announced in a `role="status"` element. If it recorded anything and the person is on the History or WooCommerce tab, a **Show the new entries** link reloads.
   - Add the History and WooCommerce tabs to `Plugin::boot()`.
-  - Update `Help::sections()` and `docs/staff-guide.md` for **Restore this value**, **Bring back**, the History filters and the WooCommerce tab.
+  - Update `Help::sections()` and `docs/user-guide.md` for **Restore this value**, **Bring back**, the History filters and the WooCommerce tab.
   - Change the Node test command in `.pre-commit-config.yaml` (the `js` hook) and in `.github/workflows/ci.yml` (the `js` job) to `node --test tests/js/validation.test.js tests/js/catch-up.test.js`.
 - [x] **Step 4: Run, see them pass, `composer check`, `node --test tests/js/validation.test.js tests/js/catch-up.test.js`, and check the tabs in the test site.** Empty the log first (`docker compose exec wordpress sh -c ': > /tmp/wp-debug.log'`). Log in and load a tab:
 
@@ -1640,7 +1640,7 @@ Format rules:
     - An upload without the permission, or without the nonce, changes nothing.
     - No file, or an upload error, shows a message. `UPLOAD_ERR_INI_SIZE` and `UPLOAD_ERR_FORM_SIZE` show a message that names `ini_get( 'upload_max_filesize' )`.
     - The preview output escapes `<script>` in name, label, description and values (use a hostile file).
-    - The tab text contains the sentence "Store this file privately: it contains staff names." and states the server's upload limit.
+    - The tab text contains the sentence "Store this file privately: it contains the names of users." and states the server's upload limit.
     - The confirm step ignores a token that does not match `/\A[A-Za-z0-9]{20}\z/`.
     - The confirm step ignores posted names that are not `add` or `change` rows of the stored preview.
     - The confirm step deletes the transient after use, so a replayed confirm shows "ask for the file again".
@@ -1670,7 +1670,7 @@ Format rules:
 - Create: `reusable-values/src/Privacy.php`
 - Create: `README.md`
 - Create: `reusable-values/readme.txt`
-- Modify: `docs/staff-guide.md`
+- Modify: `docs/user-guide.md`
 - Modify: `reusable-values/src/Plugin.php`
 - Test: `tests/integration/PrivacyTest.php`
 - Test: `tests/unit/DocsTest.php`
@@ -1694,7 +1694,7 @@ Format rules:
   - Policy text: run `do_action( 'admin_init' )` as an administrator, then check that `WP_Privacy_Policy_Content::get_suggested_policy_text()` contains the plugin's text.
   - `DocsTest`: the README names both functions, both actions and all three shortcodes. The `Stable tag:` line of `readme.txt`, the `Version:` line of `reusable-values.php` and the `REUSABLE_VALUES_VERSION` constant are equal.
 - [x] **Step 2: Run and see them fail.**
-- [x] **Step 3: Write the code and the documents.** README: what it does, requirements, installing by copying `reusable-values/`, the shortcodes, using values from code (the spec's example, with the `function_exists` fallback), the `reusable_values_changed` payload, site plugins, development commands, license. It says that deactivating or deleting the plugin keeps the tables. Suggested privacy-policy text goes through `wp_add_privacy_policy_content()` on `admin_init`. Check every statement in the staff guide against the finished screens.
+- [x] **Step 3: Write the code and the documents.** README: what it does, requirements, installing by copying `reusable-values/`, the shortcodes, using values from code (the spec's example, with the `function_exists` fallback), the `reusable_values_changed` payload, site plugins, development commands, license. It says that deactivating or deleting the plugin keeps the tables. Suggested privacy-policy text goes through `wp_add_privacy_policy_content()` on `admin_init`. Check every statement in the user guide against the finished screens.
 - [x] **Step 4: Run, see them pass, `composer check`, and commit** `feat: add personal data export and the documentation`.
 
 > **As built (`eff7e04`):** diverged — every exported value is escaped, entities included, because WordPress strips tags from the export; each entry also gives the name saved with it; the eraser reports a failed read and does not throw; entries of a deleted account can't be found by email, and the policy text says so; the policy test fires only this plugin's `admin_init` callback; reason: the export must show what was stored, one plugin's failure must not end everyone's erasure request, and WooCommerce's own callbacks stop with an error outside a real admin request.
@@ -1757,7 +1757,7 @@ Format rules:
 - [x] **Step 4: Run every suite from a clean site:** `docker compose down -v`; `docker compose run --rm -T php composer install`; `docker compose run --rm -T cli sh /app/docker/setup.sh`; `docker compose run --rm -T php composer check`; the integration command from Task 1; `node --test tests/js/validation.test.js tests/js/catch-up.test.js`; `npm ci`; `npx playwright install chromium`; `npx playwright test`. All pass.
 - [x] **Step 5: Commit** `test: add browser and security tests`.
 
-> **As built (`f459a21`):** diverged — `reset.php` deletes the posts before it empties the tables; the scan for unguarded actions also reads `wp_verify_nonce()`; adds `HistoryTab::ARGUMENTS`; the Store tab shows coupon codes to staff, so the coupon check leaves it out; the fixes are a stylesheet rule that hides **Try again** and a help link that waits for WordPress to open the panel; reason: deleting a product writes history, the ajax classes verify tokens themselves, and the browser tests found both faults.
+> **As built (`f459a21`):** diverged — `reset.php` deletes the posts before it empties the tables; the scan for unguarded actions also reads `wp_verify_nonce()`; adds `HistoryTab::ARGUMENTS`; the Store tab shows coupon codes to people who can manage WooCommerce, so the coupon check leaves it out; the fixes are a stylesheet rule that hides **Try again** and a help link that waits for WordPress to open the panel; reason: deleting a product writes history, the ajax classes verify tokens themselves, and the browser tests found both faults.
 
 ## Divergence index
 
@@ -1779,7 +1779,7 @@ Format rules:
 | 12 | `61189ce` | adds `Source::titles()`, `History::recentItems()` and a header-only or marked-incomplete CSV; the CSV's first column is `Entry ID`; the item filter holds `source:item` and lists the 200 items with the newest entries; `ValueForm` needed no change; the integration tests were written after the code and checked by breaking it; reason: a title query for each item was slow, a file that starts with `ID` can be misread by Excel, and an item number alone can't tell a product from a coupon. |
 | 13 | `e87eadf` | `RestorePreview::of()` takes no validator; a restore skips the loop check of each single add, because the whole set was checked; the preview lists each field that differs; adds `ValueStore::readAllOrFail()`; the download sends its headers only once the values are read; reason: the order of writing could refuse a valid restore, "Would be changed" could show the same text twice, and a failed read could pass for an empty site. |
 | 14 | `eff7e04` | every exported value is escaped, entities included, because WordPress strips tags from the export; each entry also gives the name saved with it; the eraser reports a failed read and does not throw; entries of a deleted account can't be found by email, and the policy text says so; the policy test fires only this plugin's `admin_init` callback; reason: the export must show what was stored, one plugin's failure must not end everyone's erasure request, and WooCommerce's own callbacks stop with an error outside a real admin request. |
-| 15 | `f459a21` | `reset.php` deletes the posts before it empties the tables; the scan for unguarded actions also reads `wp_verify_nonce()`; adds `HistoryTab::ARGUMENTS`; the Store tab shows coupon codes to staff, so the coupon check leaves it out; the fixes are a stylesheet rule that hides **Try again** and a help link that waits for WordPress to open the panel; reason: deleting a product writes history, the ajax classes verify tokens themselves, and the browser tests found both faults. |
+| 15 | `f459a21` | `reset.php` deletes the posts before it empties the tables; the scan for unguarded actions also reads `wp_verify_nonce()`; adds `HistoryTab::ARGUMENTS`; the Store tab shows coupon codes to people who can manage WooCommerce, so the coupon check leaves it out; the fixes are a stylesheet rule that hides **Try again** and a help link that waits for WordPress to open the panel; reason: deleting a product writes history, the ajax classes verify tokens themselves, and the browser tests found both faults. |
 
 ## Changes after the branch review
 
@@ -1788,7 +1788,7 @@ The review of the finished branch found no critical fault. Its fixes changed the
 - **Downloads (Tasks 12 and 13):** the CSV and the backup are built whole in a temporary stream and sent only when complete. There is no CSV marked incomplete any more. The length header is left out when PHP compresses the response.
 - **Restoring from a file (Task 13):** the parser reads only the values of the plugin's own file, not its history. A file cut short, or a reformatted file too big for the memory, is refused with a message.
 - **History restore (Task 12):** the confirmation lists every field that the restore writes.
-- **Escaping (Tasks 7, 11 and 12):** plain text goes through `reusable_values_escape_text()`, so text such as `&amp;` shows and saves as typed. The staff name is stored as text.
+- **Escaping (Tasks 7, 11 and 12):** plain text goes through `reusable_values_escape_text()`, so text such as `&amp;` shows and saves as typed. The user name is stored as text.
 - **Store (Tasks 4 to 6):** a failed read is remembered for the request and is not reported as a missing row. `History::append()` works only inside `Db::locked()`. A history code that this version does not know shows as "Unknown". `Log::EVENTS` lists every log event.
 - **Labels and limits (Tasks 5 and 11):** `LabelRules` and `Limits::fromTyped()` hold the shared rules, and the browser applies the same ones. A line break counts as one character.
 - **Deleting (Task 10):** a failed read of the values makes the usage search fail, so the delete is refused.

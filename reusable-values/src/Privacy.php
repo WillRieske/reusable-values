@@ -188,7 +188,7 @@ final class Privacy {
 	 */
 	public static function policyText(): string {
 		return '<strong class="privacy-policy-tutorial">' . __( 'Suggested text:', 'reusable-values' ) . '</strong> '
-			. __( 'Reusable Values keeps a permanent history of every change to the values it manages, and to WooCommerce prices and coupons when WooCommerce is active. Each entry records what changed, when, the reason typed, and the ID and display name of the staff member who made the change. The display name is saved as text, so the entry still names the person after their account is deleted. Entries are kept for as long as the site uses the plugin, as an audit record, so an erasure request cannot remove them. They are included in a personal data export. Entries of an account that was deleted cannot be found by its email address, because the history does not store one. The plugin collects nothing from visitors.', 'reusable-values' );
+			. __( 'Reusable Values keeps a permanent history of every change to the values it manages, and to WooCommerce prices and coupons when WooCommerce is active. Each entry records what changed, when, the reason typed, and the ID and display name of the user who made the change. The display name is saved as text, so the entry still names the person after their account is deleted. Entries are kept for as long as the site uses the plugin, as an audit record, so an erasure request cannot remove them. They are included in a personal data export. Entries of an account that was deleted cannot be found by its email address, because the history does not store one. The plugin collects nothing from visitors.', 'reusable-values' );
 	}
 
 	/**

@@ -1245,7 +1245,7 @@ PHP;
 		);
 		$export    = $this->exportFor( $this->people['manager'] );
 		$screens   = array( $this->open( array( 'tab' => 'history' ) ), $this->open( array( 'tab' => 'woocommerce' ) ) );
-		// The Store tab labels a coupon with its code on purpose, for staff only (design: "Coupon rows are labeled with the coupon's code, which only staff can see here"), so it is not checked below.
+		// The Store tab labels a coupon with its code on purpose, for people who can manage WooCommerce only (design: "Coupon rows are labeled with the coupon's code, which only people who can manage WooCommerce can see here"), so it is not checked below.
 
 		// Assert. The checks first prove that each answer holds what it should, so an empty answer cannot pass.
 		$this->assertSame( '15%', $shortcode );

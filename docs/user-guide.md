@@ -1,4 +1,4 @@
-# Reusable Values: staff guide
+# Reusable Values: user guide
 
 This is the longer version of the help on the **Reusable Values** page. The two are kept in step: each
 section below has the same title as a section of the page's **Help** tab.
@@ -125,7 +125,7 @@ that restore.
 **Download CSV** saves every entry that matches the filters, not only the page you see. The file
 starts with a byte order mark, so spreadsheets read it as UTF-8, and it has the time both in UTC and
 in the site's time zone. Text that a spreadsheet could run as a formula gets an apostrophe in front.
-The file contains staff names. Store it privately.
+The file contains the names of users. Store it privately.
 
 The file is built whole before it is sent. If the history cannot be read while it is built, or the server has no room to keep the file, no file is
 sent and the page says so, so you never get a CSV that stops early and looks complete. A long history
@@ -163,9 +163,9 @@ permission.
 - **Coupons:** discount type, amount, expiration date and status.
 
 Values are read live from WooCommerce, never from a copy. Each row links to WooCommerce's edit screen.
-Coupons are labeled with their code, which only staff can see here. There is no editing or restoring
-on this tab: change prices and coupons in WooCommerce, which keeps one place in charge of what
-customers pay. The History tab shows what they were.
+Coupons are labeled with their code, which only people who can manage WooCommerce can see here.
+There is no editing or restoring on this tab: change prices and coupons in WooCommerce, which keeps
+one place in charge of what customers pay. The History tab shows what they were.
 
 The tab lists 100 rows at a time. Choose **Next** for the following 100, and **First page** to go
 back. Search by name, or by an exact number to find one item. The characters `%` and `_` in a search
@@ -186,7 +186,7 @@ Prices follow the store's currency and tax display settings, with zero cents lef
 `$995.00`. A variable product shows its lowest and highest prices. `show="sale"` shows nothing for a
 product with no sale price, or whose sale isn't on, because customers don't pay that price. Only
 published products and coupons are shown. A shortcode never shows a coupon's code. Only the
-WooCommerce tab shows it, to staff.
+WooCommerce tab shows it, to people who can manage WooCommerce.
 
 When WooCommerce is active, a notice on the other admin pages asks you to open the Reusable Values
 page once, so that the first check of the store's prices can run. The page itself shows no such
@@ -203,7 +203,7 @@ can download and restore from. It has two parts.
 Choose **Download the backup file**. The file holds every value with its type, limits, label and
 description, and the whole history of values, products and coupons that you may see, and the current
 WooCommerce values. It states its format version and when it was created. Coupon codes are not in it.
-The file contains staff names, so store it privately.
+The file contains the names of users, so store it privately.
 
 The file is built whole before it is sent, and a long history can take a while. If any part cannot be
 read, or the server has no room to keep the file, no file is sent and the page says so, so you never keep a backup that stops half-way.

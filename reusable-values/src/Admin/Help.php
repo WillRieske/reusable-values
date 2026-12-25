@@ -12,7 +12,7 @@ namespace ReusableValues\Admin;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The short version of docs/staff-guide.md. Each section here has a heading with the same title in the guide, and a test keeps the two lists equal.
+ * The short version of docs/user-guide.md. Each section here has a heading with the same title in the guide, and a test keeps the two lists equal.
  */
 final class Help {
 
@@ -118,7 +118,7 @@ final class Help {
 	private static function restoring(): string {
 		return '<p>' . __( 'Open the History tab, or the history at the bottom of a value\'s own screen, and find the entry that holds the value you want back. Choose Restore this value, check the current value and the value to restore, and any other fields the page lists, add a reason if you like, and confirm. The restore is saved as a new entry, so nothing in the history is erased.', 'reusable-values' ) . '</p>'
 			. '<p>' . __( 'A value that was deleted comes back the same way: its entries offer Bring back instead, and the value returns with all its fields from that time. If someone changed the type directly in the database, restoring puts the type back too. The entry that records a deletion, and entries about other fields, products and coupons, have no button.', 'reusable-values' ) . '</p>'
-			. '<p>' . __( 'The History tab can be narrowed by source, item, kind of change, person (or the system) and dates, 50 entries at a time, newest first. Choose Download CSV to save the entries that match the filters. The file contains staff names, so store it privately. It is built whole before it is sent: if the history cannot be read, or the server has no room to keep the file, no file is sent. The entries of one backup restore share a link that shows only that restore. An entry whose kind of change or route this version does not know shows as Unknown. The tab shows only what you may see: product and coupon entries need WooCommerce\'s own permission too.', 'reusable-values' ) . '</p>';
+			. '<p>' . __( 'The History tab can be narrowed by source, item, kind of change, person (or the system) and dates, 50 entries at a time, newest first. Choose Download CSV to save the entries that match the filters. The file contains the names of users, so store it privately. It is built whole before it is sent: if the history cannot be read, or the server has no room to keep the file, no file is sent. The entries of one backup restore share a link that shows only that restore. An entry whose kind of change or route this version does not know shows as Unknown. The tab shows only what you may see: product and coupon entries need WooCommerce\'s own permission too.', 'reusable-values' ) . '</p>';
 	}
 
 	/**
@@ -138,7 +138,7 @@ final class Help {
 			. '<p>' . __( 'Changes that WooCommerce did not announce, such as an edit made directly in the database, are found by a check that runs in the background when you open the page. The tab says when the last check finished. If the check records something, a link offers to reload the page so that the new entries show. If it cannot finish, the page says so and you open the page again to retry. The History tab shows such an entry with the time of the previous check, and never guesses who made the change.', 'reusable-values' ) . '</p>'
 			. '<ul><li>' . __( 'Prices follow the store\'s currency and tax display settings, with zero cents left out: $995, not $995.00. A variable product shows its lowest and highest prices.', 'reusable-values' ) . '</li>'
 			. '<li>' . __( 'show="sale" shows nothing for a product with no sale price, or whose sale isn\'t on, because customers don\'t pay that price.', 'reusable-values' ) . '</li>'
-			. '<li>' . __( 'Only published products and coupons are shown. A shortcode never shows a coupon\'s code. Only this tab shows it, to staff.', 'reusable-values' ) . '</li></ul>';
+			. '<li>' . __( 'Only published products and coupons are shown. A shortcode never shows a coupon\'s code. Only this tab shows it, to people who can manage WooCommerce.', 'reusable-values' ) . '</li></ul>';
 	}
 
 	/**
@@ -146,7 +146,7 @@ final class Help {
 	 */
 	private static function backups(): string {
 		return '<p>' . __( 'Database backups include everything, because values and history are ordinary database tables. They are the only way to restore the history itself. The Backup tab adds a file of the values that you can download and restore from.', 'reusable-values' ) . '</p>'
-			. '<p>' . __( 'Download the backup file saves every value with its type, limits, label and description, the whole history that you may see, and the current WooCommerce values. Coupon codes are not in it. The file contains staff names, so store it privately. It is built whole before it is sent, so a long history takes a while, and if any part cannot be read, or the server has no room to keep the file, no file is sent.', 'reusable-values' ) . '</p>'
+			. '<p>' . __( 'Download the backup file saves every value with its type, limits, label and description, the whole history that you may see, and the current WooCommerce values. Coupon codes are not in it. The file contains the names of users, so store it privately. It is built whole before it is sent, so a long history takes a while, and if any part cannot be read, or the server has no room to keep the file, no file is sent.', 'reusable-values' ) . '</p>'
 			. '<p>' . __( 'To restore, choose a file you downloaded here and choose Show the preview. The preview says for each value whether it would be added or changed, is the same as on the site, or cannot be restored, with the reason, and a value that would be added shows its type and limits too. Nothing changes until you check the values and choose Restore the checked values, and then all of them succeed together or none do. Required values and values that would contain each other start unchecked. A file that stops before its end, or that was reformatted by hand and is too big for the memory of the server, is refused with a message. Values the file lacks are left alone, and the history and WooCommerce values in the file are never imported.', 'reusable-values' ) . '</p>'
 			. '<p>' . __( 'A preview is kept for one hour and can be used once. If any value changed after the preview was made, nothing is restored: you see a new preview and restore again.', 'reusable-values' ) . '</p>';
 	}

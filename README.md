@@ -16,10 +16,10 @@ WooCommerce prices and coupons are recorded in the same history.
   and shows them in the same history. It never changes them.
 - Downloads a backup file of the values and restores from one, after a preview.
 - Lets other plugins register required values and read them from code.
-- Takes part in WordPress's personal data export and erasure tools, because the history keeps staff
+- Takes part in WordPress's personal data export and erasure tools, because the history keeps user
   display names.
 
-Staff instructions are in [`docs/staff-guide.md`](docs/staff-guide.md) and in the **Help** tab of the
+User instructions are in [`docs/user-guide.md`](docs/user-guide.md) and in the **Help** tab of the
 **Reusable Values** admin page.
 
 ## Requirements
@@ -39,7 +39,7 @@ The permission to manage values is `manage_reusable_values`. It is given to admi
 plugin is activated, and a site plugin can give it to other roles.
 
 Deactivating or deleting the plugin keeps its three database tables, so the history cannot be lost by
-accident. The staff guide says how to remove them on purpose.
+accident. The user guide says how to remove them on purpose.
 
 ## Shortcodes
 

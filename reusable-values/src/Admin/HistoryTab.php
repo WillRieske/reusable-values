@@ -605,7 +605,7 @@ final class HistoryTab implements Tab {
 			esc_url( wp_nonce_url( $this->link( $args, array( self::CSV_FIELD => '1' ), false ), self::CSV_NONCE ) ),
 			esc_html__( 'Download CSV', 'reusable-values' )
 		);
-		printf( ' <span class="description">%s</span>', esc_html__( 'The file contains staff names. Store it privately.', 'reusable-values' ) );
+		printf( ' <span class="description">%s</span>', esc_html__( 'The file contains the names of users. Store it privately.', 'reusable-values' ) );
 		echo '</p></form>';
 		if ( isset( $args['group'] ) && '' !== $args['group'] ) {
 			printf(
