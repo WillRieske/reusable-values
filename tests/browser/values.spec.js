@@ -83,6 +83,39 @@ test.describe( 'Checking input in the form', () => {
 	} );
 
 	/**
+	 * When required fields are empty, the page should say beside the Save button which ones, and stop saying it as they are filled in.
+	 *
+	 * Rule under test: "Beside Save, the page names the fields that are still empty and the ones to correct."
+	 */
+	test( 'When required fields are empty or wrong, the page should name them beside Save until Save works', async ( { page } ) => {
+		// Arrange.
+		const status = page.locator( '#rv-save-status' );
+		await openPlugin( page, { add: '1' } );
+		await page.locator( '#rv-type' ).selectOption( { label: 'Whole number' } );
+		await page.getByRole( 'button', { name: 'Show fields' } ).click();
+
+		// Assert.
+		await expect( page.locator( '#rv-save' ) ).toBeDisabled();
+		await expect( status ).toHaveText( 'Still needed: Name, Value, Label, Description.' );
+
+		// Act.
+		await page.locator( '#rv-name' ).fill( 'Prep Hours' );
+		await page.locator( '#rv-value' ).fill( '10' );
+		await page.locator( '#rv-label' ).fill( 'Prep hours' );
+
+		// Assert.
+		await expect( status ).toHaveText( 'Still needed: Description. To correct: Name.' );
+
+		// Act.
+		await page.locator( '#rv-name' ).fill( 'prep-hours' );
+		await page.locator( '#rv-description' ).fill( 'Hours of preparation.' );
+
+		// Assert.
+		await expect( status ).toBeEmpty();
+		await expect( page.locator( '#rv-save' ) ).toBeEnabled();
+	} );
+
+	/**
 	 * When the label or the description is too long, the page should show the message beside it and disable Save, without a trip to the server.
 	 *
 	 * Rule under test: "Save stays disabled until every field is valid."

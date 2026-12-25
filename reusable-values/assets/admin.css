@@ -49,6 +49,16 @@
 	border-color: #b32d2e;
 }
 
+.rv-admin .rv-required {
+	color: #b32d2e;
+}
+
+.rv-admin .rv-save-status {
+	display: inline-block;
+	margin-left: 0.5em;
+	line-height: 2.15;
+}
+
 .rv-admin .rv-form fieldset label {
 	margin-right: 0.25em;
 }

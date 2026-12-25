@@ -43,6 +43,13 @@ final class ValueForm {
 	public const FIELDS = array( 'name', 'type', 'value', 'value_to', 'min', 'max', 'max_length', 'label', 'description', 'reason', 'version' );
 
 	/**
+	 * The fields that a person must fill in when the form has them.
+	 *
+	 * @var list<string>
+	 */
+	private const REQUIRED_FIELDS = array( 'name', 'value', 'label', 'description' );
+
+	/**
 	 * The buttons of the formatted editor, which are the only ones whose HTML the cleaner keeps.
 	 */
 	private const EDITOR_BUTTONS = array( 'bold', 'italic', 'link', 'bullist', 'numlist' );
@@ -213,6 +220,7 @@ final class ValueForm {
 		}
 
 		$this->summary( $report );
+		self::requiredKey();
 		echo '<table class="form-table" role="presentation"><tbody>';
 		$this->nameRow( $mode, $typed, $report );
 		$this->typeRow( $type );
@@ -227,7 +235,17 @@ final class ValueForm {
 		$this->textRow( 'reason', __( 'Reason', 'reusable-values' ), $typed['reason'], __( 'Optional. It is kept in the history with this change.', 'reusable-values' ), $report, array() );
 		echo '</tbody></table>';
 
-		submit_button( 'add' === $mode ? __( 'Add value', 'reusable-values' ) : __( 'Save changes', 'reusable-values' ), 'primary', 'submit', false, array( 'id' => 'rv-save' ) );
+		submit_button(
+			'add' === $mode ? __( 'Add value', 'reusable-values' ) : __( 'Save changes', 'reusable-values' ),
+			'primary',
+			'submit',
+			false,
+			array(
+				'id'               => 'rv-save',
+				'aria-describedby' => 'rv-save-status',
+			)
+		);
+		echo ' <span id="rv-save-status" class="rv-save-status"></span>';
 		if ( 'edit' === $mode ) {
 			printf( ' <a class="button" href="%s">%s</a>', esc_url( Page::url() ), esc_html__( 'Cancel', 'reusable-values' ) );
 		}
@@ -459,7 +477,7 @@ final class ValueForm {
 	private function valueRow( Type $type, array $typed, array $report, array $stale, ?StoredValue $stored, ?Registration $required ): void {
 		$help = null !== $stored ? $stored->description : ( null !== $required ? $required->description : $this->typeHelp( $type ) );
 		if ( Type::NumberRange === $type ) {
-			echo '<tr><th scope="row">' . esc_html__( 'Value', 'reusable-values' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Value', 'reusable-values' ) . '</legend>';
+			echo '<tr><th scope="row">' . esc_html__( 'Value', 'reusable-values' ) . ' ' . wp_kses_post( self::requiredMark() ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Value', 'reusable-values' ) . '</legend>';
 			printf(
 				'<label for="rv-value">%1$s</label> <input type="text" id="rv-value" name="rv_value" value="%2$s" class="small-text" inputmode="numeric" autocomplete="off"',
 				esc_html__( 'From', 'reusable-values' ),
@@ -662,6 +680,9 @@ final class ValueForm {
 	 */
 	private function describe( string $field, array $report ): void {
 		printf( ' aria-describedby="rv-%1$s-help rv-%1$s-error"', esc_attr( $field ) );
+		if ( in_array( $field, self::REQUIRED_FIELDS, true ) ) {
+			echo ' aria-required="true"';
+		}
 		if ( isset( $report['fields'][ $field ] ) ) {
 			echo ' aria-invalid="true"';
 		}
@@ -674,7 +695,28 @@ final class ValueForm {
 	 * @param string $label The label.
 	 */
 	private function open( string $field, string $label ): void {
-		printf( '<tr><th scope="row"><label for="rv-%1$s">%2$s</label></th><td>', esc_attr( $field ), esc_html( $label ) );
+		$mark = in_array( $field, self::REQUIRED_FIELDS, true ) ? ' ' . self::requiredMark() : '';
+		printf( '<tr><th scope="row"><label for="rv-%1$s">%2$s</label>%3$s</th><td>', esc_attr( $field ), esc_html( $label ), wp_kses_post( $mark ) );
+	}
+
+	/**
+	 * Gives the asterisk that marks a required field. Screen readers skip it, because the input itself says that it is required.
+	 */
+	public static function requiredMark(): string {
+		return '<span class="rv-required" aria-hidden="true">*</span>';
+	}
+
+	/**
+	 * Prints the line that says what the asterisk means.
+	 */
+	public static function requiredKey(): void {
+		printf(
+			'<p class="rv-required-key">%s</p>',
+			wp_kses_post(
+				/* translators: %s: the asterisk that marks a required field. */
+				sprintf( __( 'Fields marked %s are required.', 'reusable-values' ), '<span class="rv-required">*</span>' )
+			)
+		);
 	}
 
 	/**

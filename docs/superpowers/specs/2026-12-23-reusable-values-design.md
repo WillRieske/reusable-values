@@ -93,7 +93,9 @@ values, connections to other shortcode or audit-log plugins, and scheduled jobs.
 The same rules run twice:
 
 - **In the browser,** as the person types. The message sits beside the field and says what is
-  accepted ("Enter a whole number from 0 to 100"). Save stays disabled until every field is valid.
+  accepted ("Enter a whole number from 0 to 100"). Required fields have a red asterisk. Save stays
+  disabled until every field is valid. Beside Save, the page names the fields that are still empty and
+  the ones to correct.
 - **On the server,** on every write: the form, restoring an earlier value, restoring a backup file,
   and the default a plugin registers. This is the check that counts, because the browser's can be
   bypassed.

@@ -26,7 +26,9 @@ else saved this field. Saving now replaces it."
 1. Choose **Add value**. The form first asks only for a name and a type. Choose a type from the list
    with the arrow keys, then choose **Show fields**. Nothing is submitted until you do.
 2. The form now shows only the fields for that type: the value, any limits, a label, a description and
-   an optional reason for the history.
+   an optional reason for the history. A red asterisk marks each field you must fill in. The save
+   button works once they are all filled in correctly. Until then, the text beside it names the fields
+   that are still needed or need correcting.
 3. Choose the save button. If a field is wrong, the message sits beside it and says what is accepted,
    and an alert at the top of the form links to each problem. A screen reader announces a message
    once, when it appears or changes in the field you are typing in.

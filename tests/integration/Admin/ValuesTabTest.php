@@ -1125,6 +1125,56 @@ final class ValuesTabTest extends AdminTestCase {
 	}
 
 	/**
+	 * When the add form is shown, each required field should have an asterisk and say so to screen readers, and the optional ones should not.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 *
+	 * @param string            $type     The type in the address, or an empty text for the first step.
+	 * @param array<int,string> $required The ids of the required inputs.
+	 * @param array<int,string> $optional The ids of the optional inputs.
+	 */
+	#[DataProvider( 'provide_required_fields' )]
+	public function test_the_add_form_marks_the_required_fields( string $type, array $required, array $optional ): void {
+		// Arrange & Act.
+		$html = $this->open(
+			array_filter(
+				array(
+					'add'  => '1',
+					'type' => $type,
+				)
+			)
+		);
+
+		// Assert.
+		$path = $this->xpath( $html );
+		$this->assertSame( 'Fields marked * are required.', $this->textAt( $path, '//*[contains(@class,"rv-required-key")]' ) );
+		foreach ( $required as $id ) {
+			$this->assertSame( 1, $this->countAt( $path, '//tr[.//*[@id="' . $id . '"]]/th//span[@class="rv-required"][@aria-hidden="true"][text()="*"]' ), $id );
+			if ( Type::FormattedText->value !== $type || 'rv-value' !== $id ) {
+				$this->assertSame( 'true', $this->attributeAt( $path, '//*[@id="' . $id . '"]', 'aria-required' ), $id );
+			}
+		}
+		foreach ( $optional as $id ) {
+			$this->assertSame( 0, $this->countAt( $path, '//tr[.//*[@id="' . $id . '"]]/th//span[@class="rv-required"]' ), $id );
+			$this->assertSame( 0, $this->countAt( $path, '//*[@id="' . $id . '"][@aria-required]' ), $id );
+		}
+	}
+
+	/**
+	 * Gives each form with its required and optional inputs.
+	 *
+	 * @return array<string,array{string,array<int,string>,array<int,string>}>
+	 */
+	public static function provide_required_fields(): array {
+		return array(
+			'first step'     => array( '', array( 'rv-name', 'rv-type' ), array() ),
+			'whole number'   => array( 'whole-number', array( 'rv-name', 'rv-value', 'rv-label', 'rv-description' ), array( 'rv-min', 'rv-max', 'rv-reason' ) ),
+			'number range'   => array( 'number-range', array( 'rv-name', 'rv-value', 'rv-value-to', 'rv-label', 'rv-description' ), array( 'rv-min', 'rv-reason' ) ),
+			'formatted text' => array( 'formatted-text', array( 'rv-name', 'rv-value', 'rv-label', 'rv-description' ), array( 'rv-max-length', 'rv-reason' ) ),
+		);
+	}
+
+	/**
 	 * When the add form is opened with the formatted type, render should print one editor and no field of another type.
 	 *
 	 * Method under test: {@see ValuesTab::render()}

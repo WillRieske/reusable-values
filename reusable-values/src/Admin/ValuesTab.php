@@ -295,14 +295,16 @@ final class ValuesTab implements Tab {
 		$error = null !== $outcome && isset( $outcome->errors['type'] ) && is_string( $outcome->errors['type'] ) ? Messages::text( $outcome->errors['type'] ) : '';
 		echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" id="rv-type-form" class="rv-form">';
 		printf( '<input type="hidden" name="page" value="%s"><input type="hidden" name="add" value="1">', esc_attr( Page::SLUG ) );
+		ValueForm::requiredKey();
 		echo '<table class="form-table" role="presentation"><tbody>';
 		printf(
-			'<tr><th scope="row"><label for="rv-name">%1$s</label></th><td><input type="text" id="rv-name" name="name" value="%2$s" class="regular-text" maxlength="64" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="rv-name-help"><p class="description" id="rv-name-help">%3$s</p></td></tr>',
+			'<tr><th scope="row"><label for="rv-name">%1$s</label> %4$s</th><td><input type="text" id="rv-name" name="name" value="%2$s" class="regular-text" maxlength="64" autocapitalize="none" autocomplete="off" spellcheck="false" aria-required="true" aria-describedby="rv-name-help"><p class="description" id="rv-name-help">%3$s</p></td></tr>',
 			esc_html__( 'Name', 'reusable-values' ),
 			esc_attr( $name ),
-			esc_html__( 'Lowercase letters, digits and hyphens, starting with a letter. It goes in the shortcode, and it cannot be changed later.', 'reusable-values' )
+			esc_html__( 'Lowercase letters, digits and hyphens, starting with a letter. It goes in the shortcode, and it cannot be changed later.', 'reusable-values' ),
+			wp_kses_post( ValueForm::requiredMark() )
 		);
-		echo '<tr><th scope="row"><label for="rv-type">' . esc_html__( 'Type', 'reusable-values' ) . '</label></th><td><select id="rv-type" name="type" aria-describedby="rv-type-error">';
+		echo '<tr><th scope="row"><label for="rv-type">' . esc_html__( 'Type', 'reusable-values' ) . '</label> ' . wp_kses_post( ValueForm::requiredMark() ) . '</th><td><select id="rv-type" name="type" aria-required="true" aria-describedby="rv-type-error">';
 		foreach ( ValueForm::typeChoices() as $slug => $label ) {
 			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $slug ), selected( $type, $slug, false ), esc_html( $label ) );
 		}

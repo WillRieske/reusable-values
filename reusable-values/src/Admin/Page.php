@@ -303,6 +303,15 @@ final class Page {
 			'nonce'    => wp_create_nonce( UsageAjax::NONCE ),
 			'messages' => Messages::templates(),
 			'strings'  => array(
+				/* translators: {fields}: the names of the empty fields, separated by commas. Leave {fields} as it is. */
+				'needed'          => __( 'Still needed: {fields}.', 'reusable-values' ),
+				/* translators: {fields}: the names of the fields to correct, separated by commas. Leave {fields} as it is. */
+				'toCorrect'       => __( 'To correct: {fields}.', 'reusable-values' ),
+				'name'            => __( 'Name', 'reusable-values' ),
+				'value'           => __( 'Value', 'reusable-values' ),
+				'limits'          => __( 'Limits', 'reusable-values' ),
+				'label'           => __( 'Label', 'reusable-values' ),
+				'description'     => __( 'Description', 'reusable-values' ),
 				'copied'          => __( 'Copied', 'reusable-values' ),
 				'copyFailed'      => __( 'Select the text and copy it yourself.', 'reusable-values' ),
 				'searching'       => __( 'Searching for where this value is used…', 'reusable-values' ),

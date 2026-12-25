@@ -1793,6 +1793,7 @@ The review of the finished branch found no critical fault. Its fixes changed the
 - **Labels and limits (Tasks 5 and 11):** `LabelRules` and `Limits::fromTyped()` hold the shared rules, and the browser applies the same ones. A line break counts as one character.
 - **Deleting (Task 10):** a failed read of the values makes the usage search fail, so the delete is refused.
 - **Recorder (Task 8):** no hook can stop a WooCommerce save, and one item that fails does not stop the others.
+- **Form (Task 11):** a red asterisk marks each required field, and the text beside the save button names the fields that are still empty and the ones to correct. This came from the first use of the page, not from the review.
 - **Tooling (Tasks 1 and 15):** CI pins Node and waits for the site. The token scan reads PHP tokens.
 
 ## Resume State

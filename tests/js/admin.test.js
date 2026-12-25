@@ -7,7 +7,7 @@ const test = require( 'node:test' );
 const assert = require( 'node:assert/strict' );
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
-const { fillTemplate, limitsFrom, deleteState, usageItems, flashLabel, announcement } = require( '../../reusable-values/assets/admin.js' );
+const { fillTemplate, limitsFrom, deleteState, usageItems, flashLabel, announcement, saveStatus } = require( '../../reusable-values/assets/admin.js' );
 
 const sharedLimits = JSON.parse( fs.readFileSync( path.join( __dirname, '../examples/limits.json' ), 'utf8' ) );
 
@@ -104,6 +104,22 @@ test.describe( 'deleteState', () => {
 		test( `When ${ JSON.stringify( state ) }, deleteState should give ${ message }`, () => {
 			// Act & Assert.
 			assert.deepEqual( deleteState( state ), { enabled, message } );
+		} );
+	} );
+} );
+
+test.describe( 'saveStatus', () => {
+	const words = { needed: 'Still needed: {fields}.', toCorrect: 'To correct: {fields}.', name: 'Name', value: 'Value', label: 'Label' };
+	const cases = [
+		[ 'every field is fine', { name: null, value: null }, {}, '' ],
+		[ 'fields are empty', { name: null, value: 'Enter a value.', label: 'Enter a label.' }, { value: true, label: true }, 'Still needed: Value, Label.' ],
+		[ 'a field is wrong', { name: 'Use lowercase letters.', value: null }, {}, 'To correct: Name.' ],
+		[ 'one field is empty and another is wrong', { name: 'Use lowercase letters.', value: null, label: 'Enter a label.' }, { label: true }, 'Still needed: Label. To correct: Name.' ]
+	];
+	cases.forEach( ( [ when, messages, blank, expected ] ) => {
+		test( `When ${ when }, saveStatus should give "${ expected }"`, () => {
+			// Act & Assert.
+			assert.equal( saveStatus( messages, blank, words ), expected );
 		} );
 	} );
 } );

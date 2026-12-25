@@ -88,6 +88,36 @@
 	}
 
 	/**
+	 * Says beside the Save button why it does not work: the fields that are empty, then the ones to correct.
+	 *
+	 * @param {Object<string, ?string>} messages The message for each field that is wrong, and null for each that is fine.
+	 * @param {Object<string, boolean>} blank    The wrong fields that are only empty.
+	 * @param {Object<string, string>}  words    The page's strings: "needed" and "toCorrect" with {fields}, and each field's name.
+	 * @return {string} The sentences, or an empty text when every field is fine.
+	 */
+	function saveStatus( messages, blank, words ) {
+		var wrong = Object.keys( messages ).filter( function ( field ) {
+			return messages[ field ];
+		} );
+		return [
+			[ 'needed', wrong.filter( function ( field ) {
+				return blank[ field ];
+			} ) ],
+			[ 'toCorrect', wrong.filter( function ( field ) {
+				return ! blank[ field ];
+			} ) ]
+		].filter( function ( part ) {
+			return part[ 1 ].length > 0;
+		} ).map( function ( part ) {
+			return fillTemplate( words[ part[ 0 ] ], {
+				fields: part[ 1 ].map( function ( field ) {
+					return words[ field ];
+				} ).join( ', ' )
+			} );
+		} ).join( ' ' );
+	}
+
+	/**
 	 * Works out whether Delete is available, and what to say beside it.
 	 *
 	 * @param {{required: boolean, status: string, count: number}} state Whether code requires the value, whether the search is "loading", "failed" or "done", and how many places use the value.
@@ -153,7 +183,7 @@
 	}
 
 	if ( 'undefined' === typeof document ) {
-		module.exports = { fillTemplate: fillTemplate, messageFor: messageFor, limitsFrom: limitsFrom, announcement: announcement, deleteState: deleteState, usageItems: usageItems, flashLabel: flashLabel };
+		module.exports = { fillTemplate: fillTemplate, messageFor: messageFor, limitsFrom: limitsFrom, announcement: announcement, saveStatus: saveStatus, deleteState: deleteState, usageItems: usageItems, flashLabel: flashLabel };
 		return;
 	}
 
@@ -190,6 +220,7 @@
 		var required = '1' === form.getAttribute( 'data-required' );
 		var storedLimits = required ? JSON.parse( form.getAttribute( 'data-limits' ) || '{}' ) : null;
 		var save = byId( 'rv-save' );
+		var status = byId( 'rv-save-status' );
 		var validation = window.reusableValuesValidation;
 		var touched = {};
 		var shown = {};
@@ -228,14 +259,16 @@
 		/**
 		 * Checks every field the form has.
 		 *
-		 * @return {Object<string, ?string>} The message for each field that is wrong, and null for each that is fine.
+		 * @return {{messages: Object<string, ?string>, blank: Object<string, boolean>}} The message for each field that is wrong, and null for each that is fine; and which of the wrong ones are only empty.
 		 */
 		function problems() {
 			var out = {};
+			var blank = {};
 			var limits;
 			var result;
 			if ( byId( 'rv-name' ) ) {
 				out.name = validation.isValidName( typed( 'rv-name' ) ) ? null : messageFor( 'name_invalid', {} );
+				blank.name = '' === shared.trim( typed( 'rv-name' ) );
 			}
 			if ( required ) {
 				limits = { limits: storedLimits, error: null };
@@ -245,14 +278,16 @@
 			}
 			result = validation.validateValue( type, limits.limits, readValue() );
 			out.value = result.valid ? null : messageFor( result.error, result.params );
+			blank.value = 'blank' === result.error;
 			[ 'label', 'description' ].forEach( function ( field ) {
 				var code;
 				if ( byId( 'rv-' + field ) ) {
 					code = validation.labelRefusal( field, typed( 'rv-' + field ) );
 					out[ field ] = code ? messageFor( code, {} ) : null;
+					blank[ field ] = field + '_blank' === code;
 				}
 			} );
-			return out;
+			return { messages: out, blank: blank };
 		}
 
 		/**
@@ -287,7 +322,8 @@
 		 * @return {boolean} Whether every field is valid.
 		 */
 		function check( edited ) {
-			var found = problems();
+			var result = problems();
+			var found = result.messages;
 			var allValid = true;
 			Object.keys( found ).forEach( function ( group ) {
 				if ( found[ group ] ) {
@@ -303,6 +339,9 @@
 			} );
 			if ( save ) {
 				save.disabled = ! allValid;
+			}
+			if ( status ) {
+				status.textContent = saveStatus( found, result.blank, strings );
 			}
 			return allValid;
 		}
