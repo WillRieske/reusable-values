@@ -63,13 +63,13 @@ final class RestoreTest extends StoreTestCase {
 		// Arrange.
 		$this->make( 'same-one', Type::ShortText, 'a' );
 		$this->make( 'change-one', Type::ShortText, 'a' );
-		$this->make( 'hours', Type::NumberRange, array( '8', '10' ) );
+		$this->make( 'guests', Type::NumberRange, array( '8', '10' ) );
 		$json = $this->fileOf(
 			array(
 				$this->rowOf( 'add-one', 'short-text', 'new' ),
 				$this->rowOf( 'same-one', 'short-text', 'a' ),
 				$this->rowOf( 'change-one', 'short-text', 'b' ),
-				$this->rowOf( 'hours', 'number-range', '[8,12]' ),
+				$this->rowOf( 'guests', 'number-range', '[8,12]' ),
 			)
 		);
 
@@ -150,7 +150,7 @@ final class RestoreTest extends StoreTestCase {
 	 */
 	public function test_the_preview_checks_a_range_in_its_stored_form(): void {
 		// Arrange.
-		$json = $this->fileOf( array( $this->rowOf( 'hours', 'number-range', '[8,10]', array( 'min' => 0 ) ) ) );
+		$json = $this->fileOf( array( $this->rowOf( 'guests', 'number-range', '[8,10]', array( 'min' => 0 ) ) ) );
 
 		// Act.
 		$preview = $this->previewOf( $json );
@@ -779,7 +779,7 @@ final class RestoreTest extends StoreTestCase {
 	public function test_a_round_trip_brings_the_values_back(): void {
 		// Arrange.
 		$this->make( 'phone', Type::ShortText, '555-0100' );
-		$this->make( 'hours', Type::NumberRange, array( '8', '10' ) );
+		$this->make( 'guests', Type::NumberRange, array( '8', '10' ) );
 		$this->make( 'seats', Type::WholeNumber, '5' );
 		$this->make( 'note', Type::FormattedText, 'See [reusable_value name="phone"]' );
 		$wanted = $this->valuesOf();
@@ -789,7 +789,7 @@ final class RestoreTest extends StoreTestCase {
 				$text .= $piece;
 			}
 		);
-		$this->store->delete( 'hours', $this->versionOf( 'hours' ), static fn(): array => array(), $this->actor );
+		$this->store->delete( 'guests', $this->versionOf( 'guests' ), static fn(): array => array(), $this->actor );
 		$this->store->delete( 'seats', $this->versionOf( 'seats' ), static fn(): array => array(), $this->actor );
 		$this->store->update( new Draft( 'phone', Type::ShortText, 'changed', Limits::fromArray( Type::ShortText, array() ), 'A label', 'A description.' ), $this->versionOf( 'phone' ), $this->actor );
 		$preview = $this->previewOf( $text );
@@ -799,7 +799,7 @@ final class RestoreTest extends StoreTestCase {
 		$outcome = $this->store->restoreBackup( $this->itemsOf( $preview, $chosen ), $preview->seenLatestId, 'backup.json', $this->actor );
 
 		// Assert.
-		$this->assertSame( array( 'hours', 'phone', 'seats' ), $chosen );
+		$this->assertSame( array( 'guests', 'phone', 'seats' ), $chosen );
 		$this->assertTrue( $outcome->saved );
 		$this->assertSame( $wanted, $this->valuesOf() );
 	}

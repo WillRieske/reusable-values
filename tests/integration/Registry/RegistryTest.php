@@ -106,16 +106,16 @@ final class RegistryTest extends IntegrationTestCase {
 		$args = array(
 			'type'        => 'number-range',
 			'default'     => array( 8, 10 ),
-			'label'       => 'Hours',
-			'description' => 'The usual hours.',
+			'label'       => 'Guests',
+			'description' => 'The usual number of guests.',
 		);
 
 		// Act.
-		$result = $this->registerInInit( $this->registry, 'usual-hours', $args );
+		$result = $this->registerInInit( $this->registry, 'usual-guests', $args );
 
 		// Assert.
 		$this->assertTrue( $result );
-		$this->assertSame( '[8,10]', $this->registry->get( 'usual-hours' )?->default );
+		$this->assertSame( '[8,10]', $this->registry->get( 'usual-guests' )?->default );
 	}
 
 	/**

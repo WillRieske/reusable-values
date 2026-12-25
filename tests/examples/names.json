@@ -7,7 +7,7 @@
 	{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","valid":true},
 	{"name":"","valid":false},
 	{"name":"1a","valid":false},
-	{"name":"Prep","valid":false},
+	{"name":"Phone","valid":false},
 	{"name":"a_b","valid":false},
 	{"name":"a\n","valid":false},
 	{"name":"abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","valid":false},

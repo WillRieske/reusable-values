@@ -51,7 +51,7 @@ final class ExporterTest extends AdminTestCase {
 	public function test_it_writes_every_value_and_every_entry(): void {
 		// Arrange.
 		$this->createValue( 'phone', Type::ShortText, '555-0100', 'Phone', array( 'max_length' => 50 ), 'The phone number.' );
-		$this->createValue( 'hours', Type::NumberRange, array( '8', '10' ) );
+		$this->createValue( 'guests', Type::NumberRange, array( '8', '10' ) );
 		$this->manyEntries( 2500, 'value', 'old-thing' );
 		$pieces = array();
 
@@ -69,7 +69,7 @@ final class ExporterTest extends AdminTestCase {
 		$this->assertSame( 1, $data['format_version'] );
 		$this->assertMatchesRegularExpression( '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/', $data['created_at'] );
 		$this->assertSame( REUSABLE_VALUES_VERSION, $data['plugin_version'] );
-		$this->assertSame( array( 'hours', 'phone' ), array_column( $data['values'], 'name' ) );
+		$this->assertSame( array( 'guests', 'phone' ), array_column( $data['values'], 'name' ) );
 		$this->assertSame(
 			array(
 				'name'        => 'phone',

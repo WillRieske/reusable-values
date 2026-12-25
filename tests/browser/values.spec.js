@@ -552,7 +552,7 @@ test.describe( 'Use by keyboard', () => {
 
 		// Act. Name and type.
 		await tabTo( page, 'rv-name' );
-		await page.keyboard.type( 'processing-days' );
+		await page.keyboard.type( 'shop-note' );
 		await tabTo( page, 'rv-type' );
 		await page.keyboard.press( 'ArrowDown' );
 		await page.keyboard.press( 'ArrowDown' );
@@ -567,7 +567,7 @@ test.describe( 'Use by keyboard', () => {
 		await tabTo( page, 'rv-value' );
 		await page.keyboard.type( 'Open every day' );
 		await tabTo( page, 'rv-label' );
-		await page.keyboard.type( 'Hours' );
+		await page.keyboard.type( 'Shop note' );
 		await tabTo( page, 'rv-description' );
 		await page.keyboard.type( 'When the shop is open.' );
 		await tabTo( page, 'rv-reason' );
@@ -579,7 +579,7 @@ test.describe( 'Use by keyboard', () => {
 		// Assert.
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'The value was added.' );
 		await settled( page );
-		await expect( page.locator( 'tr[data-name="processing-days"]' ) ).toContainText( 'Open every day' );
+		await expect( page.locator( 'tr[data-name="shop-note"]' ) ).toContainText( 'Open every day' );
 	} );
 } );
 

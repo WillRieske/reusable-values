@@ -245,7 +245,7 @@ final class ValueForm {
 				'aria-describedby' => 'rv-save-status',
 			)
 		);
-		echo ' <span id="rv-save-status" class="rv-save-status"></span>';
+		echo ' <span id="rv-save-status" class="rv-save-status" role="status"></span>';
 		if ( 'edit' === $mode ) {
 			printf( ' <a class="button" href="%s">%s</a>', esc_url( Page::url() ), esc_html__( 'Cancel', 'reusable-values' ) );
 		}
@@ -495,7 +495,8 @@ final class ValueForm {
 			$this->close( 'value', $help, $report, $stale );
 			return;
 		}
-		$this->open( 'value', __( 'Value', 'reusable-values' ) );
+		// The editor takes no attributes, so for formatted text the label itself says that the field is required.
+		$this->open( 'value', __( 'Value', 'reusable-values' ), Type::FormattedText === $type ? __( '(required)', 'reusable-values' ) : '' );
 		if ( Type::FormattedText === $type ) {
 			$this->editor( $typed['value'] );
 		} else {
@@ -693,10 +694,12 @@ final class ValueForm {
 	 *
 	 * @param string $field The field's name, which the label points to.
 	 * @param string $label The label.
+	 * @param string $aside Text after the label for screen readers only, or an empty text for none.
 	 */
-	private function open( string $field, string $label ): void {
-		$mark = in_array( $field, self::REQUIRED_FIELDS, true ) ? ' ' . self::requiredMark() : '';
-		printf( '<tr><th scope="row"><label for="rv-%1$s">%2$s</label>%3$s</th><td>', esc_attr( $field ), esc_html( $label ), wp_kses_post( $mark ) );
+	private function open( string $field, string $label, string $aside = '' ): void {
+		$mark  = in_array( $field, self::REQUIRED_FIELDS, true ) ? ' ' . self::requiredMark() : '';
+		$aside = '' === $aside ? '' : ' <span class="screen-reader-text">' . esc_html( $aside ) . '</span>';
+		printf( '<tr><th scope="row"><label for="rv-%1$s">%2$s%3$s</label>%4$s</th><td>', esc_attr( $field ), esc_html( $label ), wp_kses_post( $aside ), wp_kses_post( $mark ) );
 	}
 
 	/**

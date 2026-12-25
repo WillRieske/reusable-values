@@ -88,11 +88,44 @@
 	}
 
 	/**
+	 * Checks every field a form has, in the order the page shows them.
+	 *
+	 * @param {string}  type         The value's type, such as "whole-number".
+	 * @param {?Object} storedLimits The limits that code set, or null when the form has inputs for them.
+	 * @param {Object}  fields       What is typed: value and limits, and name, label and description when the form has them.
+	 * @return {{messages: Object<string, ?string>, blank: Object<string, boolean>}} The message for each field that is wrong, and null for each that is fine; and which of the wrong ones are only empty.
+	 */
+	function findProblems( type, storedLimits, fields ) {
+		var messages = {};
+		var blank = {};
+		var limits = storedLimits ? { limits: storedLimits, error: null } : limitsFrom( type, fields.limits );
+		var result = shared.validateValue( type, limits.limits, fields.value );
+		if ( undefined !== fields.name ) {
+			messages.name = shared.isValidName( fields.name ) ? null : messageFor( 'name_invalid', {} );
+			blank.name = '' === shared.trim( fields.name );
+		}
+		messages.value = result.valid ? null : messageFor( result.error, result.params );
+		blank.value = 'blank' === result.error;
+		if ( ! storedLimits ) {
+			messages.limits = limits.error ? messageFor( limits.error, {} ) : null;
+		}
+		[ 'label', 'description' ].forEach( function ( field ) {
+			var code;
+			if ( undefined !== fields[ field ] ) {
+				code = shared.labelRefusal( field, fields[ field ] );
+				messages[ field ] = code ? messageFor( code, {} ) : null;
+				blank[ field ] = field + '_blank' === code;
+			}
+		} );
+		return { messages: messages, blank: blank };
+	}
+
+	/**
 	 * Says beside the Save button why it does not work: the fields that are empty, then the ones to correct.
 	 *
 	 * @param {Object<string, ?string>} messages The message for each field that is wrong, and null for each that is fine.
 	 * @param {Object<string, boolean>} blank    The wrong fields that are only empty.
-	 * @param {Object<string, string>}  words    The page's strings: "needed" and "toCorrect" with {fields}, and each field's name.
+	 * @param {Object<string, string>}  words    The page's strings: "needed" and "toCorrect" with {fields}, the separator between names, and each field's name.
 	 * @return {string} The sentences, or an empty text when every field is fine.
 	 */
 	function saveStatus( messages, blank, words ) {
@@ -112,7 +145,7 @@
 			return fillTemplate( words[ part[ 0 ] ], {
 				fields: part[ 1 ].map( function ( field ) {
 					return words[ field ];
-				} ).join( ', ' )
+				} ).join( words.separator )
 			} );
 		} ).join( ' ' );
 	}
@@ -183,7 +216,7 @@
 	}
 
 	if ( 'undefined' === typeof document ) {
-		module.exports = { fillTemplate: fillTemplate, messageFor: messageFor, limitsFrom: limitsFrom, announcement: announcement, saveStatus: saveStatus, deleteState: deleteState, usageItems: usageItems, flashLabel: flashLabel };
+		module.exports = { fillTemplate: fillTemplate, messageFor: messageFor, limitsFrom: limitsFrom, announcement: announcement, findProblems: findProblems, saveStatus: saveStatus, deleteState: deleteState, usageItems: usageItems, flashLabel: flashLabel };
 		return;
 	}
 
@@ -221,7 +254,6 @@
 		var storedLimits = required ? JSON.parse( form.getAttribute( 'data-limits' ) || '{}' ) : null;
 		var save = byId( 'rv-save' );
 		var status = byId( 'rv-save-status' );
-		var validation = window.reusableValuesValidation;
 		var touched = {};
 		var shown = {};
 		var groups = {
@@ -257,37 +289,21 @@
 		}
 
 		/**
-		 * Checks every field the form has.
+		 * Reads the form and checks every field it has.
 		 *
-		 * @return {{messages: Object<string, ?string>, blank: Object<string, boolean>}} The message for each field that is wrong, and null for each that is fine; and which of the wrong ones are only empty.
+		 * @return {{messages: Object<string, ?string>, blank: Object<string, boolean>}} What findProblems() found.
 		 */
 		function problems() {
-			var out = {};
-			var blank = {};
-			var limits;
-			var result;
-			if ( byId( 'rv-name' ) ) {
-				out.name = validation.isValidName( typed( 'rv-name' ) ) ? null : messageFor( 'name_invalid', {} );
-				blank.name = '' === shared.trim( typed( 'rv-name' ) );
-			}
-			if ( required ) {
-				limits = { limits: storedLimits, error: null };
-			} else {
-				limits = limitsFrom( type, { min: typed( 'rv-min' ), max: typed( 'rv-max' ), max_length: typed( 'rv-max-length' ) } );
-				out.limits = limits.error ? messageFor( limits.error, {} ) : null;
-			}
-			result = validation.validateValue( type, limits.limits, readValue() );
-			out.value = result.valid ? null : messageFor( result.error, result.params );
-			blank.value = 'blank' === result.error;
-			[ 'label', 'description' ].forEach( function ( field ) {
-				var code;
+			var fields = {
+				value: readValue(),
+				limits: { min: typed( 'rv-min' ), max: typed( 'rv-max' ), max_length: typed( 'rv-max-length' ) }
+			};
+			[ 'name', 'label', 'description' ].forEach( function ( field ) {
 				if ( byId( 'rv-' + field ) ) {
-					code = validation.labelRefusal( field, typed( 'rv-' + field ) );
-					out[ field ] = code ? messageFor( code, {} ) : null;
-					blank[ field ] = field + '_blank' === code;
+					fields[ field ] = typed( 'rv-' + field );
 				}
 			} );
-			return { messages: out, blank: blank };
+			return findProblems( type, storedLimits, fields );
 		}
 
 		/**
@@ -325,6 +341,7 @@
 			var result = problems();
 			var found = result.messages;
 			var allValid = true;
+			var words;
 			Object.keys( found ).forEach( function ( group ) {
 				if ( found[ group ] ) {
 					allValid = false;
@@ -340,8 +357,10 @@
 			if ( save ) {
 				save.disabled = ! allValid;
 			}
-			if ( status ) {
-				status.textContent = saveStatus( found, result.blank, strings );
+			words = saveStatus( found, result.blank, strings );
+			// The text is a live region, so it is written only when it changes.
+			if ( status && status.textContent !== words ) {
+				status.textContent = words;
 			}
 			return allValid;
 		}

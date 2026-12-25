@@ -1,11 +1,12 @@
 /**
- * Playwright's settings for the browser tests. The tests drive their own throwaway site at http://localhost:8096 (see docker/test.env).
+ * Playwright's settings for the browser tests. The tests drive their own throwaway site (see docker/test.env).
  *
  * @license GPL-2.0-or-later
  */
 'use strict';
 
 const { defineConfig, devices } = require( '@playwright/test' );
+const { ORIGIN } = require( './tests/browser/site.js' );
 
 module.exports = defineConfig( {
 	testDir: 'tests/browser',
@@ -19,7 +20,7 @@ module.exports = defineConfig( {
 	expect: { timeout: 10000 },
 	reporter: [ [ 'list' ], [ 'html', { open: 'never' } ] ],
 	use: {
-		baseURL: 'http://localhost:8096',
+		baseURL: ORIGIN,
 		trace: 'retain-on-failure',
 		permissions: [ 'clipboard-read', 'clipboard-write' ],
 	},

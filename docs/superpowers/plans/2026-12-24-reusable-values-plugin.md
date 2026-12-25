@@ -356,7 +356,7 @@ final class Name { public static function isValid( string $name ): bool; } // /\
   - Web link: `https://example.org`, `http://example.org:8080/a?b=c#d`; invalid `example.org`, `ftp://example.org`, `javascript:alert(1)`, `https://`, `https://exa mple.org`, `https://example.org/"x`, `https://example.org/a[0]`, `https://example.org/a%0Ab`, `https://example.org/a;//b`.
   - Formatted text: `Hello <strong>you</strong>`; invalid spaces only, `<p>&nbsp;</p>` (blank), and one over the length. With `"limits": {}`: 10,000 characters valid and 10,001 invalid.
 
-  `names.json` is an array of `{ "name", "valid" }`. Include `a`, `processing-days` and a 64-character name (valid); empty, `1a`, `Prep`, `a_b`, `a` followed by a real line break (write it as the JSON escape for a line feed), and a 65-character name (invalid).
+  `names.json` is an array of `{ "name", "valid" }`. Include `a`, `processing-days` and a 64-character name (valid); empty, `1a`, `Phone`, `a_b`, `a` followed by a real line break (write it as the JSON escape for a line feed), and a 65-character name (invalid).
 
 - [x] **Step 2: Write the failing PHP and JavaScript tests.** Each reads the examples files and checks every row (`#[DataProvider]` in PHP, a loop of `test()` calls in JavaScript), asserting the validity, the stored text and the error code. `NameTest` and `validation.test.js` both read `names.json`. PHP uses a cleaner double that returns its input and removes nothing. PHP tests also cover:
 
@@ -1800,7 +1800,7 @@ The review of the finished branch found no critical fault. Its fixes changed the
 ## Resume State
 
 - Last completed task: Task 15: Browser and security tests
-- Commit SHA: f459a21
+- Commit SHA: f459a21 (the later commits are changes after the review)
 - Checkboxes: 75/75 ticked
-- Next task: none (plan complete, branch review fixes applied)
-- Known-failing tests / caveats: the CI jobs have not run on GitHub yet; the release comes next
+- Next task: none (plan complete, branch review fixes applied, then changes from the first use of the page)
+- Known-failing tests / caveats: none; CI passed on `c359494`; the release comes after the merge

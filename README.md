@@ -175,7 +175,8 @@ docker compose --env-file docker/test.env run --rm -T cli php /app/vendor/bin/ph
 docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/run-without-woocommerce.sh
 ```
 
-The last command runs the same suite with WooCommerce deactivated. Without `--env-file docker/test.env`, the
+The last command runs the same suite with WooCommerce deactivated. To remove the test site, run
+`docker compose --env-file docker/test.env down -v`. Without `--env-file docker/test.env`, the
 tests refuse to run. Commits run the checks through pre-commit hooks, and the integration suite runs before
 a push, so set the test site up before your first push.
 

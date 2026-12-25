@@ -14,6 +14,11 @@
 
 // No strict_types declaration: WP-CLI runs this file through eval(), where it is not allowed.
 
+if ( '1' !== getenv( 'RV_TEST_SITE' ) ) {
+	fwrite( STDERR, "This is not the test site, and these scripts change the site they run on. Add --env-file docker/test.env after docker compose.\n" );
+	exit( 1 );
+}
+
 $reusable_values_start_file = getenv( 'START_FILE' );
 $reusable_values_pause      = (float) getenv( 'PAUSE_BEFORE_FINISH' );
 

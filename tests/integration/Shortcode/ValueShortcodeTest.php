@@ -441,13 +441,13 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	public function test_formatted_text_shows_included_values_with_their_attributes(): void {
 		// Arrange.
 		$this->save( 'processing-days', Type::WholeNumber, '10' );
-		$this->save( 'a-page', Type::FormattedText, 'We need [reusable_value name="processing-days" range_below="2"] days, or [reusable_value name="processing-days"].' );
+		$this->save( 'a-page', Type::FormattedText, 'Allow [reusable_value name="processing-days" range_below="2"] days, or [reusable_value name="processing-days"].' );
 
 		// Act.
 		$html = do_shortcode( '[reusable_value name="a-page"]' );
 
 		// Assert.
-		$this->assertSame( 'We need 8–10 days, or 10.', $html );
+		$this->assertSame( 'Allow 8–10 days, or 10.', $html );
 	}
 
 	/**
@@ -617,10 +617,10 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 
 		// Act.
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- The test runs WordPress's own filters.
-		$html = apply_filters( $filter, 'We need [reusable_value name="processing-days" range_below="2"] days.' );
+		$html = apply_filters( $filter, 'Allow [reusable_value name="processing-days" range_below="2"] days.' );
 
 		// Assert.
-		$this->assertStringContainsString( 'We need 8–10 days.', (string) $html );
+		$this->assertStringContainsString( 'Allow 8–10 days.', (string) $html );
 		$this->assertStringNotContainsString( 'reusable_value', (string) $html );
 	}
 
@@ -661,7 +661,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 			'WP_Widget_Text',
 			array(
 				'title'  => '',
-				'text'   => 'We need [reusable_value name="processing-days"] days.',
+				'text'   => 'Allow [reusable_value name="processing-days"] days.',
 				'filter' => false,
 			),
 			$args
@@ -669,7 +669,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 		$html = (string) ob_get_clean();
 
 		// Assert.
-		$this->assertStringContainsString( 'We need 10 days.', $html );
+		$this->assertStringContainsString( 'Allow 10 days.', $html );
 	}
 
 	// endregion where it works

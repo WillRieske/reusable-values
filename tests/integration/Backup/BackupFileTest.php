@@ -34,7 +34,7 @@ final class BackupFileTest extends IntegrationTestCase {
 		$json = $this->fileOf(
 			array(
 				$this->rowOf( 'phone', 'short-text', '555-0100', array( 'max_length' => 50 ), 'Phone', 'The phone number.' ),
-				$this->rowOf( 'hours', 'number-range', '[8,10]' ),
+				$this->rowOf( 'guests', 'number-range', '[8,10]' ),
 			)
 		);
 

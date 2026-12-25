@@ -2,7 +2,7 @@
 /**
  * Bootstrap for the integration suite: loads the real test site.
  *
- * Run it in the `cli` container (see docker/setup.sh), where WordPress lives in /var/www/html.
+ * Run it in the `cli` container of the tests' own site (see docker/test.env), where WordPress lives in /var/www/html.
  *
  * @package ReusableValues
  */

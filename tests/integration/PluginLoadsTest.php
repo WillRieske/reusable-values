@@ -31,7 +31,7 @@ final class PluginLoadsTest extends IntegrationTestCase {
 		$active = is_plugin_active( 'reusable-values/reusable-values.php' );
 
 		// Assert.
-		$this->assertTrue( $active, 'reusable-values is not active; run docker/setup.sh.' );
+		$this->assertTrue( $active, 'reusable-values is not active; run docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/setup.sh.' );
 		$this->assertTrue( ( new ReflectionClass( Plugin::class ) )->hasMethod( 'boot' ) );
 		$this->assertMatchesRegularExpression( '/^\d+\.\d+\.\d+$/', (string) constant( 'REUSABLE_VALUES_VERSION' ) );
 		$this->assertSame( WP_PLUGIN_DIR . '/reusable-values/reusable-values.php', constant( 'REUSABLE_VALUES_FILE' ) );
@@ -47,7 +47,7 @@ final class PluginLoadsTest extends IntegrationTestCase {
 	#[Group( 'without-woocommerce' )]
 	public function test_the_woocommerce_shortcodes_are_safe_without_woocommerce(): void {
 		// Arrange.
-		$this->assertFalse( class_exists( 'WooCommerce' ), 'WooCommerce is active; run this through docker/run-without-woocommerce.sh.' );
+		$this->assertFalse( class_exists( 'WooCommerce' ), 'WooCommerce is active; run this through docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/run-without-woocommerce.sh.' );
 
 		// Act.
 		$visitor = array( do_shortcode( '[reusable_product_price id="1"]' ), do_shortcode( '[reusable_coupon_discount id="1"]' ) );

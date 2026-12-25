@@ -7,7 +7,7 @@ const test = require( 'node:test' );
 const assert = require( 'node:assert/strict' );
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
-const { fillTemplate, limitsFrom, deleteState, usageItems, flashLabel, announcement, saveStatus } = require( '../../reusable-values/assets/admin.js' );
+const { fillTemplate, limitsFrom, deleteState, usageItems, flashLabel, announcement, findProblems, saveStatus } = require( '../../reusable-values/assets/admin.js' );
 
 const sharedLimits = JSON.parse( fs.readFileSync( path.join( __dirname, '../examples/limits.json' ), 'utf8' ) );
 
@@ -108,8 +108,34 @@ test.describe( 'deleteState', () => {
 	} );
 } );
 
+test.describe( 'findProblems', () => {
+	const NONE = { min: '', max: '', max_length: '' };
+	const TEXTS = { name: 'a-name', label: 'A label', description: 'What it is for.' };
+	const cases = [
+		[ 'everything is right', 'whole-number', null, { ...TEXTS, value: '10', limits: NONE }, [], [] ],
+		[ 'everything is empty', 'short-text', null, { name: '', label: ' ', description: '', value: '', limits: NONE }, [ 'name', 'value', 'label', 'description' ], [ 'name', 'value', 'label', 'description' ] ],
+		[ 'the name and the value are wrong', 'whole-number', null, { ...TEXTS, name: 'A Name', value: 'ten', limits: NONE }, [ 'name', 'value' ], [] ],
+		[ 'a range is half filled', 'number-range', null, { ...TEXTS, value: [ '3', '' ], limits: NONE }, [ 'value' ], [ 'value' ] ],
+		[ 'a range is upside down', 'number-range', null, { ...TEXTS, value: [ '5', '3' ], limits: NONE }, [ 'value' ], [] ],
+		[ 'formatted text has only empty tags', 'formatted-text', null, { ...TEXTS, value: '<p>&nbsp;</p>', limits: NONE }, [ 'value' ], [ 'value' ] ],
+		[ 'the value and the limits are wrong', 'whole-number', null, { ...TEXTS, value: 'ten', limits: { min: '9', max: '1', max_length: '' } }, [ 'value', 'limits' ], [] ],
+		[ 'an edit form has no name field', 'email', null, { label: 'A label', description: '', value: 'a@example.test', limits: NONE }, [ 'description' ], [ 'description' ] ],
+		[ 'code set the limits', 'whole-number', { max: 5 }, { value: '6', limits: NONE }, [ 'value' ], [] ]
+	];
+	cases.forEach( ( [ when, type, stored, fields, wrong, empty ] ) => {
+		test( `When ${ when }, findProblems should name the wrong and the empty fields in page order`, () => {
+			// Act.
+			const found = findProblems( type, stored, fields );
+
+			// Assert.
+			assert.deepEqual( Object.keys( found.messages ).filter( ( field ) => found.messages[ field ] ), wrong );
+			assert.deepEqual( wrong.filter( ( field ) => found.blank[ field ] ), empty );
+		} );
+	} );
+} );
+
 test.describe( 'saveStatus', () => {
-	const words = { needed: 'Still needed: {fields}.', toCorrect: 'To correct: {fields}.', name: 'Name', value: 'Value', label: 'Label' };
+	const words = { separator: ', ', needed: 'Still needed: {fields}.', toCorrect: 'To correct: {fields}.', name: 'Name', value: 'Value', label: 'Label' };
 	const cases = [
 		[ 'every field is fine', { name: null, value: null }, {}, '' ],
 		[ 'fields are empty', { name: null, value: 'Enter a value.', label: 'Enter a label.' }, { value: true, label: true }, 'Still needed: Value, Label.' ],

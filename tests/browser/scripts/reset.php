@@ -23,7 +23,7 @@ if ( '1' !== getenv( 'RV_TEST_SITE' ) ) {
 
 $reusable_values_baseline = (int) get_option( 'rv_test_baseline_post_id', 0 );
 if ( $reusable_values_baseline <= 0 ) {
-	fwrite( STDERR, "rv_test_baseline_post_id is missing; run docker/setup.sh.\n" );
+	fwrite( STDERR, "rv_test_baseline_post_id is missing; run docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/setup.sh.\n" );
 	exit( 1 );
 }
 $reusable_values_types = array( 'page', 'post', 'product', 'product_variation', 'shop_coupon', 'wp_block', 'wp_template', 'wp_template_part' );

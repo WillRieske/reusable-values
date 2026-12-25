@@ -63,7 +63,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$db           = new Db( $wpdb );
 		$this->store  = new ValueStore( $db, new History( $db, new ChangeLog() ), new Schema( $db ), new Validator( new WpHtmlCleaner() ) );
 		$this->search = new UsageSearch( $this->store, $db, $wpdb );
-		$this->create( 'processing-days', Type::ShortText, '2 hours' );
+		$this->create( 'processing-days', Type::ShortText, '2 days' );
 		foreach ( array( 'widget_text', 'widget_block', 'widget_custom_html', 'sidebars_widgets' ) as $option ) {
 			$this->saved_options[ $option ] = get_option( $option, false );
 		}
@@ -343,7 +343,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 			'widget_text',
 			array(
 				3 => array(
-					'title' => 'Hours',
+					'title' => 'Delivery',
 					'text'  => '[reusable_value name="processing-days"]',
 				),
 			),
@@ -356,7 +356,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		// Assert.
 		$this->assertCount( 1, $hits );
 		$this->assertSame( 'widget', $hits[0]->kind );
-		$this->assertSame( 'Hours', $hits[0]->title );
+		$this->assertSame( 'Delivery', $hits[0]->title );
 		$this->assertSame( 'Text widget', $hits[0]->detail );
 	}
 
@@ -410,7 +410,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 			'widget_text',
 			array(
 				3 => array(
-					'title' => 'Hours',
+					'title' => 'Delivery',
 					'text'  => '[reusable_value name="processing-days"]',
 				),
 			),

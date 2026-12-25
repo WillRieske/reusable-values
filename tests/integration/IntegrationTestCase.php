@@ -96,7 +96,7 @@ abstract class IntegrationTestCase extends TestCase {
 		global $wpdb;
 		$baseline = (int) get_option( self::BASELINE_OPTION, 0 );
 		if ( $baseline <= 0 ) {
-			$this->fail( self::BASELINE_OPTION . ' is missing, so test posts cannot be cleaned up; run docker/setup.sh.' );
+			$this->fail( self::BASELINE_OPTION . ' is missing, so test posts cannot be cleaned up; run docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/setup.sh.' );
 		}
 		$types = implode( ',', array_fill( 0, count( self::TEST_POST_TYPES ), '%s' ) );
 		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM %i WHERE ID > %d AND post_type IN ({$types})", array_merge( array( $wpdb->posts, $baseline ), self::TEST_POST_TYPES ) ) );

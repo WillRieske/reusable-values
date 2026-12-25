@@ -269,7 +269,7 @@ final class ValuesTabTest extends AdminTestCase {
 		$this->assertSame( '10', $stored->value );
 		$this->assertSame( '{"min":0,"max":100}', $stored->limits );
 		$this->assertStringContainsString( 'notice=added', $url );
-		$this->assertStringNotContainsString( 'Prep', $url, 'The address carries a key, never text.' );
+		$this->assertStringNotContainsString( 'Processing', $url, 'The address carries a key, never text.' );
 		$entries = $this->history->page( new HistoryQuery( array( 'value' ), 'processing-days', array( ChangeType::Create ) ), 10 );
 		$this->assertNotSame( array(), $entries );
 		$this->assertSame( 'First setup.', $entries[0]->reason );
@@ -1150,9 +1150,7 @@ final class ValuesTabTest extends AdminTestCase {
 		$this->assertSame( 'Fields marked * are required.', $this->textAt( $path, '//*[contains(@class,"rv-required-key")]' ) );
 		foreach ( $required as $id ) {
 			$this->assertSame( 1, $this->countAt( $path, '//tr[.//*[@id="' . $id . '"]]/th//span[@class="rv-required"][@aria-hidden="true"][text()="*"]' ), $id );
-			if ( Type::FormattedText->value !== $type || 'rv-value' !== $id ) {
-				$this->assertSame( 'true', $this->attributeAt( $path, '//*[@id="' . $id . '"]', 'aria-required' ), $id );
-			}
+			$this->assertSame( 'true', $this->attributeAt( $path, '//*[@id="' . $id . '"]', 'aria-required' ), $id );
 		}
 		foreach ( $optional as $id ) {
 			$this->assertSame( 0, $this->countAt( $path, '//tr[.//*[@id="' . $id . '"]]/th//span[@class="rv-required"]' ), $id );
@@ -1167,11 +1165,65 @@ final class ValuesTabTest extends AdminTestCase {
 	 */
 	public static function provide_required_fields(): array {
 		return array(
-			'first step'     => array( '', array( 'rv-name', 'rv-type' ), array() ),
+			'first step'     => array( '', array( 'rv-name' ), array( 'rv-type' ) ),
 			'whole number'   => array( 'whole-number', array( 'rv-name', 'rv-value', 'rv-label', 'rv-description' ), array( 'rv-min', 'rv-max', 'rv-reason' ) ),
 			'number range'   => array( 'number-range', array( 'rv-name', 'rv-value', 'rv-value-to', 'rv-label', 'rv-description' ), array( 'rv-min', 'rv-reason' ) ),
-			'formatted text' => array( 'formatted-text', array( 'rv-name', 'rv-value', 'rv-label', 'rv-description' ), array( 'rv-max-length', 'rv-reason' ) ),
+			'formatted text' => array( 'formatted-text', array( 'rv-name', 'rv-label', 'rv-description' ), array( 'rv-max-length', 'rv-reason' ) ),
 		);
+	}
+
+	/**
+	 * When the value is formatted text, its label should say that it is required, because the editor takes no attribute for it.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_the_formatted_editor_is_marked_as_required(): void {
+		// Arrange & Act.
+		$html = $this->open(
+			array(
+				'add'  => '1',
+				'type' => 'formatted-text',
+			)
+		);
+
+		// Assert.
+		$path = $this->xpath( $html );
+		$this->assertSame( 1, $this->countAt( $path, '//tr[.//*[@id="rv-value"]]/th//span[@class="rv-required"]' ) );
+		$this->assertSame( 'Value (required)', $this->textAt( $path, '//label[@for="rv-value"]' ) );
+	}
+
+	/**
+	 * When a value is edited, its value, label and description should be marked as required.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_the_edit_form_marks_the_required_fields(): void {
+		// Arrange.
+		$this->createValue( 'processing-days', Type::WholeNumber, '10', 'Processing days' );
+
+		// Act.
+		$path = $this->xpath( $this->open( array( 'edit' => 'processing-days' ) ) );
+
+		// Assert.
+		$this->assertSame( 3, $this->countAt( $path, '//th//span[@class="rv-required"]' ) );
+		$this->assertSame( 'true', $this->attributeAt( $path, '//*[@id="rv-value"]', 'aria-required' ) );
+	}
+
+	/**
+	 * When plugin code requires the value being edited, only the value should be marked, because the code sets the rest.
+	 *
+	 * Method under test: {@see ValuesTab::render()}
+	 */
+	public function test_the_edit_form_of_a_required_value_marks_only_the_value(): void {
+		// Arrange.
+		$this->requireValue( 'processing-days' );
+
+		// Act.
+		$path = $this->xpath( $this->open( array( 'edit' => 'processing-days' ) ) );
+
+		// Assert.
+		$this->assertSame( 1, $this->countAt( $path, '//th//span[@class="rv-required"]' ) );
+		$this->assertSame( 'true', $this->attributeAt( $path, '//*[@id="rv-value"]', 'aria-required' ) );
 	}
 
 	/**
@@ -1521,7 +1573,7 @@ final class ValuesTabTest extends AdminTestCase {
 		// Arrange.
 		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Office telephone' );
 		$this->createValue( 'email-address', Type::Email, 'hello@example.test', 'Contact' );
-		$this->createValue( 'processing-days', Type::WholeNumber, '10', 'Hours' );
+		$this->createValue( 'processing-days', Type::WholeNumber, '10', 'Processing days' );
 
 		// Act.
 		$path  = $this->xpath( $this->open( array( 's' => $search ) ) );

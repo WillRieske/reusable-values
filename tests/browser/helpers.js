@@ -11,8 +11,8 @@ const path = require( 'node:path' );
 const { execFileSync } = require( 'node:child_process' );
 const { AxeBuilder } = require( '@axe-core/playwright' );
 const { test: base, expect, request } = require( '@playwright/test' );
+const { ORIGIN } = require( './site.js' );
 
-const ORIGIN = 'http://localhost:8096';
 const ROOT = path.resolve( __dirname, '..', '..' );
 const STATE_FILE = path.join( ROOT, 'test-results', 'admin-state.json' );
 
@@ -86,7 +86,7 @@ async function signedInState() {
 		maxRedirects: 0,
 	} );
 	if ( 302 !== response.status() ) {
-		throw new Error( 'Signing in failed with status ' + response.status() + '. Is the test site set up (docker/setup.sh)?' );
+		throw new Error( 'Signing in failed with status ' + response.status() + '. Set the test site up with `docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/setup.sh`.' );
 	}
 	await context.storageState( { path: STATE_FILE } );
 	await context.dispose();

@@ -304,7 +304,7 @@ final class ValuesTab implements Tab {
 			esc_html__( 'Lowercase letters, digits and hyphens, starting with a letter. It goes in the shortcode, and it cannot be changed later.', 'reusable-values' ),
 			wp_kses_post( ValueForm::requiredMark() )
 		);
-		echo '<tr><th scope="row"><label for="rv-type">' . esc_html__( 'Type', 'reusable-values' ) . '</label> ' . wp_kses_post( ValueForm::requiredMark() ) . '</th><td><select id="rv-type" name="type" aria-required="true" aria-describedby="rv-type-error">';
+		echo '<tr><th scope="row"><label for="rv-type">' . esc_html__( 'Type', 'reusable-values' ) . '</label></th><td><select id="rv-type" name="type" aria-describedby="rv-type-error">';
 		foreach ( ValueForm::typeChoices() as $slug => $label ) {
 			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $slug ), selected( $type, $slug, false ), esc_html( $label ) );
 		}
