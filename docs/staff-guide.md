@@ -206,7 +206,7 @@ WooCommerce values. It states its format version and when it was created. Coupon
 The file contains staff names, so store it privately.
 
 The file is built whole before it is sent, and a long history can take a while. If any part cannot be
-read, no file is sent and the page says so, so you never keep a backup that stops half-way.
+read, or the server has no room to keep the file, no file is sent and the page says so, so you never keep a backup that stops half-way.
 
 ### Restore from a backup file
 

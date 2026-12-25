@@ -413,8 +413,8 @@ final class ValueStore {
 	 * Lists the fields that {@see self::restoreVersion()} would write for an entry, with the text now and the text after the restore.
 	 *
 	 * It reads and changes nothing else. A value that exists gets its value back, and its type and limits as well when its type differs from the
-	 * entry's. A deleted value gets all five fields back. A value that plugin code depends on gets its registration's limits, like any other. A call that
-	 * `restoreVersion()` would refuse because the entry is not the value's own gives an empty list.
+	 * entry's. A deleted value gets all five fields back. For a value that plugin code depends on, the limits written are the registration's, not the
+	 * entry's. A call that `restoreVersion()` would refuse because the entry is not the value's own gives an empty list.
 	 *
 	 * @param string $name    The name.
 	 * @param int    $entryId The history entry whose state to restore.

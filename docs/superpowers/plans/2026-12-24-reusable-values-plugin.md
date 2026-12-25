@@ -1781,10 +1781,24 @@ Format rules:
 | 14 | `eff7e04` | every exported value is escaped, entities included, because WordPress strips tags from the export; each entry also gives the name saved with it; the eraser reports a failed read and does not throw; entries of a deleted account can't be found by email, and the policy text says so; the policy test fires only this plugin's `admin_init` callback; reason: the export must show what was stored, one plugin's failure must not end everyone's erasure request, and WooCommerce's own callbacks stop with an error outside a real admin request. |
 | 15 | `f459a21` | `reset.php` deletes the posts before it empties the tables; the scan for unguarded actions also reads `wp_verify_nonce()`; adds `HistoryTab::ARGUMENTS`; the Store tab shows coupon codes to staff, so the coupon check leaves it out; the fixes are a stylesheet rule that hides **Try again** and a help link that waits for WordPress to open the panel; reason: deleting a product writes history, the ajax classes verify tokens themselves, and the browser tests found both faults. |
 
+## Changes after the branch review
+
+The review of the finished branch found no critical fault. Its fixes changed these things that the tasks above describe differently:
+
+- **Downloads (Tasks 12 and 13):** the CSV and the backup are built whole in a temporary stream and sent only when complete. There is no CSV marked incomplete any more. The length header is left out when PHP compresses the response.
+- **Restoring from a file (Task 13):** the parser reads only the values of the plugin's own file, not its history. A file cut short, or a reformatted file too big for the memory, is refused with a message.
+- **History restore (Task 12):** the confirmation lists every field that the restore writes.
+- **Escaping (Tasks 7, 11 and 12):** plain text goes through `reusable_values_escape_text()`, so text such as `&amp;` shows and saves as typed. The staff name is stored as text.
+- **Store (Tasks 4 to 6):** a failed read is remembered for the request and is not reported as a missing row. `History::append()` works only inside `Db::locked()`. A history code that this version does not know shows as "Unknown". `Log::EVENTS` lists every log event.
+- **Labels and limits (Tasks 5 and 11):** `LabelRules` and `Limits::fromTyped()` hold the shared rules, and the browser applies the same ones. A line break counts as one character.
+- **Deleting (Task 10):** a failed read of the values makes the usage search fail, so the delete is refused.
+- **Recorder (Task 8):** no hook can stop a WooCommerce save, and one item that fails does not stop the others.
+- **Tooling (Tasks 1 and 15):** CI pins Node and waits for the site. The token scan reads PHP tokens.
+
 ## Resume State
 
 - Last completed task: Task 15: Browser and security tests
 - Commit SHA: f459a21
 - Checkboxes: 75/75 ticked
-- Next task: none (plan complete)
-- Known-failing tests / caveats: the CI jobs have not run on GitHub yet; the branch review and the release come next
+- Next task: none (plan complete, branch review fixes applied)
+- Known-failing tests / caveats: the CI jobs have not run on GitHub yet; the release comes next
