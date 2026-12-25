@@ -145,8 +145,12 @@ node --test tests/js/validation.test.js tests/js/admin.test.js tests/js/catch-up
 ```
 
 `vendor` is a Docker volume, so it is empty on a clean clone: run `composer install` first, here and before any
-integration run. Install the commit hooks once with `pre-commit install`. `composer check` runs the coding standard (phpcs), static analysis (phpstan) and the unit and fitness
-tests. The integration tests run on a throwaway WordPress site with WooCommerce:
+integration run.
+
+Install the commit hooks once with `pre-commit install`.
+
+`composer check` runs the coding standard (phpcs), static analysis (phpstan) and the unit and fitness tests.
+The integration tests run on a throwaway WordPress site with WooCommerce:
 
 ```bash
 docker compose up -d --wait wordpress

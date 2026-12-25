@@ -45,7 +45,7 @@ final class BoundariesTest extends TestCase {
 		}
 
 		// Assert.
-		$this->assertNotEmpty( $files, 'src/Core exists but holds no PHP file, so the check proves nothing.' );
+		$this->assertNotEmpty( $files, 'src/Core is missing or holds no PHP file, so the check proves nothing.' );
 		$this->assertSame( array(), $violations );
 	}
 
