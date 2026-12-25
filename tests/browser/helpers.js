@@ -12,14 +12,14 @@ const { execFileSync } = require( 'node:child_process' );
 const { AxeBuilder } = require( '@axe-core/playwright' );
 const { test: base, expect, request } = require( '@playwright/test' );
 
-const ORIGIN = 'http://localhost:8095';
+const ORIGIN = 'http://localhost:8096';
 const ROOT = path.resolve( __dirname, '..', '..' );
 const STATE_FILE = path.join( ROOT, 'test-results', 'admin-state.json' );
 
 /**
  * Runs one of the scripts in tests/browser/scripts on the test site and gives what it printed.
  *
- * It uses the same form as the integration suite: `wp eval-file` in the `cli` container of the development site.
+ * It uses the same form as the integration suite: `wp eval-file` in the `cli` container of the tests' own site (docker/test.env).
  *
  * @param {string}   script The file name inside tests/browser/scripts.
  * @param {string[]} args   Arguments the script reads from `$args`.
@@ -36,7 +36,7 @@ function wp( script, args = [] ) {
 		],
 		{
 			cwd: ROOT,
-			env: { ...process.env, MSYS_NO_PATHCONV: '1' },
+			env: { ...process.env, COMPOSE_ENV_FILES: 'docker/test.env', MSYS_NO_PATHCONV: '1' },
 			encoding: 'utf8',
 			timeout: 120000,
 			stdio: [ 'ignore', 'pipe', 'ignore' ],

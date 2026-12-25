@@ -765,7 +765,7 @@ PHP;
 			'timeout'     => 60,
 			'cookies'     => array(),
 			// The site answers to its own address, or WordPress sends a visitor to the address it expects.
-			'headers'     => array( 'Host' => 'localhost:8095' ),
+			'headers'     => array( 'Host' => 'localhost:' . getenv( 'RV_PORT' ) ),
 		);
 		foreach ( $this->sessions[ $role ] ?? array() as $name => $value ) {
 			$args['cookies'][] = new \WP_Http_Cookie(

@@ -1,12 +1,13 @@
 #!/bin/sh
-# Installs the throwaway test site. Safe to run twice. Run it in the cli container:
+# Installs a throwaway site. Safe to run twice. Run it in the cli container:
 #   docker compose run --rm -T cli sh /app/docker/setup.sh
+# That is the site to try things on. For the automated tests' own site, add `--env-file docker/test.env` after `compose`.
 # Set WITH_WOOCOMMERCE=0 to leave WooCommerce out (it needs WordPress 7.0 or later).
 set -eu
 
 W="php -d memory_limit=512M /usr/local/bin/wp --allow-root --path=/var/www/html"
 
-$W core is-installed || $W core install --url=http://localhost:8095 --title="Test site" \
+$W core is-installed || $W core install --url="http://localhost:${RV_PORT:-8095}" --title="Test site" \
 	--admin_user=admin --admin_password=password --admin_email=admin@example.test --skip-email
 
 if [ "${WITH_WOOCOMMERCE:-1}" != "0" ]; then

@@ -18,10 +18,16 @@ declare( strict_types=1 );
 // needs are bound by reference first.
 global $table_prefix, $wpdb, $wp_version, $wp_filter, $wp_actions, $wp_current_filter, $wp_query, $wp;
 
+// The suite empties the plugin's tables, so it runs only on the site that is there for it.
+if ( '1' !== getenv( 'RV_TEST_SITE' ) ) {
+	fwrite( STDERR, "This is not the test site, and the integration suite empties the site it runs on. Add --env-file docker/test.env after docker compose.\n" );
+	exit( 1 );
+}
+
 $wp_root = '/var/www/html';
 
 if ( ! is_file( $wp_root . '/wp-load.php' ) ) {
-	fwrite( STDERR, "The integration suite needs the test site in {$wp_root}. Run it with `docker compose run --rm -T cli`.\n" );
+	fwrite( STDERR, "The integration suite needs the test site in {$wp_root}. Run it with `docker compose --env-file docker/test.env run --rm -T cli`.\n" );
 	exit( 1 );
 }
 
@@ -35,12 +41,12 @@ try {
 	$installed = false;
 }
 if ( ! $installed ) {
-	fwrite( STDERR, "The test site is not installed. Run `docker compose run --rm -T cli sh /app/docker/setup.sh` first.\n" );
+	fwrite( STDERR, "The test site is not installed. Run `docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/setup.sh` first.\n" );
 	exit( 1 );
 }
 
 define( 'WP_USE_THEMES', false );
-$_SERVER['HTTP_HOST']       = 'localhost:8095';
+$_SERVER['HTTP_HOST']       = 'localhost:' . getenv( 'RV_PORT' );
 $_SERVER['REQUEST_METHOD']  = 'GET';
 $_SERVER['SERVER_PROTOCOL'] = 'HTTP/1.1';
 

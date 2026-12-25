@@ -1,7 +1,7 @@
 # Reusable Values
 
 A WordPress plugin for text and numbers that a site uses in more than one place, such as a phone
-number, a number of hours or a price. Change a value once and every page that shows it changes. Every
+number, a delivery time or a price. Change a value once and every page that shows it changes. Every
 change is kept in a permanent history: what changed, when, who changed it, and the reason they gave.
 WooCommerce prices and coupons are recorded in the same history.
 
@@ -45,8 +45,8 @@ accident. The user guide says how to remove them on purpose.
 
 | Shortcode | Shows |
 |---|---|
-| `[reusable_value name="prep-hours"]` | The value. Email and web link values can be shown as a link with `link="yes"` and an optional `text="..."`. |
-| `[reusable_value name="prep-hours" range_below="2"]` | A whole number as a range that ends at it, such as `8–10`. |
+| `[reusable_value name="processing-days"]` | The value. Email and web link values can be shown as a link with `link="yes"` and an optional `text="..."`. |
+| `[reusable_value name="processing-days" range_below="2"]` | A whole number as a range that ends at it, such as `3–5`. |
 | `[reusable_product_price id="123"]` | A WooCommerce product's price. Add `show="regular"` or `show="sale"` for those prices. |
 | `[reusable_coupon_discount id="456"]` | A WooCommerce coupon's discount, such as `20%` or `$20`. |
 
@@ -66,21 +66,21 @@ add_action(
 			return;
 		}
 		reusable_values_register(
-			'discount-percent',
+			'order-limit',
 			array(
 				'type'        => 'whole-number',
 				'default'     => 10,
-				'min'         => 0,
+				'min'         => 1,
 				'max'         => 100,
-				'label'       => 'Discount (%)',
-				'description' => 'Changes what customers are charged at checkout.',
+				'label'       => 'Order limit',
+				'description' => 'The most of one item that an order may have.',
 			)
 		);
 	}
 );
 
-$percent = function_exists( 'reusable_values_get' )
-	? reusable_values_get( 'discount-percent' )
+$limit = function_exists( 'reusable_values_get' )
+	? reusable_values_get( 'order-limit' )
 	: 10;
 ```
 
@@ -144,25 +144,42 @@ docker compose run --rm -T php composer check
 node --test tests/js/validation.test.js tests/js/admin.test.js tests/js/catch-up.test.js
 ```
 
-`vendor` is a Docker volume, so it is empty on a clean clone: run `composer install` first, here and before any
-integration run.
+`vendor` is a Docker volume, so it is empty on a clean clone: run `composer install` first.
 
 Install the commit hooks once with `pre-commit install`.
 
 `composer check` runs the coding standard (phpcs), static analysis (phpstan) and the unit and fitness tests.
-The integration tests run on a throwaway WordPress site with WooCommerce:
+
+### A site to try things on
+
+This makes a throwaway WordPress site with WooCommerce at `http://localhost:8095/wp-admin` (user `admin`,
+password `password`), which runs the plugin from your working copy:
 
 ```bash
 docker compose up -d --wait wordpress
 docker compose run --rm -T cli sh /app/docker/setup.sh
-docker compose run --rm -T cli php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist
-docker compose run --rm -T cli sh /app/docker/run-without-woocommerce.sh
 ```
 
-The last command runs the same suite with WooCommerce deactivated. `docker compose down -v` removes the
-site. Commits run the checks through pre-commit hooks, and the integration suite runs before a push.
+What you add there stays until you remove the site with `docker compose down -v`. The tests never touch it.
 
-The browser tests drive the same site at `http://localhost:8095` with Playwright and Chromium. They run
+### The integration and browser tests
+
+These tests empty the site they run on, so they have their own, at `http://localhost:8096`. The settings in
+`docker/test.env` select it. It has its own `vendor` volume too, so it needs its own `composer install`:
+
+```bash
+docker compose --env-file docker/test.env run --rm -T php composer install --no-interaction --no-progress
+docker compose --env-file docker/test.env up -d --wait wordpress
+docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/setup.sh
+docker compose --env-file docker/test.env run --rm -T cli php /app/vendor/bin/phpunit -c /app/phpunit.integration.xml.dist
+docker compose --env-file docker/test.env run --rm -T cli sh /app/docker/run-without-woocommerce.sh
+```
+
+The last command runs the same suite with WooCommerce deactivated. Without `--env-file docker/test.env`, the
+tests refuse to run. Commits run the checks through pre-commit hooks, and the integration suite runs before
+a push, so set the test site up before your first push.
+
+The browser tests drive the test site with Playwright and Chromium. They run
 on the host, one at a time, because they share the site. Set the site up first, close any browser page
 that is open on it, and then:
 

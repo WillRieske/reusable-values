@@ -133,11 +133,11 @@ node --test tests/js/validation.test.js            # Task 12 adds tests/js/catch
 
 Unit and fitness tests share no state. The `integration` suite runs serially, because every test shares one database.
 
-- [x] **Step 1: Copy the shared configuration.** Copy `.gitlint` and the pre-commit base, gitlint, markdownlint and gitleaks hooks from the reference project (read-only; copy nothing that names that site). `.gitattributes` is `* text=auto eol=lf`. `.gitignore` lists `vendor/`, `node_modules/`, `test-results/`, `playwright-report/`. `.markdownlint-cli2.jsonc` uses the reference project's config plus `"MD024": {"siblings_only": true}`, ignoring `vendor/**`, `node_modules/**`, `reviews/**`, `.claude/**`. `.claude/gate.json` is `{"lint": [["pre-commit", "run", "--all-files"]]}`.
+- [x] **Step 1: Copy the shared configuration.** Copy `.gitlint` and the pre-commit base, gitlint, markdownlint and gitleaks hooks from the standard development configuration. `.gitattributes` is `* text=auto eol=lf`. `.gitignore` lists `vendor/`, `node_modules/`, `test-results/`, `playwright-report/`. `.markdownlint-cli2.jsonc` uses the standard configuration plus `"MD024": {"siblings_only": true}`, ignoring `vendor/**`, `node_modules/**`, `reviews/**`, `.claude/**`. `.claude/gate.json` is `{"lint": [["pre-commit", "run", "--all-files"]]}`.
 
   Local hooks in `.pre-commit-config.yaml`: `php` (`docker compose run --rm -T php composer check`, types php/json/xml/yaml), `js` (`node --test tests/js/validation.test.js`, files `^(tests/(js|examples)|reusable-values/assets)/`), and, with `stages: [pre-push]`, `integration`. The `integration` hook runs both integration commands above: the full run, then `run-without-woocommerce.sh`. All use `language: system` and `pass_filenames: false`. Set `default_install_hook_types: [pre-commit, commit-msg, pre-push]`.
 
-- [x] **Step 2: Write the containers.** `docker/tools/Dockerfile` is the reference project's, with two changes. It starts `FROM php:8.2.30-cli-alpine` (the newest 8.2 patch release; check the tag exists), so checks run on the oldest supported PHP. It keeps `COPY --from=composer:2.10.3 /usr/bin/composer /usr/bin/composer`. It also installs `pcov` (`pecl install pcov`, then `docker-php-ext-enable pcov`) for Infection. `compose.yaml`:
+- [x] **Step 2: Write the containers.** `docker/tools/Dockerfile` is the standard one, with two changes. It starts `FROM php:8.2.30-cli-alpine` (the newest 8.2 patch release; check the tag exists), so checks run on the oldest supported PHP. It keeps `COPY --from=composer:2.10.3 /usr/bin/composer /usr/bin/composer`. It also installs `pcov` (`pecl install pcov`, then `docker-php-ext-enable pcov`) for Infection. `compose.yaml`:
 
 ```yaml
 # A throwaway site for development and tests. It holds no real data: remove it with
@@ -216,7 +216,7 @@ volumes: {wp: {}, vendor: {}}
 
 - [x] **Step 7: Write the skeleton.** `reusable-values.php` has the full header (`Plugin Name: Reusable Values`, `Description: Text and numbers used in more than one place. Change them once and they change everywhere, with a permanent history.`, `Version: 0.1.0`, `Requires at least: 6.8`, `Requires PHP: 8.2`, `License: GPL-2.0-or-later`, `Text Domain: reusable-values`), the constants, a PSR-4 `spl_autoload_register` for `ReusableValues\`, and `Plugin::boot( __FILE__ )`. The plugin ships without Composer's autoloader.
 
-- [x] **Step 8: Write CI.** Jobs, with action SHAs copied from the reference project's `ci.yml`. Every job that needs `vendor` runs `docker compose run --rm -T php composer install --no-interaction --no-progress` first.
+- [x] **Step 8: Write CI.** Jobs, with action SHAs copied from the standard configuration. Every job that needs `vendor` runs `docker compose run --rm -T php composer install --no-interaction --no-progress` first.
   - `php`: build the tools image, install, `composer check`.
   - `js`: `node --test tests/js/validation.test.js` with the Node that `ubuntu-latest` ships and no `setup-node`. Skip-free.
   - `lint`: pre-commit with `SKIP: php,js,gitleaks`, and gitlint on new commits.
@@ -224,7 +224,7 @@ volumes: {wp: {}, vendor: {}}
   - `oldest`: sets `WORDPRESS_IMAGE=wordpress:6.8-php8.2-apache` and `WPCLI_IMAGE` to the php8.2 variant of the CLI image. It runs `composer install`, then `setup.sh` with `WITH_WOOCOMMERCE=0`, then phpunit with `--exclude-group woocommerce`. It checks the "Requires at least: 6.8" promise.
   - `tag`: runs on `push` of tags `v*` only. It fails if the tag without its `v` differs from the `Version:` line in the plugin header.
   - `browser`: added in Task 15.
-  - `secrets`: full-history gitleaks with the fail-closed checks from another project's `ci.yml`.
+  - `secrets`: full-history gitleaks with the fail-closed checks from the standard configuration.
 
   `permissions: contents: read`.
 
@@ -356,7 +356,7 @@ final class Name { public static function isValid( string $name ): bool; } // /\
   - Web link: `https://example.org`, `http://example.org:8080/a?b=c#d`; invalid `example.org`, `ftp://example.org`, `javascript:alert(1)`, `https://`, `https://exa mple.org`, `https://example.org/"x`, `https://example.org/a[0]`, `https://example.org/a%0Ab`, `https://example.org/a;//b`.
   - Formatted text: `Hello <strong>you</strong>`; invalid spaces only, `<p>&nbsp;</p>` (blank), and one over the length. With `"limits": {}`: 10,000 characters valid and 10,001 invalid.
 
-  `names.json` is an array of `{ "name", "valid" }`. Include `a`, `prep-hours` and a 64-character name (valid); empty, `1a`, `Prep`, `a_b`, `a` followed by a real line break (write it as the JSON escape for a line feed), and a 65-character name (invalid).
+  `names.json` is an array of `{ "name", "valid" }`. Include `a`, `processing-days` and a 64-character name (valid); empty, `1a`, `Prep`, `a_b`, `a` followed by a real line break (write it as the JSON escape for a line feed), and a 65-character name (invalid).
 
 - [x] **Step 2: Write the failing PHP and JavaScript tests.** Each reads the examples files and checks every row (`#[DataProvider]` in PHP, a loop of `test()` calls in JavaScript), asserting the validity, the stored text and the error code. `NameTest` and `validation.test.js` both read `names.json`. PHP uses a cleaner double that returns its input and removes nothing. PHP tests also cover:
 
@@ -460,7 +460,7 @@ enum Route: string { case Admin='admin'; case Rest='rest'; case Cli='cli'; case 
 - [x] **Step 1: Write the failing tests.** Cases:
 
   - `find()`: double, single and no quotes; extra spaces; attributes in any order and letter case; `[reusable_value/]`; `[reusable_values name="x"]` and `[reusable_value_x]` don't match; `[[reusable_value name="x"]]` is escaped and doesn't match; two in one line; a shortcode with no `name` is returned without that attribute.
-  - `names()`: `prep-hours` and `prep-hours-online` are told apart; `name=&quot;x&quot;`, `name=&#34;x&#34;`, `name=&#x22;x&#x22;`, `name=&#8221;x&#8221;`, curly double quotes, `name=&#39;x&#39;`, `name=&apos;x&apos;` and curly single quotes are read as `x`. So is a name wrapped in the six characters backslash, u, 0, 0, 2, 2 (stored content can hold them); build that test string as `'\\' . 'u0022'`, never by typing the escape.
+  - `names()`: `processing-days` and `processing-days-online` are told apart; `name=&quot;x&quot;`, `name=&#34;x&#34;`, `name=&#x22;x&#x22;`, `name=&#8221;x&#8221;`, curly double quotes, `name=&#39;x&#39;`, `name=&apos;x&apos;` and curly single quotes are read as `x`. So is a name wrapped in the six characters backslash, u, 0, 0, 2, 2 (stored content can hold them); build that test string as `'\\' . 'u0022'`, never by typing the escape.
   - `loopThrough()`: itself; a chain of three; a diamond (no loop); a loop elsewhere that doesn't pass through `$start` gives null; names that don't exist are ignored; property test: on 300 seeded random graphs of up to 12 names it agrees with a simple reachability check, and always ends.
   - `from()`: `(10, null, '2')` gives `[8, 10]`; `'0'`, `'-1'`, `'2.5'`, `'two'`, `''` give null; `(2, null, '2')` gives null (lower end 0); `(10, 9, '2')` gives null; property test: every result has `1 <= low < high`.
   - `changed()`: returned in write order for the five value fields; for other keys, the keys of the new array first, then keys only in the old array, in old order (a deleted WooCommerce item); null against missing is no change; null against `''` is a change; `limits` compared with `Limits::sameMeaning()`.
@@ -956,7 +956,7 @@ final class Access {
 
   - Registry:
     - Registering outside `reusable_values_init` fails with `_doing_it_wrong` (expect it with a `doing_it_wrong_run` listener).
-    - So do each of these inside the hook: an unknown type, invalid limits, a default that breaks its limits, a missing label, a missing description, a name where `Name::isValid()` is false (`Prep Hours`), a label of 201 characters and a description of 1,001 characters. Each returns false and calls `_doing_it_wrong`.
+    - So do each of these inside the hook: an unknown type, invalid limits, a default that breaks its limits, a missing label, a missing description, a name where `Name::isValid()` is false (`Processing Days`), a label of 201 characters and a description of 1,001 characters. Each returns false and calls `_doing_it_wrong`.
     - The same settings twice succeed quietly. Different settings twice fail and keep the first.
     - A label given with `__()` is the site language's even when the person's language differs. Add `add_filter( 'gettext', fn( $t ) => $t . '@' . determine_locale() )`. Set the user meta `locale` to `de_DE` on the current user, register in `reusable_values_init` and assert that the stored label ends with `@en_US`. (`switch_to_locale()` returns false for a language that isn't installed, and `en_US` is always allowed, so the filter is the only way to see the locale.)
   - Reader:
@@ -1352,7 +1352,7 @@ private function begin( int $id, ?string $oldStatus = null ): void {
 - Consumes: `ShortcodeText::names()` and `ShortcodeText::TAG`, `ValueStore::all()`, `Db::rows()`, and a `\wpdb` used only for `->posts` and `->esc_like()`.
 - Produces: `UsageSearch::find( string $name ): array` of `UsageHit` (readonly `string $kind` — `content`, `widget` or `value`; `string $title`; `string $detail`, such as the post type and status; `?string $url`).
 
-- [x] **Step 1: Write the failing tests.** Found in: a published, draft, pending, private and scheduled page; an excerpt; a product; a synced pattern; a template part; a block-editor paragraph where the quotes are encoded as `\u0022`; a text widget; a block widget; another formatted value. Not found: `prep-hours` when only `prep-hours-online` is used; an escaped `[[reusable_value …]]`; trashed posts; revisions. A value inside itself through another is listed once. Titles are returned as plain text. A custom HTML widget that holds the shortcode isn't listed, because it never shows a value. Also:
+- [x] **Step 1: Write the failing tests.** Found in: a published, draft, pending, private and scheduled page; an excerpt; a product; a synced pattern; a template part; a block-editor paragraph where the quotes are encoded as `\u0022`; a text widget; a block widget; another formatted value. Not found: `processing-days` when only `processing-days-online` is used; an escaped `[[reusable_value …]]`; trashed posts; revisions. A value inside itself through another is listed once. Titles are returned as plain text. A custom HTML widget that holds the shortcode isn't listed, because it never shows a value. Also:
   - 201 matching posts: both batches are read, so the `ID > %d` loop reaches the 201st.
   - A formatted value that includes itself (damaged data) isn't listed for itself.
   - A short-text value that holds the literal text `[reusable_value name="x"]` isn't listed as using `x`, because it shows inert text.
@@ -1616,9 +1616,9 @@ private function begin( int $id, ?string $oldStatus = null ): void {
   "format_version": 1,
   "created_at": "2026-12-24T12:00:00Z",
   "plugin_version": "0.1.0",
-  "values": [ { "name": "prep-hours", "type": "whole-number", "value": "10", "limits": {"min": 0}, "label": "…", "description": "…" } ],
+  "values": [ { "name": "processing-days", "type": "whole-number", "value": "10", "limits": {"min": 0}, "label": "…", "description": "…" } ],
   "woocommerce": [ { "source": "coupon", "item": "456", "fields": { "amount": "20" } } ],
-  "history": [ { "id": 1, "source": "value", "item": "prep-hours", "field": "value", "old": null, "new": "10", "change_type": "Create", "user_id": 1, "user_name": "…", "created_at": "…Z", "reason": "", "route": "admin", "restore_id": null, "restore_file": null } ]
+  "history": [ { "id": 1, "source": "value", "item": "processing-days", "field": "value", "old": null, "new": "10", "change_type": "Create", "user_id": 1, "user_name": "…", "created_at": "…Z", "reason": "", "route": "admin", "restore_id": null, "restore_file": null } ]
 }
 ```
 
@@ -1794,6 +1794,7 @@ The review of the finished branch found no critical fault. Its fixes changed the
 - **Deleting (Task 10):** a failed read of the values makes the usage search fail, so the delete is refused.
 - **Recorder (Task 8):** no hook can stop a WooCommerce save, and one item that fails does not stop the others.
 - **Form (Task 11):** a red asterisk marks each required field, and the text beside the save button names the fields that are still empty and the ones to correct. This came from the first use of the page, not from the review.
+- **Test site (Tasks 1 and 15):** the integration and browser tests have their own site on port 8096, selected by `docker/test.env`, and refuse to run on the site at port 8095, which is for trying things on. Commands above that run tests need `--env-file docker/test.env`.
 - **Tooling (Tasks 1 and 15):** CI pins Node and waits for the site. The token scan reads PHP tokens.
 
 ## Resume State
