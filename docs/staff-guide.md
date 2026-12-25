@@ -253,6 +253,13 @@ To remove them on purpose, first download a backup and a database backup. This c
    wp option list --search="reusable_values_*" --field=option_name | xargs -r -n1 wp option delete
    ```
 
+4. Remove the permission the plugin gave to the administrator role. If you gave it to other roles, remove it
+   from those too.
+
+   ```bash
+   wp cap remove administrator manage_reusable_values
+   ```
+
 ## What the history cannot see
 
 Another plugin's code, or anyone with database access, can change the plugin's tables directly. That
