@@ -16,12 +16,12 @@ add_action(
 	'reusable_values_init',
 	static function (): void {
 		reusable_values_register(
-			'prep-hours',
+			'processing-days',
 			array(
 				'type'        => 'whole-number',
 				'default'     => 10,
-				'label'       => 'Prep hours',
-				'description' => 'How long the work takes.',
+				'label'       => 'Processing days',
+				'description' => 'How long an order takes.',
 			)
 		);
 	}
@@ -30,13 +30,13 @@ add_action(
 
 $reusable_values_store    = \ReusableValues\Plugin::store();
 $reusable_values_actor    = new \ReusableValues\Store\Actor( 1, 'Script', \ReusableValues\Core\Route::Cli );
-$reusable_values_register = \ReusableValues\Plugin::registry()->get( 'prep-hours' );
+$reusable_values_register = \ReusableValues\Plugin::registry()->get( 'processing-days' );
 if ( null !== $reusable_values_register ) {
 	$reusable_values_created = $reusable_values_store->register( $reusable_values_register, $reusable_values_actor );
 }
 if ( isset( $reusable_values_created ) && null !== $reusable_values_register && null !== $reusable_values_created->current ) {
 	$reusable_values_store->update(
-		new \ReusableValues\Store\Draft( 'prep-hours', \ReusableValues\Core\Type::WholeNumber, '20', $reusable_values_register->limits, 'Prep hours', 'How long the work takes.' ),
+		new \ReusableValues\Store\Draft( 'processing-days', \ReusableValues\Core\Type::WholeNumber, '20', $reusable_values_register->limits, 'Processing days', 'How long an order takes.' ),
 		$reusable_values_created->current->version,
 		$reusable_values_actor
 	);
@@ -45,6 +45,6 @@ if ( isset( $reusable_values_created ) && null !== $reusable_values_register && 
 add_action(
 	'reusable_values_changed',
 	static function (): void {
-		fwrite( STDOUT, 'seen ' . wp_json_encode( reusable_values_get( 'prep-hours' ) ) . "\n" );
+		fwrite( STDOUT, 'seen ' . wp_json_encode( reusable_values_get( 'processing-days' ) ) . "\n" );
 	}
 );

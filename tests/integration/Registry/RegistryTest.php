@@ -82,18 +82,18 @@ final class RegistryTest extends IntegrationTestCase {
 		$args = $this->settings( array( 'default' => 15 ) );
 
 		// Act.
-		$result = $this->registerInInit( $this->registry, 'prep-hours', $args );
+		$result = $this->registerInInit( $this->registry, 'processing-days', $args );
 
 		// Assert.
-		$registration = $this->registry->get( 'prep-hours' );
+		$registration = $this->registry->get( 'processing-days' );
 		$this->assertTrue( $result );
 		$this->assertSame( array(), $this->wrong );
 		$this->assertNotNull( $registration );
 		$this->assertSame( Type::WholeNumber, $registration->type );
 		$this->assertSame( '15', $registration->default );
 		$this->assertSame( '{"min":0,"max":100}', $registration->limits->toJson() );
-		$this->assertSame( 'Prep hours', $registration->label );
-		$this->assertSame( array( 'prep-hours' ), array_keys( $this->registry->all() ) );
+		$this->assertSame( 'Processing days', $registration->label );
+		$this->assertSame( array( 'processing-days' ), array_keys( $this->registry->all() ) );
 	}
 
 	/**
@@ -128,7 +128,7 @@ final class RegistryTest extends IntegrationTestCase {
 		$args = $this->settings();
 
 		// Act.
-		$result = $this->registry->register( 'prep-hours', $args );
+		$result = $this->registry->register( 'processing-days', $args );
 
 		// Assert.
 		$this->assertFalse( $result );
@@ -168,14 +168,14 @@ final class RegistryTest extends IntegrationTestCase {
 			'default'     => 10,
 			'min'         => 0,
 			'max'         => 100,
-			'label'       => 'Prep hours',
-			'description' => 'How long the work takes.',
+			'label'       => 'Processing days',
+			'description' => 'How long an order takes.',
 		);
 		return array(
-			'an unknown type'                   => array( 'prep-hours', array_merge( $base, array( 'type' => 'decimal' ) ) ),
-			'a missing type'                    => array( 'prep-hours', array_diff_key( $base, array( 'type' => 1 ) ) ),
+			'an unknown type'                   => array( 'processing-days', array_merge( $base, array( 'type' => 'decimal' ) ) ),
+			'a missing type'                    => array( 'processing-days', array_diff_key( $base, array( 'type' => 1 ) ) ),
 			'limits in the wrong order'         => array(
-				'prep-hours',
+				'processing-days',
 				array_merge(
 					$base,
 					array(
@@ -184,17 +184,17 @@ final class RegistryTest extends IntegrationTestCase {
 					)
 				),
 			),
-			'a limit the type does not have'    => array( 'prep-hours', array_merge( $base, array( 'max_length' => 5 ) ) ),
-			'a default that breaks its limits'  => array( 'prep-hours', array_merge( $base, array( 'default' => 101 ) ) ),
-			'a default of the wrong kind'       => array( 'prep-hours', array_merge( $base, array( 'default' => 'ten' ) ) ),
-			'a missing default'                 => array( 'prep-hours', array_diff_key( $base, array( 'default' => 1 ) ) ),
-			'a missing label'                   => array( 'prep-hours', array_diff_key( $base, array( 'label' => 1 ) ) ),
-			'a blank label'                     => array( 'prep-hours', array_merge( $base, array( 'label' => '  ' ) ) ),
-			'a missing description'             => array( 'prep-hours', array_diff_key( $base, array( 'description' => 1 ) ) ),
-			'a name that is not valid'          => array( 'Prep Hours', $base ),
-			'a label of 201 characters'         => array( 'prep-hours', array_merge( $base, array( 'label' => str_repeat( 'a', 201 ) ) ) ),
-			'a description of 1,001 characters' => array( 'prep-hours', array_merge( $base, array( 'description' => str_repeat( 'a', 1001 ) ) ) ),
-			'a setting nobody knows'            => array( 'prep-hours', array_merge( $base, array( 'maximum' => 5 ) ) ),
+			'a limit the type does not have'    => array( 'processing-days', array_merge( $base, array( 'max_length' => 5 ) ) ),
+			'a default that breaks its limits'  => array( 'processing-days', array_merge( $base, array( 'default' => 101 ) ) ),
+			'a default of the wrong kind'       => array( 'processing-days', array_merge( $base, array( 'default' => 'ten' ) ) ),
+			'a missing default'                 => array( 'processing-days', array_diff_key( $base, array( 'default' => 1 ) ) ),
+			'a missing label'                   => array( 'processing-days', array_diff_key( $base, array( 'label' => 1 ) ) ),
+			'a blank label'                     => array( 'processing-days', array_merge( $base, array( 'label' => '  ' ) ) ),
+			'a missing description'             => array( 'processing-days', array_diff_key( $base, array( 'description' => 1 ) ) ),
+			'a name that is not valid'          => array( 'Processing Days', $base ),
+			'a label of 201 characters'         => array( 'processing-days', array_merge( $base, array( 'label' => str_repeat( 'a', 201 ) ) ) ),
+			'a description of 1,001 characters' => array( 'processing-days', array_merge( $base, array( 'description' => str_repeat( 'a', 1001 ) ) ) ),
+			'a setting nobody knows'            => array( 'processing-days', array_merge( $base, array( 'maximum' => 5 ) ) ),
 		);
 	}
 
@@ -205,10 +205,10 @@ final class RegistryTest extends IntegrationTestCase {
 	 */
 	public function test_the_same_settings_twice_succeed_quietly(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
-		$again = $this->registerInInit( $this->registry, 'prep-hours', $this->settings( array( 'label' => '  Prep hours ' ) ) );
+		$again = $this->registerInInit( $this->registry, 'processing-days', $this->settings( array( 'label' => '  Processing days ' ) ) );
 
 		// Assert.
 		$this->assertTrue( $again );
@@ -222,15 +222,15 @@ final class RegistryTest extends IntegrationTestCase {
 	 */
 	public function test_different_settings_twice_fail_and_keep_the_first(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
-		$again = $this->registerInInit( $this->registry, 'prep-hours', $this->settings( array( 'default' => 11 ) ) );
+		$again = $this->registerInInit( $this->registry, 'processing-days', $this->settings( array( 'default' => 11 ) ) );
 
 		// Assert.
 		$this->assertFalse( $again );
 		$this->assertSame( array( 'reusable_values_register' ), $this->wrong );
-		$this->assertSame( '10', $this->registry->get( 'prep-hours' )?->default );
+		$this->assertSame( '10', $this->registry->get( 'processing-days' )?->default );
 	}
 
 	/**
@@ -255,13 +255,13 @@ final class RegistryTest extends IntegrationTestCase {
 			'reusable_values_init',
 			static function () use ( $registry ): void {
 				$registry->register(
-					'prep-hours',
+					'processing-days',
 					array(
 						'type'        => 'whole-number',
 						'default'     => 10,
 						// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText, WordPress.WP.I18n.NonSingularStringLiteralDomain -- The test only needs a text that goes through the translation filter.
-						'label'       => __( 'Prep hours', 'reusable-values' ),
-						'description' => 'How long the work takes.',
+						'label'       => __( 'Processing days', 'reusable-values' ),
+						'description' => 'How long an order takes.',
 					)
 				);
 			}
@@ -277,7 +277,7 @@ final class RegistryTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertSame( 'de_DE', $persons_language );
-		$this->assertSame( 'Prep hours@en_US', $registry->get( 'prep-hours' )?->label );
+		$this->assertSame( 'Processing days@en_US', $registry->get( 'processing-days' )?->label );
 	}
 
 	// endregion register
@@ -291,11 +291,11 @@ final class RegistryTest extends IntegrationTestCase {
 	 */
 	public function test_open_tells_the_store_which_values_are_required(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
-		$created = $this->store->create( new Draft( 'prep-hours', Type::WholeNumber, '10', Limits::fromArray( Type::WholeNumber, array() ), 'Prep hours', 'How long.' ), new Actor( 1, 'Pat', Route::Admin ) );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
+		$created = $this->store->create( new Draft( 'processing-days', Type::WholeNumber, '10', Limits::fromArray( Type::WholeNumber, array() ), 'Processing days', 'How long.' ), new Actor( 1, 'Pat', Route::Admin ) );
 
 		// Act.
-		$outcome = $this->store->delete( 'prep-hours', (int) $created->current?->version, static fn(): array => array(), new Actor( 1, 'Pat', Route::Admin ) );
+		$outcome = $this->store->delete( 'processing-days', (int) $created->current?->version, static fn(): array => array(), new Actor( 1, 'Pat', Route::Admin ) );
 
 		// Assert.
 		$this->assertSame( array( 'form' => 'required' ), $outcome->errors );
@@ -308,7 +308,7 @@ final class RegistryTest extends IntegrationTestCase {
 	 */
 	public function test_open_closes_registering_when_it_is_done(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
 		$late = $this->registry->register( 'other-value', $this->settings() );
@@ -329,14 +329,14 @@ final class RegistryTest extends IntegrationTestCase {
 	 */
 	public function test_clear_drops_every_registration(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
 		$this->registry->clear();
 
 		// Assert.
 		$this->assertSame( array(), $this->registry->all() );
-		$this->assertNull( $this->registry->get( 'prep-hours' ) );
+		$this->assertNull( $this->registry->get( 'processing-days' ) );
 	}
 
 	// endregion clear
@@ -354,7 +354,7 @@ final class RegistryTest extends IntegrationTestCase {
 		add_action(
 			'reusable_values_init',
 			function () use ( &$result ): void {
-				$result = reusable_values_register( 'prep-hours', $this->settings() );
+				$result = reusable_values_register( 'processing-days', $this->settings() );
 			}
 		);
 
@@ -363,7 +363,7 @@ final class RegistryTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertTrue( $result );
-		$this->assertNotNull( Plugin::registry()->get( 'prep-hours' ) );
+		$this->assertNotNull( Plugin::registry()->get( 'processing-days' ) );
 	}
 
 	// endregion reusable_values_register

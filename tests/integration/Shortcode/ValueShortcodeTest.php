@@ -283,12 +283,12 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	 */
 	public function test_range_below_shows_a_range_that_ends_at_the_value(): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '10' );
+		$this->save( 'processing-days', Type::WholeNumber, '10' );
 
 		// Act.
-		$visitor = do_shortcode( '[reusable_value name="prep-hours" range_below="2"]' );
+		$visitor = do_shortcode( '[reusable_value name="processing-days" range_below="2"]' );
 		$this->asManager();
-		$manager = do_shortcode( '[reusable_value name="prep-hours" range_below="2"]' );
+		$manager = do_shortcode( '[reusable_value name="processing-days" range_below="2"]' );
 
 		// Assert.
 		$this->assertSame( '8–10', $visitor );
@@ -305,12 +305,12 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	#[DataProvider( 'failingRangeBelow' )]
 	public function test_a_range_below_that_fails_shows_the_plain_value_and_warns_a_manager( string $atts ): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '10', array( 'min' => 9 ) );
+		$this->save( 'processing-days', Type::WholeNumber, '10', array( 'min' => 9 ) );
 
 		// Act.
-		$visitor = do_shortcode( '[reusable_value name="prep-hours" ' . $atts . ']' );
+		$visitor = do_shortcode( '[reusable_value name="processing-days" ' . $atts . ']' );
 		$this->asManager();
-		$manager = do_shortcode( '[reusable_value name="prep-hours" ' . $atts . ']' );
+		$manager = do_shortcode( '[reusable_value name="processing-days" ' . $atts . ']' );
 
 		// Assert.
 		$this->assertSame( '10', $visitor );
@@ -343,11 +343,11 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	 */
 	public function test_an_absent_range_below_gives_no_warning(): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '10' );
+		$this->save( 'processing-days', Type::WholeNumber, '10' );
 		$this->asManager();
 
 		// Act.
-		$html = do_shortcode( '[reusable_value name="prep-hours"]' );
+		$html = do_shortcode( '[reusable_value name="processing-days"]' );
 
 		// Assert.
 		$this->assertSame( '10', $html );
@@ -440,14 +440,14 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	 */
 	public function test_formatted_text_shows_included_values_with_their_attributes(): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '10' );
-		$this->save( 'a-page', Type::FormattedText, 'We need [reusable_value name="prep-hours" range_below="2"] hours, or [reusable_value name="prep-hours"].' );
+		$this->save( 'processing-days', Type::WholeNumber, '10' );
+		$this->save( 'a-page', Type::FormattedText, 'We need [reusable_value name="processing-days" range_below="2"] days, or [reusable_value name="processing-days"].' );
 
 		// Act.
 		$html = do_shortcode( '[reusable_value name="a-page"]' );
 
 		// Assert.
-		$this->assertSame( 'We need 8–10 hours, or 10.', $html );
+		$this->assertSame( 'We need 8–10 days, or 10.', $html );
 	}
 
 	/**
@@ -613,14 +613,14 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	 */
 	private function assertShortcodeRunsInFilter( string $filter ): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '10' );
+		$this->save( 'processing-days', Type::WholeNumber, '10' );
 
 		// Act.
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- The test runs WordPress's own filters.
-		$html = apply_filters( $filter, 'We need [reusable_value name="prep-hours" range_below="2"] hours.' );
+		$html = apply_filters( $filter, 'We need [reusable_value name="processing-days" range_below="2"] days.' );
 
 		// Assert.
-		$this->assertStringContainsString( 'We need 8–10 hours.', (string) $html );
+		$this->assertStringContainsString( 'We need 8–10 days.', (string) $html );
 		$this->assertStringNotContainsString( 'reusable_value', (string) $html );
 	}
 
@@ -647,7 +647,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	 */
 	public function test_probe_a_legacy_text_widget_shows_the_value(): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '10' );
+		$this->save( 'processing-days', Type::WholeNumber, '10' );
 		$args = array(
 			'before_widget' => '',
 			'after_widget'  => '',
@@ -661,7 +661,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 			'WP_Widget_Text',
 			array(
 				'title'  => '',
-				'text'   => 'We need [reusable_value name="prep-hours"] hours.',
+				'text'   => 'We need [reusable_value name="processing-days"] days.',
 				'filter' => false,
 			),
 			$args
@@ -669,7 +669,7 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 		$html = (string) ob_get_clean();
 
 		// Assert.
-		$this->assertStringContainsString( 'We need 10 hours.', $html );
+		$this->assertStringContainsString( 'We need 10 days.', $html );
 	}
 
 	// endregion where it works

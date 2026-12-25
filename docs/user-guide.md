@@ -6,7 +6,7 @@ section below has the same title as a section of the page's **Help** tab.
 ## What this page does
 
 Reusable Values keeps text and numbers that you use in more than one place, such as a phone number, a
-number of hours or a price. You change a value here once, and every page that shows it changes too.
+delivery time or a price. You change a value here once, and every page that shows it changes too.
 
 The page lists every value with its label, its current value, its type, when it was last changed and
 by whom, and a button that copies its shortcode. You can search by label, name or value. A value tagged
@@ -43,7 +43,7 @@ meaning.
 | Type | Accepts | Limits |
 |---|---|---|
 | Whole number | An optional minus sign and digits. No decimals, separators or words. | Minimum, maximum |
-| Number range | Two whole numbers, the first no higher than the second. Shown as `8–10`, or as `10` when both are the same. | Minimum, maximum |
+| Number range | Two whole numbers, the first no higher than the second. Shown as `3–5`, or as `5` when both are the same. | Minimum, maximum |
 | Short text | One line of plain text. | Maximum length (default 200) |
 | Formatted text | Paragraphs, line breaks, bold, italic, links, lists, and other reusable values. | Maximum length (default 10,000) |
 | Email | One valid email address. | None |
@@ -63,10 +63,10 @@ again to accept it.
 
 Choose **Copy shortcode** next to the value, then paste the shortcode into the page.
 
-- `[reusable_value name="prep-hours"]` shows a value. Email and web link values show as plain text, or
+- `[reusable_value name="processing-days"]` shows a value. Email and web link values show as plain text, or
   as a link with `link="yes"` and an optional `text="..."`.
-- `[reusable_value name="prep-hours" range_below="2"]` shows a whole number as a range that ends at it.
-  With `prep-hours` at 10 it shows `8–10`. When the value changes, the range moves with it.
+- `[reusable_value name="processing-days" range_below="2"]` shows a whole number as a range that ends at it.
+  With `processing-days` at 5 it shows `3–5`. When the value changes, the range moves with it.
   `range_below` takes a whole number of 1 or more. If it isn't one, if the value isn't a whole number,
   or if the lower end would be below 1 or below the value's minimum, the plain value is shown, and
   people who can manage values see a short warning.

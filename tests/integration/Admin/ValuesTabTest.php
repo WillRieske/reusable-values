@@ -244,13 +244,13 @@ final class ValuesTabTest extends AdminTestCase {
 		$post = $this->form(
 			'add',
 			array(
-				'rv_name'        => 'prep-hours',
+				'rv_name'        => 'processing-days',
 				'rv_type'        => 'whole-number',
 				'rv_value'       => ' 10 ',
 				'rv_min'         => '0',
 				'rv_max'         => '100',
-				'rv_label'       => 'Prep hours',
-				'rv_description' => 'How long the work takes.',
+				'rv_label'       => 'Processing days',
+				'rv_description' => 'How long an order takes.',
 				'rv_reason'      => 'First setup.',
 			)
 		);
@@ -264,13 +264,13 @@ final class ValuesTabTest extends AdminTestCase {
 		}
 
 		// Assert.
-		$stored = Plugin::store()->find( 'prep-hours' );
+		$stored = Plugin::store()->find( 'processing-days' );
 		$this->assertNotNull( $stored );
 		$this->assertSame( '10', $stored->value );
 		$this->assertSame( '{"min":0,"max":100}', $stored->limits );
 		$this->assertStringContainsString( 'notice=added', $url );
 		$this->assertStringNotContainsString( 'Prep', $url, 'The address carries a key, never text.' );
-		$entries = $this->history->page( new HistoryQuery( array( 'value' ), 'prep-hours', array( ChangeType::Create ) ), 10 );
+		$entries = $this->history->page( new HistoryQuery( array( 'value' ), 'processing-days', array( ChangeType::Create ) ), 10 );
 		$this->assertNotSame( array(), $entries );
 		$this->assertSame( 'First setup.', $entries[0]->reason );
 		$this->assertSame( get_current_user_id(), $entries[0]->userId );
@@ -514,20 +514,20 @@ final class ValuesTabTest extends AdminTestCase {
 	 */
 	public function test_the_server_refuses_to_delete_a_required_value(): void {
 		// Arrange.
-		$this->requireValue( 'prep-hours' );
+		$this->requireValue( 'processing-days' );
 		$post = $this->form(
 			'delete',
 			array(
-				'rv_name'    => 'prep-hours',
-				'rv_version' => (string) $this->history->latestId( ItemKey::value( 'prep-hours' ) ),
+				'rv_name'    => 'processing-days',
+				'rv_version' => (string) $this->history->latestId( ItemKey::value( 'processing-days' ) ),
 			)
 		);
 
 		// Act.
-		$html = $this->open( array( 'edit' => 'prep-hours' ), $post );
+		$html = $this->open( array( 'edit' => 'processing-days' ), $post );
 
 		// Assert.
-		$this->assertNotNull( Plugin::store()->find( 'prep-hours' ) );
+		$this->assertNotNull( Plugin::store()->find( 'processing-days' ) );
 		$this->assertStringContainsString( Messages::text( 'required' ), (string) $this->textAt( $this->xpath( $html ), '//*[@id="rv-error-summary"]' ) );
 	}
 
@@ -636,11 +636,11 @@ final class ValuesTabTest extends AdminTestCase {
 			'add',
 			array_merge(
 				array(
-					'rv_name'        => 'prep-hours',
+					'rv_name'        => 'processing-days',
 					'rv_type'        => 'whole-number',
 					'rv_value'       => '10',
-					'rv_label'       => 'Prep hours',
-					'rv_description' => 'How long the work takes.',
+					'rv_label'       => 'Processing days',
+					'rv_description' => 'How long an order takes.',
 				),
 				$fields
 			)
@@ -650,7 +650,7 @@ final class ValuesTabTest extends AdminTestCase {
 		$path = $this->xpath( $this->open( array( 'add' => '1' ), $post ) );
 
 		// Assert.
-		$this->assertNull( Plugin::store()->find( 'prep-hours' ) );
+		$this->assertNull( Plugin::store()->find( 'processing-days' ) );
 		$this->assertStringContainsString( Messages::text( $code ), (string) $this->textAt( $path, '//*[@id="rv-limits-error"]' ) );
 		$this->assertStringContainsString( 'rv-limits-error', (string) $this->attributeAt( $path, '//*[@id="rv-min"]', 'aria-describedby' ) );
 	}
@@ -972,29 +972,29 @@ final class ValuesTabTest extends AdminTestCase {
 	 */
 	public function test_a_conflict_shows_each_differing_field(): void {
 		// Arrange.
-		$this->createValue( 'prep-hours', Type::WholeNumber, '10', 'Prep hours', array( 'max' => 100 ) );
-		$opened = (int) $this->history->latestId( ItemKey::value( 'prep-hours' ) );
+		$this->createValue( 'processing-days', Type::WholeNumber, '10', 'Processing days', array( 'max' => 100 ) );
+		$opened = (int) $this->history->latestId( ItemKey::value( 'processing-days' ) );
 		global $wpdb;
-		$wpdb->update( $wpdb->prefix . 'reusable_values', array( 'label' => 'Hours of prep' ), array( 'name' => 'prep-hours' ) );
+		$wpdb->update( $wpdb->prefix . 'reusable_values', array( 'label' => 'Days to process' ), array( 'name' => 'processing-days' ) );
 		Plugin::store()->forget();
 		$post = $this->form(
 			'edit',
 			array(
-				'rv_name'        => 'prep-hours',
+				'rv_name'        => 'processing-days',
 				'rv_type'        => 'whole-number',
 				'rv_version'     => (string) $opened,
 				'rv_value'       => '10',
 				'rv_max'         => '100',
-				'rv_label'       => 'Prep hours',
+				'rv_label'       => 'Processing days',
 				'rv_description' => 'A description.',
 			)
 		);
 
 		// Act.
-		$path = $this->xpath( $this->open( array( 'edit' => 'prep-hours' ), $post ) );
+		$path = $this->xpath( $this->open( array( 'edit' => 'processing-days' ), $post ) );
 
 		// Assert.
-		$this->assertStringContainsString( 'Hours of prep', (string) $this->textAt( $path, '//*[@data-stored-for="label"]' ) );
+		$this->assertStringContainsString( 'Days to process', (string) $this->textAt( $path, '//*[@data-stored-for="label"]' ) );
 		$this->assertSame( 0, $this->countAt( $path, '//*[@data-stored-for="value"]' ) );
 		$this->assertSame( 0, $this->countAt( $path, '//*[@data-stored-for="limits"]' ) );
 	}
@@ -1010,16 +1010,16 @@ final class ValuesTabTest extends AdminTestCase {
 	 */
 	public function test_a_required_value_shows_no_limits_inputs(): void {
 		// Arrange.
-		$this->requireValue( 'prep-hours' );
+		$this->requireValue( 'processing-days' );
 
 		// Act.
-		$html = $this->open( array( 'edit' => 'prep-hours' ) );
+		$html = $this->open( array( 'edit' => 'processing-days' ) );
 
 		// Assert.
 		$path = $this->xpath( $html );
 		$this->assertSame( 0, $this->countAt( $path, '//*[@id="rv-min" or @id="rv-max" or @id="rv-max-length"]' ) );
 		$this->assertSame( 0, $this->countAt( $path, '//*[@id="rv-label" or @id="rv-description"]' ) );
-		$this->assertStringContainsString( 'Prep hours', $html );
+		$this->assertStringContainsString( 'Processing days', $html );
 		$this->assertStringContainsString( 'Plugin code sets these', $html );
 		$this->assertSame( '1', $this->attributeAt( $path, '//form[@id="rv-form"]', 'data-required' ) );
 		$this->assertStringContainsString( 'Delete is disabled. Plugin code depends on this value.', $html );
@@ -1032,13 +1032,13 @@ final class ValuesTabTest extends AdminTestCase {
 	 */
 	public function test_posted_limits_of_a_required_value_are_ignored(): void {
 		// Arrange.
-		$this->requireValue( 'prep-hours' );
+		$this->requireValue( 'processing-days' );
 		$post = $this->form(
 			'edit',
 			array(
-				'rv_name'        => 'prep-hours',
+				'rv_name'        => 'processing-days',
 				'rv_type'        => 'whole-number',
-				'rv_version'     => (string) $this->history->latestId( ItemKey::value( 'prep-hours' ) ),
+				'rv_version'     => (string) $this->history->latestId( ItemKey::value( 'processing-days' ) ),
 				'rv_value'       => '50',
 				'rv_min'         => '60',
 				'rv_max'         => '70',
@@ -1049,18 +1049,18 @@ final class ValuesTabTest extends AdminTestCase {
 
 		// Act.
 		try {
-			$this->open( array( 'edit' => 'prep-hours' ), $post );
+			$this->open( array( 'edit' => 'processing-days' ), $post );
 			$this->fail( 'The request did not redirect.' );
 		} catch ( RedirectException ) {
 			$this->addToAssertionCount( 1 );
 		}
 
 		// Assert.
-		$stored = Plugin::store()->find( 'prep-hours' );
+		$stored = Plugin::store()->find( 'processing-days' );
 		$this->assertNotNull( $stored );
 		$this->assertSame( '50', $stored->value );
 		$this->assertSame( '{"min":0,"max":100}', $stored->limits );
-		$this->assertSame( 'Prep hours', $stored->label );
+		$this->assertSame( 'Processing days', $stored->label );
 	}
 
 	/**
@@ -1070,19 +1070,19 @@ final class ValuesTabTest extends AdminTestCase {
 	 */
 	public function test_a_required_value_is_judged_by_the_registered_limits(): void {
 		// Arrange.
-		$this->requireValue( 'prep-hours' );
+		$this->requireValue( 'processing-days' );
 		$post = $this->form(
 			'edit',
 			array(
-				'rv_name'    => 'prep-hours',
+				'rv_name'    => 'processing-days',
 				'rv_type'    => 'whole-number',
-				'rv_version' => (string) $this->history->latestId( ItemKey::value( 'prep-hours' ) ),
+				'rv_version' => (string) $this->history->latestId( ItemKey::value( 'processing-days' ) ),
 				'rv_value'   => '150',
 			)
 		);
 
 		// Act.
-		$path = $this->xpath( $this->open( array( 'edit' => 'prep-hours' ), $post ) );
+		$path = $this->xpath( $this->open( array( 'edit' => 'processing-days' ), $post ) );
 
 		// Assert.
 		$this->assertSame(
@@ -1095,7 +1095,7 @@ final class ValuesTabTest extends AdminTestCase {
 			),
 			$this->textAt( $path, '//*[@id="rv-value-error"]' )
 		);
-		$this->assertSame( '10', Plugin::store()->find( 'prep-hours' )?->value );
+		$this->assertSame( '10', Plugin::store()->find( 'processing-days' )?->value );
 	}
 
 	// endregion required values
@@ -1344,18 +1344,18 @@ final class ValuesTabTest extends AdminTestCase {
 	 */
 	public function test_the_edit_form_carries_the_version_and_the_help(): void {
 		// Arrange.
-		$this->createValue( 'prep-hours', Type::WholeNumber, '10', 'Prep hours', array(), 'How long the work takes.' );
+		$this->createValue( 'processing-days', Type::WholeNumber, '10', 'Processing days', array(), 'How long an order takes.' );
 
 		// Act.
-		$path = $this->xpath( $this->open( array( 'edit' => 'prep-hours' ) ) );
+		$path = $this->xpath( $this->open( array( 'edit' => 'processing-days' ) ) );
 
 		// Assert.
-		$this->assertSame( (string) $this->history->latestId( ItemKey::value( 'prep-hours' ) ), $this->attributeAt( $path, '//input[@name="rv_version"]', 'value' ) );
-		$this->assertSame( 'How long the work takes.', $this->textAt( $path, '//*[@id="rv-value-help"]' ) );
+		$this->assertSame( (string) $this->history->latestId( ItemKey::value( 'processing-days' ) ), $this->attributeAt( $path, '//input[@name="rv_version"]', 'value' ) );
+		$this->assertSame( 'How long an order takes.', $this->textAt( $path, '//*[@id="rv-value-help"]' ) );
 		$this->assertStringContainsString( 'rv-value-help', (string) $this->attributeAt( $path, '//*[@id="rv-value"]', 'aria-describedby' ) );
 		$this->assertStringContainsString( 'rv-value-error', (string) $this->attributeAt( $path, '//*[@id="rv-value"]', 'aria-describedby' ) );
 		$this->assertSame( 'rv-value', $this->attributeAt( $path, '//label[normalize-space()="Value"]', 'for' ) );
-		$this->assertSame( 'prep-hours', $this->textAt( $path, '//*[@id="rv-name-text"]' ) );
+		$this->assertSame( 'processing-days', $this->textAt( $path, '//*[@id="rv-name-text"]' ) );
 		$this->assertSame( 0, $this->countAt( $path, '//input[@id="rv-name"]' ), 'The name is fixed once the value is created.' );
 	}
 
@@ -1454,7 +1454,7 @@ final class ValuesTabTest extends AdminTestCase {
 		// Arrange.
 		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
 		$this->createValue( 'price-range', Type::NumberRange, array( '8', '10' ), 'Price range' );
-		$this->requireValue( 'prep-hours' );
+		$this->requireValue( 'processing-days' );
 		$user = wp_get_current_user();
 
 		// Act.
@@ -1469,7 +1469,7 @@ final class ValuesTabTest extends AdminTestCase {
 		$this->assertStringContainsString( 'Number range', (string) $this->textAt( $path, $row ) );
 		$this->assertSame( '[reusable_value name="price-range"]', $this->attributeAt( $path, $row . '//button[contains(@class,"rv-copy")]', 'data-shortcode' ) );
 		$this->assertStringContainsString( $user->display_name, (string) $this->textAt( $path, $row ) );
-		$this->assertSame( 1, $this->countAt( $path, '//tr[@data-name="prep-hours"]//*[contains(@class,"rv-tag-required")][normalize-space()="Required"]' ) );
+		$this->assertSame( 1, $this->countAt( $path, '//tr[@data-name="processing-days"]//*[contains(@class,"rv-tag-required")][normalize-space()="Required"]' ) );
 		$this->assertSame( 0, $this->countAt( $path, '//tr[@data-name="phone"]//*[contains(@class,"rv-tag-required")]' ) );
 	}
 
@@ -1521,7 +1521,7 @@ final class ValuesTabTest extends AdminTestCase {
 		// Arrange.
 		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Office telephone' );
 		$this->createValue( 'email-address', Type::Email, 'hello@example.test', 'Contact' );
-		$this->createValue( 'prep-hours', Type::WholeNumber, '10', 'Hours' );
+		$this->createValue( 'processing-days', Type::WholeNumber, '10', 'Hours' );
 
 		// Act.
 		$path  = $this->xpath( $this->open( array( 's' => $search ) ) );
@@ -1953,7 +1953,7 @@ final class ValuesTabTest extends AdminTestCase {
 			'ignoring case' => array( 'OFFICE', array( 'phone' ) ),
 			'no match'      => array( 'zzz', array() ),
 			'a wildcard'    => array( '%', array() ),
-			'everything'    => array( '', array( 'email-address', 'phone', 'prep-hours' ) ),
+			'everything'    => array( '', array( 'email-address', 'phone', 'processing-days' ) ),
 		);
 	}
 
@@ -1973,8 +1973,8 @@ final class ValuesTabTest extends AdminTestCase {
 					'default'     => 10,
 					'min'         => 0,
 					'max'         => 100,
-					'label'       => 'Prep hours',
-					'description' => 'How long the work takes.',
+					'label'       => 'Processing days',
+					'description' => 'How long an order takes.',
 				)
 			)
 		);

@@ -7,9 +7,9 @@ in that site's own small plugin (see **Site plugins**).
 
 ## Summary
 
-Websites repeat the same facts: a number of hours, a contact address, an eligibility paragraph.
+Websites repeat the same facts: a delivery time, a contact address, a returns paragraph.
 When a fact changes, someone has to find every copy. They miss one, and the site contradicts
-itself. Rules kept in code, such as a discount percentage, have a second problem: only a
+itself. Rules kept in code, such as an order limit, have a second problem: only a
 programmer can change them.
 
 This WordPress plugin gives those facts one home, an admin page called **Reusable Values**. Users
@@ -27,7 +27,7 @@ The complete history is part of the plugin. It needs no add-on, subscription or 
 | Term | Meaning here |
 |---|---|
 | Value | One reusable fact, with a name, a type, a label and a description. |
-| Name | The short identifier used in the shortcode, such as `prep-hours`. It never changes. |
+| Name | The short identifier used in the shortcode, such as `processing-days`. It never changes. |
 | Type | What a value may hold, such as a whole number. It never changes. |
 | Limits | A value's own bounds, such as a minimum and maximum, or a maximum length. |
 | Shortcode | A tag in square brackets that WordPress replaces with content when it shows a page. |
@@ -73,7 +73,7 @@ values, connections to other shortcode or audit-log plugins, and scheduled jobs.
 | Type | Accepts | Limits |
 |---|---|---|
 | Whole number | An optional minus sign and digits. No decimals, separators or words. | Minimum, maximum |
-| Number range | Two whole numbers, the first no higher than the second. Shown as `8–10`, or as `10` when both are the same. | Minimum, maximum |
+| Number range | Two whole numbers, the first no higher than the second. Shown as `3–5`, or as `5` when both are the same. | Minimum, maximum |
 | Short text | One line of plain text. | Maximum length (default 200) |
 | Formatted text | Paragraphs, line breaks, bold, italic, links, lists, and other reusable values. | Maximum length (default 10,000) |
 | Email | One valid email address. | None |
@@ -118,12 +118,12 @@ was opened, the save is refused and the form shows the newer value.
 
 ## Using a value
 
-`[reusable_value name="prep-hours"]` shows a value.
+`[reusable_value name="processing-days"]` shows a value.
 
 - Output is escaped for its type. Email and web link show as plain text, or as a link with
   `link="yes"` and optional `text="..."`.
-- A whole number can be shown as a range that ends at it. With `prep-hours` at 10,
-  `[reusable_value name="prep-hours" range_below="2"]` shows `8–10`. When the value changes, the
+- A whole number can be shown as a range that ends at it. With `processing-days` at 5,
+  `[reusable_value name="processing-days" range_below="2"]` shows `3–5`. When the value changes, the
   range moves with it. `range_below` takes a whole number of 1 or more. If it isn't one, if the value
   isn't a whole number, or if the lower end would be below 1 or below the value's minimum, the plain
   value is shown, and people who can manage values see a short warning. This is the only arithmetic
@@ -138,7 +138,7 @@ was opened, the save is refused and the form shows the newer value.
 
 The edit screen lists the published, draft, private and scheduled content, and the widgets, that
 contain the value's shortcode, and the values that include it. It reads the name inside each
-shortcode it finds, so `prep-hours` doesn't match `prep-hours-online`. The search starts when the
+shortcode it finds, so `processing-days` doesn't match `processing-days-online`. The search starts when the
 screen is opened and fills in when it finishes, so a large site doesn't delay editing. Delete stays
 disabled until then. A value found in use can't be deleted.
 
@@ -172,16 +172,16 @@ these places, because that would run every plugin's shortcodes there.
 ### Reading from code
 
 ```php
-reusable_values_register( 'discount-percent', array(
+reusable_values_register( 'order-limit', array(
 	'type'        => 'whole-number',
 	'default'     => 10,
-	'min'         => 0,
+	'min'         => 1,
 	'max'         => 100,
-	'label'       => 'Discount (%)',
-	'description' => 'Changes what customers are charged at checkout.',
+	'label'       => 'Order limit',
+	'description' => 'The most of one item that an order may have.',
 ) );
 
-$percent = reusable_values_get( 'discount-percent' );
+$limit = reusable_values_get( 'order-limit' );
 ```
 
 - Plugins register on the action `reusable_values_init`, which runs on every request during
@@ -587,7 +587,7 @@ This plugin contains no site's name, values or rules.
 
 ## Tested assumptions
 
-Run on 2026-12-23 against a throwaway copy of a real site: WordPress 7.1.2, WooCommerce 11.1,
+Run on 2026-12-23 against a throwaway site with existing content: WordPress 7.1.2, WooCommerce 11.1,
 PHP 8.4, MariaDB 10.11. Each save ran in its own process, with a recorder that worked as described
 under **Recording changes**.
 

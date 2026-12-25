@@ -75,7 +75,7 @@ final class ShortcodeTextTest extends TestCase {
 			'no name attribute'         => array( '[reusable_value show="sale"]', array( 'show' => 'sale' ), 0, 28 ),
 			'empty value'               => array( '[reusable_value name=""]', array( 'name' => '' ), 0, 24 ),
 			'after text'                => array( 'Open [reusable_value name="x"] daily', array( 'name' => 'x' ), 5, 25 ),
-			'a hyphen in the value'     => array( '[reusable_value name="prep-hours"]', array( 'name' => 'prep-hours' ), 0, 34 ),
+			'a hyphen in the value'     => array( '[reusable_value name="processing-days"]', array( 'name' => 'processing-days' ), 0, 39 ),
 			'the last attribute wins'   => array( '[reusable_value name="a" name="b"]', array( 'name' => 'b' ), 0, 34 ),
 			'one extra opening bracket' => array( '[[reusable_value name="x"]', array( 'name' => 'x' ), 1, 25 ),
 			'one extra closing bracket' => array( '[reusable_value name="x"]]', array( 'name' => 'x' ), 0, 25 ),
@@ -228,14 +228,14 @@ final class ShortcodeTextTest extends TestCase {
 	 */
 	public function test_names_are_unique_and_in_order(): void {
 		// Arrange.
-		$text = '[reusable_value name="prep-hours-online"] [reusable_value name="prep-hours"] '
-			. '[reusable_value name="prep-hours-online"] [reusable_value name="a"] [reusable_value name="prep-hours"]';
+		$text = '[reusable_value name="processing-days-online"] [reusable_value name="processing-days"] '
+			. '[reusable_value name="processing-days-online"] [reusable_value name="a"] [reusable_value name="processing-days"]';
 
 		// Act.
 		$actual = ShortcodeText::names( $text );
 
 		// Assert.
-		$this->assertSame( array( 'prep-hours-online', 'prep-hours', 'a' ), $actual );
+		$this->assertSame( array( 'processing-days-online', 'processing-days', 'a' ), $actual );
 	}
 
 	/**

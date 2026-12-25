@@ -18,7 +18,7 @@ if ( ! function_exists( 'reusable_values_register' ) ) {
 	 * The settings are `type`, `default`, `label` and `description`, plus `min` and `max` for numbers or `max_length` for text.
 	 * It fails with a developer warning, and returns false, when it is called at another time or the settings cannot be used.
 	 *
-	 * @param string               $name The value's name, such as `discount-percent`.
+	 * @param string               $name The value's name, such as `order-limit`.
 	 * @param array<string, mixed> $args The settings.
 	 */
 	function reusable_values_register( string $name, array $args ): bool {

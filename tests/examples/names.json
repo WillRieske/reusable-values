@@ -1,6 +1,6 @@
 [
 	{"name":"a","valid":true},
-	{"name":"prep-hours","valid":true},
+	{"name":"processing-days","valid":true},
 	{"name":"abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","valid":true},
 	{"name":"a1","valid":true},
 	{"name":"a-","valid":true},

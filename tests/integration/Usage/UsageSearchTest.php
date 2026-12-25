@@ -54,7 +54,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 	private array $saved_options = array();
 
 	/**
-	 * Builds a store holding the value `prep-hours` and a search over it.
+	 * Builds a store holding the value `processing-days` and a search over it.
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -63,7 +63,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$db           = new Db( $wpdb );
 		$this->store  = new ValueStore( $db, new History( $db, new ChangeLog() ), new Schema( $db ), new Validator( new WpHtmlCleaner() ) );
 		$this->search = new UsageSearch( $this->store, $db, $wpdb );
-		$this->create( 'prep-hours', Type::ShortText, '2 hours' );
+		$this->create( 'processing-days', Type::ShortText, '2 hours' );
 		foreach ( array( 'widget_text', 'widget_block', 'widget_custom_html', 'sidebars_widgets' ) as $option ) {
 			$this->saved_options[ $option ] = get_option( $option, false );
 		}
@@ -98,10 +98,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	#[DataProvider( 'provide_statuses' )]
 	public function test_it_finds_a_page_in_each_listed_status( string $status, string $expects ): void {
 		// Arrange.
-		$id = $this->post( 'page', $status, '<p>Cook for [reusable_value name="prep-hours"].</p>' );
+		$id = $this->post( 'page', $status, '<p>Cook for [reusable_value name="processing-days"].</p>' );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -134,10 +134,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_finds_a_value_used_in_an_excerpt(): void {
 		// Arrange.
-		$id = $this->post( 'post', 'publish', 'Nothing here.', '[reusable_value name="prep-hours"]' );
+		$id = $this->post( 'post', 'publish', 'Nothing here.', '[reusable_value name="processing-days"]' );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -152,13 +152,13 @@ final class UsageSearchTest extends IntegrationTestCase {
 	#[Group( 'woocommerce' )]
 	public function test_it_finds_products_patterns_and_template_parts(): void {
 		// Arrange.
-		$text = '[reusable_value name="prep-hours"]';
+		$text = '[reusable_value name="processing-days"]';
 		$this->post( 'product', 'publish', $text );
 		$this->post( 'wp_block', 'publish', $text );
 		$this->post( 'wp_template_part', 'publish', $text );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 3, $hits );
@@ -172,12 +172,12 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_finds_patterns_and_template_parts(): void {
 		// Arrange.
-		$text = '[reusable_value name="prep-hours"]';
+		$text = '[reusable_value name="processing-days"]';
 		$this->post( 'wp_block', 'publish', $text );
 		$this->post( 'wp_template_part', 'publish', $text );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 2, $hits );
@@ -194,10 +194,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	#[DataProvider( 'provide_template_types' )]
 	public function test_it_gives_no_link_for_templates( string $type ): void {
 		// Arrange.
-		$this->post( $type, 'publish', '[reusable_value name="prep-hours"]' );
+		$this->post( $type, 'publish', '[reusable_value name="processing-days"]' );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -228,7 +228,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$this->post( 'page', 'publish', $escaped );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -241,10 +241,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_does_not_match_a_longer_name(): void {
 		// Arrange.
-		$this->post( 'page', 'publish', '[reusable_value name="prep-hours-online"]' );
+		$this->post( 'page', 'publish', '[reusable_value name="processing-days-online"]' );
 
 		// Act & Assert.
-		$this->assertSame( array(), $this->search->find( 'prep-hours' ) );
+		$this->assertSame( array(), $this->search->find( 'processing-days' ) );
 	}
 
 	/**
@@ -254,10 +254,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_ignores_an_escaped_shortcode(): void {
 		// Arrange.
-		$this->post( 'page', 'publish', '[[reusable_value name="prep-hours"]]' );
+		$this->post( 'page', 'publish', '[[reusable_value name="processing-days"]]' );
 
 		// Act & Assert.
-		$this->assertSame( array(), $this->search->find( 'prep-hours' ) );
+		$this->assertSame( array(), $this->search->find( 'processing-days' ) );
 	}
 
 	/**
@@ -267,13 +267,13 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_ignores_trashed_posts_and_revisions(): void {
 		// Arrange.
-		$text = '[reusable_value name="prep-hours"]';
+		$text = '[reusable_value name="processing-days"]';
 		$this->post( 'page', 'trash', $text );
 		$parent_id = $this->post( 'page', 'draft', 'No use here.' );
 		$this->post( 'revision', 'inherit', $text, '', $parent_id );
 
 		// Act & Assert.
-		$this->assertSame( array(), $this->search->find( 'prep-hours' ) );
+		$this->assertSame( array(), $this->search->find( 'processing-days' ) );
 	}
 
 	/**
@@ -283,10 +283,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_gives_titles_as_plain_text(): void {
 		// Arrange.
-		$this->post( 'page', 'publish', '[reusable_value name="prep-hours"]', '', 0, '<b>Bold</b> <script>alert(1)</script>page' );
+		$this->post( 'page', 'publish', '[reusable_value name="processing-days"]', '', 0, '<b>Bold</b> <script>alert(1)</script>page' );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertSame( 'Bold page', $hits[0]->title );
@@ -299,10 +299,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_names_a_post_without_a_title(): void {
 		// Arrange.
-		$this->post( 'page', 'publish', '[reusable_value name="prep-hours"]', '', 0, '' );
+		$this->post( 'page', 'publish', '[reusable_value name="processing-days"]', '', 0, '' );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertSame( '(no title)', $hits[0]->title );
@@ -317,11 +317,11 @@ final class UsageSearchTest extends IntegrationTestCase {
 		// Arrange.
 		$ids = array();
 		for ( $i = 0; $i < 201; ++$i ) {
-			$ids[] = $this->post( 'post', 'publish', '[reusable_value name="prep-hours"]' );
+			$ids[] = $this->post( 'post', 'publish', '[reusable_value name="processing-days"]' );
 		}
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 201, $hits );
@@ -344,14 +344,14 @@ final class UsageSearchTest extends IntegrationTestCase {
 			array(
 				3 => array(
 					'title' => 'Hours',
-					'text'  => '[reusable_value name="prep-hours"]',
+					'text'  => '[reusable_value name="processing-days"]',
 				),
 			),
 			array( 'sidebar-1' => array( 'text-3' ) )
 		);
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -371,7 +371,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$this->widgets( 'widget_block', array( 2 => array( 'content' => $content ) ), array( 'sidebar-1' => array( 'block-2' ) ) );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -389,7 +389,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		$this->widgets( 'widget_block', array( 2 => array( 'content' => $this->escapedShortcode() ) ), array( 'wp_inactive_widgets' => array( 'block-2' ) ) );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -411,14 +411,14 @@ final class UsageSearchTest extends IntegrationTestCase {
 			array(
 				3 => array(
 					'title' => 'Hours',
-					'text'  => '[reusable_value name="prep-hours"]',
+					'text'  => '[reusable_value name="processing-days"]',
 				),
 			),
 			$sidebars
 		);
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -450,14 +450,14 @@ final class UsageSearchTest extends IntegrationTestCase {
 			array(
 				3 => array(
 					'title' => '',
-					'text'  => '[reusable_value name="prep-hours"]',
+					'text'  => '[reusable_value name="processing-days"]',
 				),
 			),
 			array( 'sidebar-1' => array( 'text-3' ) )
 		);
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertSame( '(no title)', $hits[0]->title );
@@ -475,14 +475,14 @@ final class UsageSearchTest extends IntegrationTestCase {
 			array(
 				4 => array(
 					'title'   => 'Html',
-					'content' => '[reusable_value name="prep-hours"]',
+					'content' => '[reusable_value name="processing-days"]',
 				),
 			),
 			array( 'sidebar-1' => array( 'custom_html-4' ) )
 		);
 
 		// Act & Assert.
-		$this->assertSame( array(), $this->search->find( 'prep-hours' ) );
+		$this->assertSame( array(), $this->search->find( 'processing-days' ) );
 	}
 
 	// endregion find in widgets
@@ -496,11 +496,11 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_lists_a_formatted_value_that_includes_it_once(): void {
 		// Arrange.
-		$this->create( 'intro', Type::FormattedText, '<p>Takes [reusable_value name="prep-hours"] and [reusable_value name="prep-hours"].</p>', 'Intro' );
-		$this->setStoredValue( 'prep-hours', '[reusable_value name="intro"]' );
+		$this->create( 'intro', Type::FormattedText, '<p>Takes [reusable_value name="processing-days"] and [reusable_value name="processing-days"].</p>', 'Intro' );
+		$this->setStoredValue( 'processing-days', '[reusable_value name="intro"]' );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertCount( 1, $hits );
@@ -516,7 +516,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_fails_when_the_other_values_cannot_be_read(): void {
 		// Arrange.
-		$this->create( 'intro', Type::FormattedText, '<p>Takes [reusable_value name="prep-hours"].</p>', 'Intro' );
+		$this->create( 'intro', Type::FormattedText, '<p>Takes [reusable_value name="processing-days"].</p>', 'Intro' );
 		$this->store->forget();
 		$table  = ( new Db( $GLOBALS['wpdb'] ) )->table( 'values' );
 		$refuse = static function ( mixed $query ) use ( $table ): mixed {
@@ -530,7 +530,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 		// Act & Assert.
 		try {
 			$this->expectException( DbError::class );
-			$this->search->find( 'prep-hours' );
+			$this->search->find( 'processing-days' );
 		} finally {
 			remove_filter( 'query', $refuse );
 		}
@@ -543,10 +543,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_gives_a_value_label_as_typed(): void {
 		// Arrange.
-		$this->create( 'intro', Type::FormattedText, '<p>Takes [reusable_value name="prep-hours"].</p>', 'Tom &amp; Jo' );
+		$this->create( 'intro', Type::FormattedText, '<p>Takes [reusable_value name="processing-days"].</p>', 'Tom &amp; Jo' );
 
 		// Act.
-		$hits = $this->search->find( 'prep-hours' );
+		$hits = $this->search->find( 'processing-days' );
 
 		// Assert.
 		$this->assertSame( 'Tom &amp; Jo', $hits[0]->title );
@@ -573,10 +573,10 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	public function test_it_does_not_search_short_text_values(): void {
 		// Arrange.
-		$this->create( 'note', Type::ShortText, '[reusable_value name="prep-hours"]', 'Note' );
+		$this->create( 'note', Type::ShortText, '[reusable_value name="processing-days"]', 'Note' );
 
 		// Act & Assert.
-		$this->assertSame( array(), $this->search->find( 'prep-hours' ) );
+		$this->assertSame( array(), $this->search->find( 'processing-days' ) );
 	}
 
 	// endregion find in values
@@ -586,7 +586,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 */
 	private function escapedShortcode(): string {
 		$quote = chr( 92 ) . 'u0022';
-		return '<!-- wp:shortcode -->[reusable_value name=' . $quote . 'prep-hours' . $quote . ']<!-- /wp:shortcode -->';
+		return '<!-- wp:shortcode -->[reusable_value name=' . $quote . 'processing-days' . $quote . ']<!-- /wp:shortcode -->';
 	}
 
 	/**

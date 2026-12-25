@@ -24,7 +24,7 @@ test.beforeEach( () => {
  */
 async function makeHistory( page ) {
 	await addPhone( page );
-	await addValue( page, { name: 'prep-hours', type: 'Whole number', value: '12', label: 'Prep hours', description: 'Hours of preparation.' } );
+	await addValue( page, { name: 'processing-days', type: 'Whole number', value: '12', label: 'Processing days', description: 'Days to process an order.' } );
 	await editValue( page, 'phone', { value: '555 0150', reason: 'Second number' } );
 	await editValue( page, 'phone', { value: '555 0199', reason: 'Third number' } );
 }
@@ -41,7 +41,7 @@ test.describe( 'Filtering the history', () => {
 		await openPlugin( page, { tab: 'history' } );
 		const all = await page.locator( 'table.rv-history tbody tr' ).count();
 		expect( all ).toBeGreaterThanOrEqual( 8 );
-		await expect( page.locator( 'table.rv-history' ) ).toContainText( 'Prep hours' );
+		await expect( page.locator( 'table.rv-history' ) ).toContainText( 'Processing days' );
 
 		// Act.
 		await page.locator( 'select[name="item"]' ).selectOption( 'value:phone' );
@@ -51,7 +51,7 @@ test.describe( 'Filtering the history', () => {
 		// Assert.
 		const rows = page.locator( 'table.rv-history tbody tr' );
 		expect( await rows.count() ).toBeLessThan( all );
-		await expect( page.locator( 'table.rv-history' ) ).not.toContainText( 'Prep hours' );
+		await expect( page.locator( 'table.rv-history' ) ).not.toContainText( 'Processing days' );
 		await expect( page.locator( 'table.rv-history' ) ).toContainText( 'Third number' );
 
 		// Act.
@@ -165,7 +165,7 @@ test.describe( 'Downloading the history as CSV', () => {
 		expect( text ).toContain( 'Time (UTC)' );
 		expect( text ).toContain( '555 0199' );
 		expect( text ).toContain( 'Third number' );
-		expect( text ).not.toContain( 'prep-hours' );
+		expect( text ).not.toContain( 'processing-days' );
 	} );
 } );
 
@@ -202,7 +202,7 @@ test.describe( 'The backup file', () => {
 		// Assert.
 		const backup = JSON.parse( fs.readFileSync( file, 'utf8' ) );
 		expect( backup.format ).toBe( 'reusable-values-backup' );
-		expect( backup.values.map( ( row ) => row.name ).sort() ).toEqual( [ 'phone', 'prep-hours' ] );
+		expect( backup.values.map( ( row ) => row.name ).sort() ).toEqual( [ 'phone', 'processing-days' ] );
 		expect( backup.values.find( ( row ) => 'phone' === row.name ).value ).toBe( '555 0199' );
 		expect( backup.history.length ).toBeGreaterThanOrEqual( 8 );
 	} );
@@ -230,7 +230,7 @@ test.describe( 'The backup file', () => {
 		await expect( changed ).toContainText( '555 0000' );
 		await expect( changed ).toContainText( '555 0199' );
 		await expect( changed.locator( 'input[type="checkbox"]' ) ).toBeChecked();
-		await expect( page.locator( 'table.rv-backup-preview tr[data-name="prep-hours"]' ) ).toContainText( 'The same as on the site.' );
+		await expect( page.locator( 'table.rv-backup-preview tr[data-name="processing-days"]' ) ).toContainText( 'The same as on the site.' );
 		await expectAccessible( page );
 
 		// Act.

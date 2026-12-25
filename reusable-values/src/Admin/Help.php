@@ -102,8 +102,8 @@ final class Help {
 	private static function placing(): string {
 		return '<p>' . __( 'Use the Copy shortcode button in the list, and paste the shortcode where the value should appear.', 'reusable-values' ) . '</p>'
 			. '<ul>'
-			. '<li><code>[reusable_value name="prep-hours"]</code> ' . __( 'shows a value. Email and web link values show as plain text, or as a link with link="yes" and an optional text="...".', 'reusable-values' ) . '</li>'
-			. '<li><code>[reusable_value name="prep-hours" range_below="2"]</code> ' . __( 'shows a whole number as a range that ends at it, such as 8–10. If the range cannot be made, the plain value is shown, and people who can manage values see a short warning.', 'reusable-values' ) . '</li>'
+			. '<li><code>[reusable_value name="processing-days"]</code> ' . __( 'shows a value. Email and web link values show as plain text, or as a link with link="yes" and an optional text="...".', 'reusable-values' ) . '</li>'
+			. '<li><code>[reusable_value name="processing-days" range_below="2"]</code> ' . __( 'shows a whole number as a range that ends at it, such as 3–5. If the range cannot be made, the plain value is shown, and people who can manage values see a short warning.', 'reusable-values' ) . '</li>'
 			. '<li><code>[reusable_product_price id="123"]</code> ' . __( 'shows a product\'s price. Add show="regular" or show="sale" for those prices.', 'reusable-values' ) . '</li>'
 			. '<li><code>[reusable_coupon_discount id="456"]</code> ' . __( 'shows a coupon\'s discount, such as 20% or $20.', 'reusable-values' ) . '</li>'
 			. '</ul>'

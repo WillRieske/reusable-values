@@ -11,7 +11,7 @@ Text and numbers used in more than one place. Change them once and they change e
 
 == Description ==
 
-Reusable Values keeps typed values, such as a phone number, a number of hours or a price, and shows them with a shortcode. Change a value once and every page that shows it changes.
+Reusable Values keeps typed values, such as a phone number, a delivery time or a price, and shows them with a shortcode. Change a value once and every page that shows it changes.
 
 Every change is kept in a permanent history: what changed, when, who changed it, and the reason they gave. An earlier value can be restored from the history, and a deleted value can be brought back. When WooCommerce is active, product and variation prices and coupon discounts are recorded in the same history. The plugin never changes them.
 

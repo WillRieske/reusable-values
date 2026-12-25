@@ -140,11 +140,11 @@ final class ReaderTest extends IntegrationTestCase {
 	public function test_the_public_function_reads_through_the_plugins_reader(): void {
 		// Arrange.
 		$limits  = Limits::fromArray( Type::WholeNumber, array() );
-		$created = Plugin::store()->create( new Draft( 'prep-hours', Type::WholeNumber, '12', $limits, 'Prep hours', 'How long.' ), $this->actor );
+		$created = Plugin::store()->create( new Draft( 'processing-days', Type::WholeNumber, '12', $limits, 'Processing days', 'How long.' ), $this->actor );
 		$this->assertTrue( $created->saved );
 
 		// Act.
-		$value = reusable_values_get( 'prep-hours' );
+		$value = reusable_values_get( 'processing-days' );
 
 		// Assert.
 		$this->assertSame( 12, $value );
@@ -175,14 +175,14 @@ final class ReaderTest extends IntegrationTestCase {
 	public function test_the_public_function_warns_before_the_registry_opens(): void {
 		// Arrange.
 		$limits  = Limits::fromArray( Type::WholeNumber, array() );
-		$created = Plugin::store()->create( new Draft( 'prep-hours', Type::WholeNumber, '12', $limits, 'Prep hours', 'How long.' ), $this->actor );
+		$created = Plugin::store()->create( new Draft( 'processing-days', Type::WholeNumber, '12', $limits, 'Processing days', 'How long.' ), $this->actor );
 		$this->assertTrue( $created->saved );
 		$flag = new \ReflectionProperty( Registry::class, 'opened' );
 		$flag->setValue( Plugin::registry(), false );
 
 		// Act.
 		try {
-			$value = reusable_values_get( 'prep-hours' );
+			$value = reusable_values_get( 'processing-days' );
 		} finally {
 			$flag->setValue( Plugin::registry(), true );
 		}
@@ -220,13 +220,13 @@ final class ReaderTest extends IntegrationTestCase {
 	 */
 	public function test_a_registered_value_not_yet_created_gives_the_default_quietly(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
 		$lines = array();
 		$value = $this->capturingLog(
 			function () {
-				return $this->reader->stored( 'prep-hours' );
+				return $this->reader->stored( 'processing-days' );
 			},
 			$lines
 		);
@@ -236,7 +236,7 @@ final class ReaderTest extends IntegrationTestCase {
 		$this->assertSame( Type::WholeNumber, $value->type );
 		$this->assertSame( array(), $lines );
 		$this->assertSame( array(), $this->reader->problems() );
-		$this->assertSame( 10, $this->reader->native( 'prep-hours' ) );
+		$this->assertSame( 10, $this->reader->native( 'processing-days' ) );
 	}
 
 	/**
@@ -246,9 +246,9 @@ final class ReaderTest extends IntegrationTestCase {
 	 */
 	public function test_a_usable_stored_value_wins_over_the_default(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 		$this->save(
-			'prep-hours',
+			'processing-days',
 			Type::WholeNumber,
 			'20',
 			array(
@@ -258,7 +258,7 @@ final class ReaderTest extends IntegrationTestCase {
 		);
 
 		// Act.
-		$value = $this->reader->stored( 'prep-hours' );
+		$value = $this->reader->stored( 'processing-days' );
 
 		// Assert.
 		$this->assertSame( '20', $value?->stored );
@@ -273,25 +273,25 @@ final class ReaderTest extends IntegrationTestCase {
 	 */
 	public function test_a_value_outside_the_codes_limits_gives_the_default_and_logs_once(): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '50' );
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings( array( 'max' => 30 ) ) );
+		$this->save( 'processing-days', Type::WholeNumber, '50' );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings( array( 'max' => 30 ) ) );
 
 		// Act.
 		$lines  = array();
 		$values = $this->capturingLog(
-			fn() => array( $this->reader->stored( 'prep-hours' ), $this->reader->stored( 'prep-hours' ) ),
+			fn() => array( $this->reader->stored( 'processing-days' ), $this->reader->stored( 'processing-days' ) ),
 			$lines
 		);
 
 		// Assert.
 		$this->assertSame( '10', $values[0]?->stored );
 		$this->assertSame( '10', $values[1]?->stored );
-		$this->assertSame( array( 'prep-hours' => 'damaged' ), $this->reader->problems() );
+		$this->assertSame( array( 'processing-days' => 'damaged' ), $this->reader->problems() );
 		$this->assertCount( 1, $lines );
 		$this->assertSame(
 			array(
 				'event'   => 'value_unusable',
-				'name'    => 'prep-hours',
+				'name'    => 'processing-days',
 				'problem' => 'damaged',
 			),
 			$lines[0]
@@ -305,17 +305,17 @@ final class ReaderTest extends IntegrationTestCase {
 	 */
 	public function test_a_value_of_another_type_gives_the_default(): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::ShortText, 'ten' );
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->save( 'processing-days', Type::ShortText, 'ten' );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
 		$lines = array();
-		$value = $this->capturingLog( fn() => $this->reader->stored( 'prep-hours' ), $lines );
+		$value = $this->capturingLog( fn() => $this->reader->stored( 'processing-days' ), $lines );
 
 		// Assert.
 		$this->assertSame( '10', $value?->stored );
 		$this->assertSame( Type::WholeNumber, $value->type );
-		$this->assertSame( array( 'prep-hours' => 'type_mismatch' ), $this->reader->problems() );
+		$this->assertSame( array( 'processing-days' => 'type_mismatch' ), $this->reader->problems() );
 		$this->assertSame( 'type_mismatch', $lines[0]['problem'] ?? null );
 	}
 
@@ -327,17 +327,17 @@ final class ReaderTest extends IntegrationTestCase {
 	public function test_a_damaged_unregistered_value_gives_null(): void {
 		// Arrange.
 		global $wpdb;
-		$this->save( 'prep-hours', Type::WholeNumber, '12' );
-		$wpdb->update( $wpdb->prefix . 'reusable_values', array( 'value' => 'twelve' ), array( 'name' => 'prep-hours' ) );
+		$this->save( 'processing-days', Type::WholeNumber, '12' );
+		$wpdb->update( $wpdb->prefix . 'reusable_values', array( 'value' => 'twelve' ), array( 'name' => 'processing-days' ) );
 		$this->store->forget();
 
 		// Act.
 		$lines = array();
-		$value = $this->capturingLog( fn() => $this->reader->stored( 'prep-hours' ), $lines );
+		$value = $this->capturingLog( fn() => $this->reader->stored( 'processing-days' ), $lines );
 
 		// Assert.
 		$this->assertNull( $value );
-		$this->assertSame( array( 'prep-hours' => 'damaged' ), $this->reader->problems() );
+		$this->assertSame( array( 'processing-days' => 'damaged' ), $this->reader->problems() );
 	}
 
 	/**
@@ -348,18 +348,18 @@ final class ReaderTest extends IntegrationTestCase {
 	public function test_a_row_removed_directly_gives_the_default_and_is_missing(): void {
 		// Arrange.
 		global $wpdb;
-		$this->save( 'prep-hours', Type::WholeNumber, '20' );
-		$wpdb->delete( $wpdb->prefix . 'reusable_values', array( 'name' => 'prep-hours' ) );
+		$this->save( 'processing-days', Type::WholeNumber, '20' );
+		$wpdb->delete( $wpdb->prefix . 'reusable_values', array( 'name' => 'processing-days' ) );
 		$this->store->forget();
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
 		$lines = array();
-		$value = $this->capturingLog( fn() => $this->reader->stored( 'prep-hours' ), $lines );
+		$value = $this->capturingLog( fn() => $this->reader->stored( 'processing-days' ), $lines );
 
 		// Assert.
 		$this->assertSame( '10', $value?->stored );
-		$this->assertSame( array( 'prep-hours' => 'missing' ), $this->reader->problems() );
+		$this->assertSame( array( 'processing-days' => 'missing' ), $this->reader->problems() );
 		$this->assertSame( 'missing', $lines[0]['problem'] ?? null );
 	}
 
@@ -370,9 +370,9 @@ final class ReaderTest extends IntegrationTestCase {
 	 */
 	public function test_a_failed_read_of_the_values_is_not_a_missing_row(): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '20' );
+		$this->save( 'processing-days', Type::WholeNumber, '20' );
 		$this->store->forget();
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 		$table  = ( new Db( $GLOBALS['wpdb'] ) )->table( 'values' );
 		$refuse = static function ( mixed $query ) use ( $table ): mixed {
 			if ( is_string( $query ) && 1 === preg_match( '/^\s*SELECT .* FROM `' . preg_quote( $table, '/' ) . '`/s', $query ) ) {
@@ -387,8 +387,8 @@ final class ReaderTest extends IntegrationTestCase {
 		try {
 			$results = $this->loggedEvents(
 				fn(): array => array(
-					$this->reader->stored( 'prep-hours' ),
-					$this->reader->stored( 'prep-hours' ),
+					$this->reader->stored( 'processing-days' ),
+					$this->reader->stored( 'processing-days' ),
 					$this->reader->findProblems(),
 				),
 				$events
@@ -411,14 +411,14 @@ final class ReaderTest extends IntegrationTestCase {
 	 */
 	public function test_a_value_deleted_through_the_plugin_gives_the_default_quietly(): void {
 		// Arrange.
-		$created = $this->save( 'prep-hours', Type::WholeNumber, '20' );
-		$deleted = $this->store->delete( 'prep-hours', $created->version, static fn(): array => array(), $this->actor );
+		$created = $this->save( 'processing-days', Type::WholeNumber, '20' );
+		$deleted = $this->store->delete( 'processing-days', $created->version, static fn(): array => array(), $this->actor );
 		$this->assertTrue( $deleted->saved );
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
 		$lines = array();
-		$value = $this->capturingLog( fn() => $this->reader->stored( 'prep-hours' ), $lines );
+		$value = $this->capturingLog( fn() => $this->reader->stored( 'processing-days' ), $lines );
 
 		// Assert.
 		$this->assertSame( '10', $value?->stored );
@@ -434,7 +434,7 @@ final class ReaderTest extends IntegrationTestCase {
 	public function test_missing_tables_give_defaults_without_an_error(): void {
 		// Arrange.
 		global $wpdb;
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 		foreach ( array( 'reusable_values', 'reusable_values_history', 'reusable_values_items' ) as $table ) {
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) );
 		}
@@ -442,7 +442,7 @@ final class ReaderTest extends IntegrationTestCase {
 		// Act.
 		$lines = array();
 		ob_start();
-		$value   = $this->capturingLog( fn() => $this->reader->stored( 'prep-hours' ), $lines );
+		$value   = $this->capturingLog( fn() => $this->reader->stored( 'processing-days' ), $lines );
 		$unknown = $this->reader->stored( 'unknown' );
 		$printed = (string) ob_get_clean();
 
@@ -460,14 +460,14 @@ final class ReaderTest extends IntegrationTestCase {
 	 */
 	public function test_a_read_after_an_update_gives_the_new_value(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
-		$created = $this->save( 'prep-hours', Type::WholeNumber, '10' );
-		$before  = $this->reader->stored( 'prep-hours' )?->stored;
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
+		$created = $this->save( 'processing-days', Type::WholeNumber, '10' );
+		$before  = $this->reader->stored( 'processing-days' )?->stored;
 		$limits  = Limits::fromArray( Type::WholeNumber, array() );
 
 		// Act.
-		$updated = $this->store->update( new Draft( 'prep-hours', Type::WholeNumber, '20', $limits, 'Prep hours', 'How long.' ), $created->version, $this->actor );
-		$after   = $this->reader->stored( 'prep-hours' )?->stored;
+		$updated = $this->store->update( new Draft( 'processing-days', Type::WholeNumber, '20', $limits, 'Processing days', 'How long.' ), $created->version, $this->actor );
+		$after   = $this->reader->stored( 'processing-days' )?->stored;
 
 		// Assert.
 		$this->assertTrue( $updated->saved );
@@ -520,7 +520,7 @@ final class ReaderTest extends IntegrationTestCase {
 	 */
 	public function test_find_problems_is_empty_when_all_is_well(): void {
 		// Arrange.
-		$this->save( 'prep-hours', Type::WholeNumber, '12' );
+		$this->save( 'processing-days', Type::WholeNumber, '12' );
 
 		// Act & Assert.
 		$this->assertSame( array(), $this->reader->findProblems() );

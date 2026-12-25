@@ -126,7 +126,7 @@ final class SyncTest extends IntegrationTestCase {
 	 */
 	public function test_an_administrators_page_creates_the_values(): void {
 		// Arrange.
-		$this->installFixture( array( 'prep-hours' => $this->settings() ) );
+		$this->installFixture( array( 'processing-days' => $this->settings() ) );
 		$admin = $this->makeUser( 'administrator' );
 
 		// Act.
@@ -136,12 +136,12 @@ final class SyncTest extends IntegrationTestCase {
 		$entries = $this->entries( ChangeType::Register );
 		$this->assertCount( 5, $entries );
 		foreach ( $entries as $entry ) {
-			$this->assertSame( 'prep-hours', $entry->item );
+			$this->assertSame( 'processing-days', $entry->item );
 			$this->assertSame( 'System', $entry->userName );
 			$this->assertSame( 0, $entry->userId );
 			$this->assertSame( Route::Admin, $entry->route );
 		}
-		$this->assertSame( '10', $this->store->find( 'prep-hours' )?->value );
+		$this->assertSame( '10', $this->store->find( 'processing-days' )?->value );
 	}
 
 	/**
@@ -151,7 +151,7 @@ final class SyncTest extends IntegrationTestCase {
 	 */
 	public function test_visitors_and_editors_create_nothing(): void {
 		// Arrange.
-		$this->installFixture( array( 'prep-hours' => $this->settings() ) );
+		$this->installFixture( array( 'processing-days' => $this->settings() ) );
 		$editor = $this->makeUser( 'editor' );
 
 		// Act.
@@ -161,7 +161,7 @@ final class SyncTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertSame( array(), $this->entries( ChangeType::Register ) );
-		$this->assertNull( $this->store->find( 'prep-hours' ) );
+		$this->assertNull( $this->store->find( 'processing-days' ) );
 	}
 
 	/**
@@ -171,7 +171,7 @@ final class SyncTest extends IntegrationTestCase {
 	 */
 	public function test_an_administrators_admin_ajax_request_creates_nothing(): void {
 		// Arrange.
-		$this->installFixture( array( 'prep-hours' => $this->settings() ) );
+		$this->installFixture( array( 'processing-days' => $this->settings() ) );
 		$admin = $this->makeUser( 'administrator' );
 
 		// Act.
@@ -179,7 +179,7 @@ final class SyncTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertSame( array(), $this->entries( ChangeType::Register ) );
-		$this->assertNull( $this->store->find( 'prep-hours' ) );
+		$this->assertNull( $this->store->find( 'processing-days' ) );
 	}
 
 	/**
@@ -189,7 +189,7 @@ final class SyncTest extends IntegrationTestCase {
 	 */
 	public function test_a_command_line_request_creates_the_values(): void {
 		// Arrange.
-		$this->installFixture( array( 'prep-hours' => $this->settings() ) );
+		$this->installFixture( array( 'processing-days' => $this->settings() ) );
 
 		// Act.
 		$handle = $this->startWp( 'harness-echo.php' );
@@ -210,7 +210,7 @@ final class SyncTest extends IntegrationTestCase {
 	public function test_the_first_command_line_request_creates_the_tables_before_the_values(): void {
 		// Arrange.
 		global $wpdb;
-		$this->installFixture( array( 'prep-hours' => $this->settings() ) );
+		$this->installFixture( array( 'processing-days' => $this->settings() ) );
 		foreach ( array( 'reusable_values', 'reusable_values_history', 'reusable_values_items' ) as $table ) {
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE %i', $wpdb->prefix . $table ) );
 		}
@@ -223,7 +223,7 @@ final class SyncTest extends IntegrationTestCase {
 		// Assert.
 		$this->assertStringStartsWith( 'ready', $output, $this->errorsOf( $handle ) );
 		$this->assertCount( 5, $this->entries( ChangeType::Register ) );
-		$this->assertSame( '10', $this->store->find( 'prep-hours' )?->value );
+		$this->assertSame( '10', $this->store->find( 'processing-days' )?->value );
 	}
 
 	/**
@@ -233,17 +233,17 @@ final class SyncTest extends IntegrationTestCase {
 	 */
 	public function test_changed_registration_fields_are_recorded_once(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 		$this->sync->run( $this->actor );
-		$before = $this->store->find( 'prep-hours' );
+		$before = $this->store->find( 'processing-days' );
 		$later  = new Registry( $this->store, new Validator( new WpHtmlCleaner() ) );
 		$this->registerInInit(
 			$later,
-			'prep-hours',
+			'processing-days',
 			$this->settings(
 				array(
 					'max'         => 50,
-					'label'       => 'Hours of prep',
+					'label'       => 'Days to process',
 					'description' => 'Changed words.',
 				)
 			)
@@ -257,11 +257,11 @@ final class SyncTest extends IntegrationTestCase {
 		// Assert.
 		$updates = $this->entries( ChangeType::RegistrationUpdate );
 		$this->assertSame( array( 'limits', 'label', 'description' ), array_map( static fn( HistoryEntry $entry ): string => $entry->field, array_reverse( $updates ) ) );
-		$after = $this->store->find( 'prep-hours' );
+		$after = $this->store->find( 'processing-days' );
 		$this->assertNotNull( $before );
 		$this->assertNotNull( $after );
 		$this->assertSame( '{"min":0,"max":50}', $after->limits );
-		$this->assertSame( 'Hours of prep', $after->label );
+		$this->assertSame( 'Days to process', $after->label );
 		$this->assertSame( $before->value, $after->value );
 		$this->assertSame( 'System', $updates[0]->userName );
 	}
@@ -273,9 +273,9 @@ final class SyncTest extends IntegrationTestCase {
 	 */
 	public function test_a_changed_default_never_overwrites_the_stored_value(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 		$this->sync->run( $this->actor );
-		$created = $this->store->find( 'prep-hours' );
+		$created = $this->store->find( 'processing-days' );
 		$limits  = Limits::fromArray(
 			Type::WholeNumber,
 			array(
@@ -283,17 +283,17 @@ final class SyncTest extends IntegrationTestCase {
 				'max' => 100,
 			)
 		);
-		$edited  = $this->store->update( new Draft( 'prep-hours', Type::WholeNumber, '20', $limits, 'Prep hours', 'How long the work takes.' ), (int) $created?->version, new Actor( 7, 'Pat', Route::Admin ) );
+		$edited  = $this->store->update( new Draft( 'processing-days', Type::WholeNumber, '20', $limits, 'Processing days', 'How long an order takes.' ), (int) $created?->version, new Actor( 7, 'Pat', Route::Admin ) );
 		$this->assertTrue( $edited->saved );
 		$count = count( $this->entries() );
 		$later = new Registry( $this->store, new Validator( new WpHtmlCleaner() ) );
-		$this->registerInInit( $later, 'prep-hours', $this->settings( array( 'default' => 15 ) ) );
+		$this->registerInInit( $later, 'processing-days', $this->settings( array( 'default' => 15 ) ) );
 
 		// Act.
 		( new Sync( $this->store, $later ) )->run( $this->actor );
 
 		// Assert.
-		$this->assertSame( '20', $this->store->find( 'prep-hours' )?->value );
+		$this->assertSame( '20', $this->store->find( 'processing-days' )?->value );
 		$this->assertCount( $count, $this->entries() );
 	}
 
@@ -305,9 +305,9 @@ final class SyncTest extends IntegrationTestCase {
 	public function test_a_value_removed_directly_is_recorded_and_created_again(): void {
 		// Arrange.
 		global $wpdb;
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 		$this->sync->run( $this->actor );
-		$wpdb->delete( $wpdb->prefix . 'reusable_values', array( 'name' => 'prep-hours' ) );
+		$wpdb->delete( $wpdb->prefix . 'reusable_values', array( 'name' => 'processing-days' ) );
 		$this->store->forget();
 
 		// Act.
@@ -316,7 +316,7 @@ final class SyncTest extends IntegrationTestCase {
 		// Assert.
 		$this->assertNotSame( array(), $this->entries( ChangeType::OutsideChange ) );
 		$this->assertSame( 10, count( $this->entries( ChangeType::Register ) ) );
-		$this->assertSame( '10', $this->store->find( 'prep-hours' )?->value );
+		$this->assertSame( '10', $this->store->find( 'processing-days' )?->value );
 		$this->assertSame( array(), $this->sync->failures() );
 	}
 
@@ -327,21 +327,21 @@ final class SyncTest extends IntegrationTestCase {
 	 */
 	public function test_a_deleted_value_with_another_type_is_not_created(): void {
 		// Arrange.
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 		$this->sync->run( $this->actor );
-		$created = $this->store->find( 'prep-hours' );
+		$created = $this->store->find( 'processing-days' );
 		$this->store->setRequired( array() );
-		$deleted = $this->store->delete( 'prep-hours', (int) $created?->version, static fn(): array => array(), $this->actor );
+		$deleted = $this->store->delete( 'processing-days', (int) $created?->version, static fn(): array => array(), $this->actor );
 		$this->assertTrue( $deleted->saved );
 		$text = new Registry( $this->store, new Validator( new WpHtmlCleaner() ) );
 		$this->registerInInit(
 			$text,
-			'prep-hours',
+			'processing-days',
 			array(
 				'type'        => 'short-text',
 				'default'     => 'ten',
-				'label'       => 'Prep hours',
-				'description' => 'How long the work takes.',
+				'label'       => 'Processing days',
+				'description' => 'How long an order takes.',
 			)
 		);
 		$sync = new Sync( $this->store, $text );
@@ -350,8 +350,8 @@ final class SyncTest extends IntegrationTestCase {
 		$sync->run( $this->actor );
 
 		// Assert.
-		$this->assertNull( $this->store->find( 'prep-hours' ) );
-		$this->assertSame( array( 'prep-hours' => 'type_differs_from_deleted' ), $sync->failures() );
+		$this->assertNull( $this->store->find( 'processing-days' ) );
+		$this->assertSame( array( 'processing-days' => 'type_differs_from_deleted' ), $sync->failures() );
 	}
 
 	/**
@@ -364,24 +364,24 @@ final class SyncTest extends IntegrationTestCase {
 		$text = new Registry( $this->store, new Validator( new WpHtmlCleaner() ) );
 		$this->registerInInit(
 			$text,
-			'prep-hours',
+			'processing-days',
 			array(
 				'type'        => 'short-text',
 				'default'     => 'ten',
-				'label'       => 'Prep hours',
-				'description' => 'How long the work takes.',
+				'label'       => 'Processing days',
+				'description' => 'How long an order takes.',
 			)
 		);
 		( new Sync( $this->store, $text ) )->run( $this->actor );
-		$before = $this->store->find( 'prep-hours' );
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$before = $this->store->find( 'processing-days' );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 
 		// Act.
 		$this->sync->run( $this->actor );
 
 		// Assert.
-		$this->assertSame( array( 'prep-hours' => 'type_fixed' ), $this->sync->failures() );
-		$this->assertEquals( $before, $this->store->find( 'prep-hours' ) );
+		$this->assertSame( array( 'processing-days' => 'type_fixed' ), $this->sync->failures() );
+		$this->assertEquals( $before, $this->store->find( 'processing-days' ) );
 	}
 
 	/**
@@ -392,7 +392,7 @@ final class SyncTest extends IntegrationTestCase {
 	public function test_a_failed_write_is_reported_as_not_saved(): void {
 		// Arrange.
 		global $wpdb;
-		$this->registerInInit( $this->registry, 'prep-hours', $this->settings() );
+		$this->registerInInit( $this->registry, 'processing-days', $this->settings() );
 		foreach ( array( 'reusable_values', 'reusable_values_history', 'reusable_values_items' ) as $table ) {
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) );
 		}
@@ -401,7 +401,7 @@ final class SyncTest extends IntegrationTestCase {
 		$this->sync->run( $this->actor );
 
 		// Assert.
-		$this->assertSame( array( 'prep-hours' => 'not_saved' ), $this->sync->failures() );
+		$this->assertSame( array( 'processing-days' => 'not_saved' ), $this->sync->failures() );
 	}
 
 	// endregion run

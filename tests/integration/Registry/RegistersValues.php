@@ -82,8 +82,8 @@ trait RegistersValues {
 				'default'     => 10,
 				'min'         => 0,
 				'max'         => 100,
-				'label'       => 'Prep hours',
-				'description' => 'How long the work takes.',
+				'label'       => 'Processing days',
+				'description' => 'How long an order takes.',
 			),
 			$changes
 		);

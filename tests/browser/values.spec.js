@@ -56,11 +56,11 @@ test.describe( 'Checking input in the form', () => {
 	test( 'When a whole number is invalid, the page should show the message beside it and disable Save until it is corrected', async ( { page } ) => {
 		// Arrange.
 		await openPlugin( page, { add: '1' } );
-		await page.locator( '#rv-name' ).fill( 'prep-hours' );
+		await page.locator( '#rv-name' ).fill( 'processing-days' );
 		await page.locator( '#rv-type' ).selectOption( { label: 'Whole number' } );
 		await page.getByRole( 'button', { name: 'Show fields' } ).click();
-		await page.locator( '#rv-label' ).fill( 'Prep hours' );
-		await page.locator( '#rv-description' ).fill( 'Hours of preparation.' );
+		await page.locator( '#rv-label' ).fill( 'Processing days' );
+		await page.locator( '#rv-description' ).fill( 'Days to process an order.' );
 
 		// Act.
 		await page.locator( '#rv-value' ).fill( 'twelve' );
@@ -99,16 +99,16 @@ test.describe( 'Checking input in the form', () => {
 		await expect( status ).toHaveText( 'Still needed: Name, Value, Label, Description.' );
 
 		// Act.
-		await page.locator( '#rv-name' ).fill( 'Prep Hours' );
+		await page.locator( '#rv-name' ).fill( 'Processing Days' );
 		await page.locator( '#rv-value' ).fill( '10' );
-		await page.locator( '#rv-label' ).fill( 'Prep hours' );
+		await page.locator( '#rv-label' ).fill( 'Processing days' );
 
 		// Assert.
 		await expect( status ).toHaveText( 'Still needed: Description. To correct: Name.' );
 
 		// Act.
-		await page.locator( '#rv-name' ).fill( 'prep-hours' );
-		await page.locator( '#rv-description' ).fill( 'Hours of preparation.' );
+		await page.locator( '#rv-name' ).fill( 'processing-days' );
+		await page.locator( '#rv-description' ).fill( 'Days to process an order.' );
 
 		// Assert.
 		await expect( status ).toBeEmpty();
@@ -172,7 +172,7 @@ test.describe( 'Checking input in the form', () => {
 	test( 'When a wrong value is typed, the page should announce its message once', async ( { page } ) => {
 		// Arrange.
 		await openPlugin( page, { add: '1' } );
-		await page.locator( '#rv-name' ).fill( 'prep-hours' );
+		await page.locator( '#rv-name' ).fill( 'processing-days' );
 		await page.locator( '#rv-type' ).selectOption( { label: 'Whole number' } );
 		await page.getByRole( 'button', { name: 'Show fields' } ).click();
 		await expect( page.locator( '#rv-value' ) ).toBeVisible();
@@ -250,12 +250,12 @@ test.describe( 'Checking input in the form', () => {
 	test( 'When invalid data is sent by script, the server should still refuse it', async ( { page } ) => {
 		// Arrange.
 		await openPlugin( page, { add: '1' } );
-		await page.locator( '#rv-name' ).fill( 'prep-hours' );
+		await page.locator( '#rv-name' ).fill( 'processing-days' );
 		await page.locator( '#rv-type' ).selectOption( { label: 'Whole number' } );
 		await page.getByRole( 'button', { name: 'Show fields' } ).click();
 		await page.locator( '#rv-value' ).fill( 'twelve' );
-		await page.locator( '#rv-label' ).fill( 'Prep hours' );
-		await page.locator( '#rv-description' ).fill( 'Hours of preparation.' );
+		await page.locator( '#rv-label' ).fill( 'Processing days' );
+		await page.locator( '#rv-description' ).fill( 'Days to process an order.' );
 		await expect( page.locator( '#rv-save' ) ).toBeDisabled();
 
 		// Act. Calling the form's own submit skips the page's checks, as a script that posts the form would.
@@ -552,7 +552,7 @@ test.describe( 'Use by keyboard', () => {
 
 		// Act. Name and type.
 		await tabTo( page, 'rv-name' );
-		await page.keyboard.type( 'prep-hours' );
+		await page.keyboard.type( 'processing-days' );
 		await tabTo( page, 'rv-type' );
 		await page.keyboard.press( 'ArrowDown' );
 		await page.keyboard.press( 'ArrowDown' );
@@ -579,7 +579,7 @@ test.describe( 'Use by keyboard', () => {
 		// Assert.
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'The value was added.' );
 		await settled( page );
-		await expect( page.locator( 'tr[data-name="prep-hours"]' ) ).toContainText( 'Open every day' );
+		await expect( page.locator( 'tr[data-name="processing-days"]' ) ).toContainText( 'Open every day' );
 	} );
 } );
 
@@ -601,7 +601,7 @@ test.describe( 'Accessibility of the Values tab', () => {
 		await openPlugin( page, { add: '1' } );
 		await expectAccessible( page );
 
-		await openPlugin( page, { add: '1', name: 'prep-hours', type: 'whole-number' } );
+		await openPlugin( page, { add: '1', name: 'processing-days', type: 'whole-number' } );
 		await page.locator( '#rv-value' ).fill( 'twelve' );
 		await page.locator( '#rv-label' ).focus();
 		await expectAccessible( page );

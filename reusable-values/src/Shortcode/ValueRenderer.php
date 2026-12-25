@@ -51,7 +51,7 @@ final class ValueRenderer {
 	 */
 	public function render( string $name, array $atts ): string {
 		if ( '' === $name ) {
-			return Warning::html( __( 'The shortcode needs a name, such as name="prep-hours".', 'reusable-values' ) );
+			return Warning::html( __( 'The shortcode needs a name, such as name="processing-days".', 'reusable-values' ) );
 		}
 		if ( in_array( $name, $this->stack, true ) ) {
 			/* translators: %s: the name of a value. */
