@@ -337,78 +337,149 @@ final class SecurityTest extends AdminTestCase {
 	}
 
 	/**
+	 * When a source file mentions a token check only in a comment or a string, or names a method of the same name, the scan should not count it.
+	 *
+	 * Rule under test: the scan behind {@see self::test_every_token_check_in_the_source_belongs_to_a_guarded_request()} reads calls, not text.
+	 */
+	public function test_the_token_scan_reads_calls_and_not_comments_or_strings(): void {
+		// Arrange.
+		$source = <<<'PHP'
+<?php
+class Example {
+	const NAME = 'reusable-values-named';
+	public function run( $action ) {
+		// check_admin_referer( 'in-a-line-comment' );
+		/* check_ajax_referer( 'in-a-block-comment' ); */
+		$text = "wp_verify_nonce( 'in-a-string' )";
+		$this->check_admin_referer( 'a-method' );
+		check_admin_referer( 'with\'quote' );
+		check_admin_referer( 'back\\slash' );
+		check_admin_referer( self::NAME );
+		check_admin_referer( 'reusable-values-' . $action );
+		wp_verify_nonce( $_POST['x'], 'second-argument' );
+		check_ajax_referer( $other );
+	}
+}
+PHP;
+
+		// Act.
+		$names = self::tokenChecks( $source );
+
+		// Assert.
+		$this->assertSame(
+			array(
+				"with'quote",
+				'back\\slash',
+				'reusable-values-named',
+				'prefix:reusable-values-',
+				'second-argument',
+				'an expression this scan does not understand: $other',
+			),
+			$names
+		);
+	}
+
+	/**
 	 * Finds the token names that a source file checks.
 	 *
-	 * It reads `check_admin_referer()`, `check_ajax_referer()` and `wp_verify_nonce()` calls. A name that a constant of the same file holds is looked up.
-	 * A name built from the plugin's prefix and the posted action, as in `'reusable-values-' . $action`, is given as that prefix, because the data
-	 * provider holds one case for each posted action of the tabs.
+	 * It reads `check_admin_referer()`, `check_ajax_referer()` and `wp_verify_nonce()` calls from the file's PHP tokens, so a call named in a comment or in a string is
+	 * not a call. A name that a constant of the same file holds is looked up. A name built from the plugin's prefix and the posted action, as in
+	 * `'reusable-values-' . $action`, is given as that prefix, because the data provider holds one case for each posted action of the tabs.
 	 *
 	 * @param string $source The file's text.
 	 * @return list<string> The names, and `prefix:` followed by the prefix for the built ones.
 	 */
 	private static function tokenChecks( string $source ): array {
-		$names = array();
-		if ( 0 === preg_match_all( '/\b(check_admin_referer|check_ajax_referer|wp_verify_nonce)\s*\(/', $source, $found, PREG_OFFSET_CAPTURE ) ) {
-			return $names;
-		}
-		foreach ( $found[0] as $index => $hit ) {
-			$arguments = self::argumentsAt( $source, $hit[1] + strlen( $hit[0] ) );
-			$text      = $arguments[ 'wp_verify_nonce' === $found[1][ $index ][0] ? 1 : 0 ] ?? '';
-			if ( 1 === preg_match( "/^'([^']*)'\$/", $text, $literal ) ) {
-				$names[] = $literal[1];
-			} elseif ( 1 === preg_match( '/^self::([A-Z_]+)$/', $text, $constant ) && 1 === preg_match( '/const\s+' . $constant[1] . "\s*=\s*'([^']*)'/", $source, $value ) ) {
-				$names[] = $value[1];
-			} elseif ( 1 === preg_match( "/^'([^']*)'\s*\.\s*\\\$action\$/", $text, $prefix ) ) {
-				$names[] = 'prefix:' . $prefix[1];
-			} else {
-				$names[] = 'an expression this scan does not understand: ' . $text;
+		$tokens = array_values(
+			array_filter(
+				\PhpToken::tokenize( $source ),
+				static fn ( \PhpToken $token ): bool => ! $token->isIgnorable()
+			)
+		);
+		$names  = array();
+		foreach ( $tokens as $at => $token ) {
+			$next     = $tokens[ $at + 1 ] ?? null;
+			$previous = $tokens[ $at - 1 ] ?? null;
+			if ( ! $token->is( T_STRING ) || ! in_array( $token->text, array( 'check_admin_referer', 'check_ajax_referer', 'wp_verify_nonce' ), true ) || null === $next || '(' !== $next->text ) {
+				continue;
 			}
+			if ( null !== $previous && in_array( $previous->id, array( T_FUNCTION, T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_NEW ), true ) ) {
+				continue;
+			}
+			$arguments = self::argumentsAt( $tokens, $at + 2 );
+			$argument  = $arguments[ 'wp_verify_nonce' === $token->text ? 1 : 0 ] ?? array();
+			$names[]   = self::nameOf( $argument, $tokens );
 		}
 
 		return $names;
 	}
 
 	/**
-	 * Splits the text after a call's opening parenthesis into its top-level arguments, up to the closing one.
+	 * Reads the name that a token check's argument gives.
 	 *
-	 * @param string $source The file's text.
-	 * @param int    $start  The position just after the opening parenthesis.
-	 * @return list<string>
+	 * @param list<\PhpToken> $argument The argument's tokens, without whitespace and comments.
+	 * @param list<\PhpToken> $tokens   All tokens of the file, where a constant is looked up.
+	 * @return string The name, `prefix:` and the prefix for a name built with `$action`, or a note that the expression is not understood.
 	 */
-	private static function argumentsAt( string $source, int $start ): array {
+	private static function nameOf( array $argument, array $tokens ): string {
+		$text = implode( '', array_map( static fn ( \PhpToken $token ): string => $token->text, $argument ) );
+		if ( 1 === count( $argument ) && $argument[0]->is( T_CONSTANT_ENCAPSED_STRING ) ) {
+			return self::unquoted( $argument[0]->text );
+		}
+		if ( 3 === count( $argument ) && 'self' === $argument[0]->text && $argument[1]->is( T_DOUBLE_COLON ) && $argument[2]->is( T_STRING ) ) {
+			foreach ( $tokens as $at => $token ) {
+				if ( $token->is( T_CONST ) && ( $tokens[ $at + 1 ]->text ?? '' ) === $argument[2]->text && '=' === ( $tokens[ $at + 2 ]->text ?? '' ) && $tokens[ $at + 3 ]->is( T_CONSTANT_ENCAPSED_STRING ) ) {
+					return self::unquoted( $tokens[ $at + 3 ]->text );
+				}
+			}
+		}
+		if ( 3 === count( $argument ) && $argument[0]->is( T_CONSTANT_ENCAPSED_STRING ) && '.' === $argument[1]->text && '$action' === $argument[2]->text ) {
+			return 'prefix:' . self::unquoted( $argument[0]->text );
+		}
+
+		return 'an expression this scan does not understand: ' . $text;
+	}
+
+	/**
+	 * Gives the text of a quoted string literal.
+	 *
+	 * @param string $literal The literal as written, with its quotes.
+	 * @return string What it holds. A single-quoted string unescapes only `\\` and `\'`.
+	 */
+	private static function unquoted( string $literal ): string {
+		$inner = substr( $literal, 1, -1 );
+
+		return "'" === $literal[0] ? str_replace( array( '\\\\', "\\'" ), array( '\\', "'" ), $inner ) : stripcslashes( $inner );
+	}
+
+	/**
+	 * Splits the tokens after a call's opening parenthesis into its top-level arguments, up to the closing one.
+	 *
+	 * @param list<\PhpToken> $tokens The file's tokens, without whitespace and comments.
+	 * @param int             $start  The index just after the opening parenthesis.
+	 * @return list<list<\PhpToken>>
+	 */
+	private static function argumentsAt( array $tokens, int $start ): array {
 		$depth     = 1;
 		$arguments = array();
-		$current   = '';
-		$quote     = '';
-		for ( $at = $start, $end = strlen( $source ); $at < $end; $at++ ) {
-			$char = $source[ $at ];
-			if ( '' !== $quote ) {
-				$current .= $char;
-				if ( $char === $quote && '\\' !== $source[ $at - 1 ] ) {
-					$quote = '';
-				}
-				continue;
-			}
-			if ( "'" === $char || '"' === $char ) {
-				$quote    = $char;
-				$current .= $char;
-			} elseif ( '(' === $char || '[' === $char ) {
+		$current   = array();
+		for ( $at = $start, $end = count( $tokens ); $at < $end; $at++ ) {
+			$text = $tokens[ $at ]->text;
+			if ( in_array( $text, array( '(', '[', '{' ), true ) || $tokens[ $at ]->is( T_CURLY_OPEN ) || $tokens[ $at ]->is( T_DOLLAR_OPEN_CURLY_BRACES ) ) {
 				++$depth;
-				$current .= $char;
-			} elseif ( ')' === $char || ']' === $char ) {
+			} elseif ( in_array( $text, array( ')', ']', '}' ), true ) ) {
 				--$depth;
 				if ( 0 === $depth ) {
 					break;
 				}
-				$current .= $char;
-			} elseif ( ',' === $char && 1 === $depth ) {
-				$arguments[] = trim( $current );
-				$current     = '';
-			} else {
-				$current .= $char;
+			} elseif ( ',' === $text && 1 === $depth ) {
+				$arguments[] = $current;
+				$current     = array();
+				continue;
 			}
+			$current[] = $tokens[ $at ];
 		}
-		$arguments[] = trim( $current );
+		$arguments[] = $current;
 
 		return $arguments;
 	}

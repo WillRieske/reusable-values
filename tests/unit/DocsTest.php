@@ -41,7 +41,7 @@ final class DocsTest extends TestCase {
 	/**
 	 * When the README is read, it should name each public function, each action and each shortcode.
 	 *
-	 * Method under test: {@see DocsTest::read()}
+	 * Rule under test: the README names every public function, action and shortcode of the plugin.
 	 *
 	 * @param string $pattern A regular expression that finds the name.
 	 * @param string $label   What the pattern looks for.
@@ -83,7 +83,7 @@ final class DocsTest extends TestCase {
 	/**
 	 * When the three places that hold the version are read, they should give the same version.
 	 *
-	 * Method under test: {@see DocsTest::read()}
+	 * Rule under test: the plugin header, the version constant and the readme's stable tag name one version.
 	 */
 	public function test_the_version_is_the_same_in_every_place(): void {
 		// Arrange.
@@ -106,7 +106,7 @@ final class DocsTest extends TestCase {
 	/**
 	 * When readme.txt is read, it should start with the title line and hold the fields the plugin directory reads.
 	 *
-	 * Method under test: {@see DocsTest::read()}
+	 * Rule under test: readme.txt has the title line and the fields the plugin directory reads.
 	 */
 	public function test_readme_txt_has_the_fields_of_the_plugin_directory(): void {
 		// Arrange.

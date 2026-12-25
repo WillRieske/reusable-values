@@ -33,18 +33,13 @@ final class BoundariesTest extends TestCase {
 	 */
 	public function test_the_core_is_pure(): void {
 		// Arrange.
-		$dir = self::PLUGIN_DIR . '/src/Core';
-		if ( ! is_dir( $dir ) ) {
-			// The core arrives in a later task; until then there is nothing to check.
-			$this->addToAssertionCount( 1 );
-			return;
-		}
-		$files      = self::php_files( $dir );
+		$dir        = self::PLUGIN_DIR . '/src/Core';
+		$files      = self::phpFiles( $dir );
 		$violations = array();
 
 		// Act.
 		foreach ( $files as $file ) {
-			foreach ( self::core_violations( (string) file_get_contents( $file ) ) as $violation ) {
+			foreach ( self::coreViolations( (string) file_get_contents( $file ) ) as $violation ) {
 				$violations[] = basename( $file ) . ': ' . $violation;
 			}
 		}
@@ -64,7 +59,7 @@ final class BoundariesTest extends TestCase {
 	#[DataProvider( 'provide_impure_core_code' )]
 	public function test_the_core_detector_flags_impure_code( string $code ): void {
 		// Arrange & Act.
-		$violations = self::core_violations( $code );
+		$violations = self::coreViolations( $code );
 
 		// Assert.
 		$this->assertNotSame( array(), $violations );
@@ -108,7 +103,7 @@ final class Fine implements \Stringable {
 PHP;
 
 		// Act.
-		$violations = self::core_violations( $code );
+		$violations = self::coreViolations( $code );
 
 		// Assert.
 		$this->assertSame( array(), $violations );
@@ -131,7 +126,7 @@ PHP;
 
 		// Act.
 		try {
-			$violations = self::core_violations( $code );
+			$violations = self::coreViolations( $code );
 		} finally {
 			spl_autoload_unregister( $autoload );
 		}
@@ -172,7 +167,7 @@ PHP;
 	public function test_only_the_woocommerce_folder_mentions_woocommerce(): void {
 		// Arrange.
 		$files      = array_filter(
-			self::plugin_files(),
+			self::pluginFiles(),
 			static fn ( string $file ): bool => ! str_contains( str_replace( '\\', '/', $file ), '/src/WooCommerce/' )
 		);
 		$violations = array();
@@ -207,7 +202,7 @@ PHP;
 	 */
 	public function test_every_file_declares_strict_types_and_blocks_direct_access(): void {
 		// Arrange.
-		$files      = self::plugin_files();
+		$files      = self::pluginFiles();
 		$violations = array();
 
 		// Act.
@@ -236,10 +231,10 @@ PHP;
 	 *
 	 * @return list<string>
 	 */
-	private static function plugin_files(): array {
+	private static function pluginFiles(): array {
 		$root = glob( self::PLUGIN_DIR . '/*.php' );
 
-		return array_merge( false === $root ? array() : $root, self::php_files( self::PLUGIN_DIR . '/src' ) );
+		return array_merge( false === $root ? array() : $root, self::phpFiles( self::PLUGIN_DIR . '/src' ) );
 	}
 
 	/**
@@ -248,7 +243,7 @@ PHP;
 	 * @param string $dir The folder to search.
 	 * @return list<string>
 	 */
-	private static function php_files( string $dir ): array {
+	private static function phpFiles( string $dir ): array {
 		if ( ! is_dir( $dir ) ) {
 			return array();
 		}
@@ -269,7 +264,7 @@ PHP;
 	 * @param string $code The PHP source.
 	 * @return list<string> One line per violation; empty when the code is pure.
 	 */
-	private static function core_violations( string $code ): array {
+	private static function coreViolations( string $code ): array {
 		$internal_functions = array_flip( get_defined_functions()['internal'] );
 		$tokens             = array_values(
 			array_filter(
@@ -319,22 +314,22 @@ PHP;
 						$after_as = true;
 					} elseif ( $part->is( ',' ) ) {
 						$after_as = false;
-					} elseif ( ! $after_as && $part->is( $names ) && ! self::core_allows( $part->text, $mode, $internal_functions ) ) {
+					} elseif ( ! $after_as && $part->is( $names ) && ! self::coreAllows( $part->text, $mode, $internal_functions ) ) {
 						$violations[] = $where . 'imports ' . $part->text;
 					}
 				}
 			} elseif ( $token->is( $names ) && null !== $prev && $prev->is( T_NEW ) ) {
 				// An unqualified or relative name after `new` is `self`, a sibling or an import, so it
 				// stays inside the namespace and imports are checked above. Only `\Name` can escape.
-				if ( $token->is( T_NAME_FULLY_QUALIFIED ) && ! self::core_allows( $token->text, 'class', $internal_functions ) ) {
+				if ( $token->is( T_NAME_FULLY_QUALIFIED ) && ! self::coreAllows( $token->text, 'class', $internal_functions ) ) {
 					$violations[] = $where . 'creates ' . $token->text;
 				}
 			} elseif ( $token->is( $names ) && null !== $next && $next->is( '(' ) ) {
 				$is_declaration = null !== $prev && ( $prev->is( $not_calls ) || ( $prev->is( '&' ) && ( $tokens[ $i - 2 ] ?? null )?->is( T_FUNCTION ) ) );
-				if ( ! $is_declaration && ! self::core_allows( $token->text, 'call', $internal_functions, $token->is( T_NAME_QUALIFIED ) ) ) {
+				if ( ! $is_declaration && ! self::coreAllows( $token->text, 'call', $internal_functions, $token->is( T_NAME_QUALIFIED ) ) ) {
 					$violations[] = $where . 'calls ' . $token->text . '()';
 				}
-			} elseif ( $token->is( T_NAME_FULLY_QUALIFIED ) && ! self::core_allows( $token->text, 'class', $internal_functions ) ) {
+			} elseif ( $token->is( T_NAME_FULLY_QUALIFIED ) && ! self::coreAllows( $token->text, 'class', $internal_functions ) ) {
 				$violations[] = $where . 'uses ' . $token->text;
 			}
 		}
@@ -350,7 +345,7 @@ PHP;
 	 * @param array<string,int> $internal_functions PHP's own function names, as keys.
 	 * @param bool              $relative           Whether a call name has a namespace part but no leading backslash.
 	 */
-	private static function core_allows( string $name, string $kind, array $internal_functions, bool $relative = false ): bool {
+	private static function coreAllows( string $name, string $kind, array $internal_functions, bool $relative = false ): bool {
 		$name = ltrim( $name, '\\' );
 		if ( str_starts_with( $name, 'ReusableValues\Core\\' ) ) {
 			return 'call' !== $kind;
