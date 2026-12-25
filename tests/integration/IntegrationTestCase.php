@@ -11,8 +11,16 @@ declare( strict_types=1 );
 namespace ReusableValues\Tests\Integration;
 
 use PHPUnit\Framework\TestCase;
+use ReusableValues\Core\Limits;
+use ReusableValues\Core\Route;
+use ReusableValues\Core\Type;
+use ReusableValues\Plugin;
+use ReusableValues\Store\Actor;
 use ReusableValues\Store\Db;
+use ReusableValues\Store\Draft;
 use ReusableValues\Store\Schema;
+use ReusableValues\Store\StoredValue;
+use ReusableValues\Store\ValueStore;
 use WP_Session_Tokens;
 
 /**
@@ -64,11 +72,14 @@ abstract class IntegrationTestCase extends TestCase {
 			}
 		}
 
+		// The plugin's options, and the previews and locks it keeps in transients. tests/browser/scripts/reset.php deletes the same.
 		$wpdb->query(
 			$wpdb->prepare(
-				"DELETE FROM %i WHERE option_name LIKE %s AND option_name <> 'reusable_values_db_version'",
+				"DELETE FROM %i WHERE ( option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s ) AND option_name <> 'reusable_values_db_version'",
 				$wpdb->options,
-				$wpdb->esc_like( 'reusable_values_' ) . '%'
+				$wpdb->esc_like( 'reusable_values_' ) . '%',
+				$wpdb->esc_like( '_transient_reusable_values_' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_reusable_values_' ) . '%'
 			)
 		);
 
@@ -186,12 +197,12 @@ abstract class IntegrationTestCase extends TestCase {
 		$deadline = min( microtime( true ) + $seconds, $state->deadline );
 		while ( true ) {
 			$this->pump( $handle );
-			if ( $this->has_line( $state, $line ) ) {
+			if ( $this->hasLine( $state, $line ) ) {
 				return;
 			}
-			if ( ! $this->is_running( $handle ) ) {
+			if ( ! $this->isRunning( $handle ) ) {
 				$this->pump( $handle );
-				if ( $this->has_line( $state, $line ) ) {
+				if ( $this->hasLine( $state, $line ) ) {
 					return;
 				}
 				$this->fail( "{$state->script} ended before it printed '{$line}'. Output: {$state->out} Errors: {$state->err}" );
@@ -213,7 +224,7 @@ abstract class IntegrationTestCase extends TestCase {
 	 */
 	protected function finishWp( array $handle ): string {
 		$state = $handle['state'];
-		while ( $this->is_running( $handle ) ) {
+		while ( $this->isRunning( $handle ) ) {
 			if ( microtime( true ) > $state->deadline ) {
 				$this->kill( $handle );
 				$this->fail( "{$state->script} ran for more than " . self::SCRIPT_SECONDS . " seconds. Output: {$state->out} Errors: {$state->err}" );
@@ -345,24 +356,70 @@ abstract class IntegrationTestCase extends TestCase {
 	}
 
 	/**
+	 * Creates a user with a role, without logging them in. The user is removed after the test.
+	 *
+	 * @param string $role The role, such as `editor`.
+	 * @return int The user's ID.
+	 */
+	protected function makeUser( string $role = 'administrator' ): int {
+		$id = wp_insert_user(
+			array(
+				'user_login' => $role . '_' . wp_generate_password( 8, false ),
+				'user_pass'  => wp_generate_password(),
+				'user_email' => $role . '-' . wp_generate_password( 8, false ) . '@example.test',
+				'role'       => $role,
+			)
+		);
+		$this->assertIsInt( $id );
+		$this->created_users[] = $id;
+
+		return $id;
+	}
+
+	/**
 	 * Creates an administrator, makes them the current user and returns their ID.
 	 *
 	 * The user is removed after the test.
 	 */
 	protected function asManager(): int {
-		$id = wp_insert_user(
-			array(
-				'user_login' => 'manager_' . wp_generate_password( 8, false ),
-				'user_pass'  => wp_generate_password(),
-				'user_email' => 'manager-' . wp_generate_password( 8, false ) . '@example.test',
-				'role'       => 'administrator',
-			)
-		);
-		$this->assertIsInt( $id );
-		$this->created_users[] = $id;
+		return $this->asRole( 'administrator' );
+	}
+
+	/**
+	 * Creates a user with a role and makes them the current user. The user is removed after the test.
+	 *
+	 * @param string $role The role, such as `editor`.
+	 * @return int The user's ID.
+	 */
+	protected function asRole( string $role ): int {
+		$id = $this->makeUser( $role );
 		wp_set_current_user( $id );
 
 		return $id;
+	}
+
+	/**
+	 * Creates a value through the store and checks that it was saved.
+	 *
+	 * @param string                   $name        The name.
+	 * @param Type                     $type        The type.
+	 * @param string|array<int,string> $value       What was typed.
+	 * @param string                   $label       The label.
+	 * @param array<string,int>        $limits      The limits; none means the type's defaults.
+	 * @param string                   $description The description.
+	 * @param ValueStore|null          $store       The store; none means the plugin's own.
+	 * @param Actor|null               $actor       Who creates it; none means the admin page's current user.
+	 * @return StoredValue The value as stored.
+	 */
+	protected function createValue( string $name, Type $type, string|array $value, string $label = 'A label', array $limits = array(), string $description = 'A description.', ?ValueStore $store = null, ?Actor $actor = null ): StoredValue {
+		$outcome = ( $store ?? Plugin::store() )->create(
+			new Draft( $name, $type, $value, Limits::fromArray( $type, $limits ), $label, $description ),
+			$actor ?? Actor::current( Route::Admin )
+		);
+		$this->assertTrue( $outcome->saved, 'The test value ' . $name . ' could not be created: ' . implode( ', ', array_keys( $outcome->errors ) ) );
+		$this->assertNotNull( $outcome->current, 'The test value ' . $name . ' was saved without a current value.' );
+
+		return $outcome->current;
 	}
 
 	/**
@@ -379,7 +436,7 @@ abstract class IntegrationTestCase extends TestCase {
 	 *
 	 * @param array{process: resource, pipes: array<int, resource>, state: ScriptState} $handle From {@see self::startWp()}.
 	 */
-	private function is_running( array $handle ): bool {
+	private function isRunning( array $handle ): bool {
 		$status = proc_get_status( $handle['process'] );
 		if ( ! $status['running'] && null === $handle['state']->exit_code && -1 !== $status['exitcode'] ) {
 			$handle['state']->exit_code = $status['exitcode'];
@@ -394,7 +451,7 @@ abstract class IntegrationTestCase extends TestCase {
 	 * @param ScriptState $state The script's state.
 	 * @param string      $line  The line, without its line break.
 	 */
-	private function has_line( ScriptState $state, string $line ): bool {
+	private function hasLine( ScriptState $state, string $line ): bool {
 		return str_contains( "\n" . $state->out, "\n" . $line . "\n" );
 	}
 

@@ -11,14 +11,12 @@ namespace ReusableValues\Tests\Integration\Shortcode;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-use ReusableValues\Core\Limits;
 use ReusableValues\Core\Route;
 use ReusableValues\Core\Type;
 use ReusableValues\Plugin;
 use ReusableValues\Shortcode\ValueRenderer;
 use ReusableValues\Shortcode\Warning;
 use ReusableValues\Store\Actor;
-use ReusableValues\Store\Draft;
 use ReusableValues\Tests\Integration\IntegrationTestCase;
 use ReusableValues\WpHtmlCleaner;
 
@@ -735,8 +733,6 @@ final class ValueShortcodeTest extends IntegrationTestCase {
 	 * @param array<string,int>   $limits The limits.
 	 */
 	private function save( string $name, Type $type, string|array $input, array $limits = array() ): void {
-		$draft   = new Draft( $name, $type, $input, Limits::fromArray( $type, $limits ), 'Label', 'Description.' );
-		$outcome = Plugin::store()->create( $draft, $this->actor );
-		$this->assertTrue( $outcome->saved, 'The test value was not saved: ' . wp_json_encode( array_keys( $outcome->errors ) ) );
+		$this->createValue( $name, $type, $input, 'Label', $limits, 'Description.', null, $this->actor );
 	}
 }

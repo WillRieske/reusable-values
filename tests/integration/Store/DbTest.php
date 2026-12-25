@@ -16,29 +16,11 @@ use RuntimeException;
 use ReusableValues\Store\Db;
 use ReusableValues\Store\DbError;
 use ReusableValues\Store\ItemKey;
-use ReusableValues\Tests\Integration\IntegrationTestCase;
 
 /**
  * Checks that a change and its locks live and die together, alone and across processes.
  */
-final class DbTest extends IntegrationTestCase {
-
-	/**
-	 * The database under test.
-	 *
-	 * @var Db
-	 */
-	private Db $db;
-
-	/**
-	 * Makes sure the tables exist and builds the database object.
-	 */
-	protected function setUp(): void {
-		parent::setUp();
-		global $wpdb;
-		$this->db = new Db( $wpdb );
-		$this->installTables();
-	}
+final class DbTest extends StoreTestCase {
 
 	/**
 	 * Ends a transaction a test left open and puts the tables back.
@@ -73,7 +55,7 @@ final class DbTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertSame( 'result', $result );
-		$this->assertSame( 1, $this->count_entries( 'saved' ) );
+		$this->assertSame( 1, $this->countEntries( 'saved' ) );
 		$this->assertFalse( $db->isBusy() );
 	}
 
@@ -122,7 +104,7 @@ final class DbTest extends IntegrationTestCase {
 			),
 			$events
 		);
-		$this->assertSame( 0, $this->count_entries( 'unsaved' ) );
+		$this->assertSame( 0, $this->countEntries( 'unsaved' ) );
 		$this->assertSame( array( 'outside' ), $ran_on, 'A callback queued inside a failed transaction must be dropped.' );
 	}
 
@@ -152,7 +134,7 @@ final class DbTest extends IntegrationTestCase {
 		// Assert.
 		$this->assertNotNull( $thrown );
 		$this->assertSame( 'Not a database error.', $thrown->getMessage() );
-		$this->assertSame( 0, $this->count_entries( 'unsaved' ) );
+		$this->assertSame( 0, $this->countEntries( 'unsaved' ) );
 		$this->assertFalse( $db->isBusy() );
 	}
 
@@ -174,7 +156,7 @@ final class DbTest extends IntegrationTestCase {
 				$db->insert( 'history', $this->entry( 'saved' ) );
 				$db->onCommit(
 					function () use ( &$seen, &$ran_once ): void {
-						$seen[] = $this->count_entries( 'saved' );
+						$seen[] = $this->countEntries( 'saved' );
 						++$ran_once;
 					}
 				);
@@ -215,7 +197,7 @@ final class DbTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertInstanceOf( LogicException::class, $thrown );
-		$this->assertSame( 0, $this->count_entries( 'outer' ) );
+		$this->assertSame( 0, $this->countEntries( 'outer' ) );
 		$this->assertFalse( $db->isBusy() );
 	}
 
@@ -264,7 +246,7 @@ final class DbTest extends IntegrationTestCase {
 		);
 		$this->assertFalse( $ran );
 		$this->assertTrue( $still_busy );
-		$this->assertSame( 0, $this->count_entries( 'theirs' ), 'Their transaction was committed by locked().' );
+		$this->assertSame( 0, $this->countEntries( 'theirs' ), 'Their transaction was committed by locked().' );
 		$this->assertFalse( $db->isBusy() );
 	}
 
@@ -302,7 +284,7 @@ final class DbTest extends IntegrationTestCase {
 		// Assert.
 		$this->assertTrue( $state->caught, 'The write after the kill was not refused.' );
 		$this->assertNull( $result );
-		$this->assertSame( 0, $this->count_entries( 'before-kill' ), 'A write made before the kill must not survive.' );
+		$this->assertSame( 0, $this->countEntries( 'before-kill' ), 'A write made before the kill must not survive.' );
 		$this->assertFalse( $db->isBusy() );
 	}
 
@@ -684,7 +666,7 @@ final class DbTest extends IntegrationTestCase {
 		);
 		$this->assertSame( 'changed', $single );
 		$this->assertNull( $none );
-		$this->assertSame( 0, $this->count_entries( 'one' ) );
+		$this->assertSame( 0, $this->countEntries( 'one' ) );
 	}
 
 	/**
@@ -767,7 +749,7 @@ final class DbTest extends IntegrationTestCase {
 	 *
 	 * @param string $item The item name.
 	 */
-	private function count_entries( string $item ): int {
+	private function countEntries( string $item ): int {
 		return (int) $this->db->single( 'SELECT COUNT(*) FROM %i WHERE item = %s', $this->db->table( 'history' ), $item );
 	}
 }

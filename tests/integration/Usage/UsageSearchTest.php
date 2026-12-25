@@ -12,7 +12,6 @@ namespace ReusableValues\Tests\Integration\Usage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use ReusableValues\ChangeLog;
-use ReusableValues\Core\Limits;
 use ReusableValues\Core\Route;
 use ReusableValues\Core\Type;
 use ReusableValues\Core\Validator;
@@ -599,8 +598,7 @@ final class UsageSearchTest extends IntegrationTestCase {
 	 * @param string $label The label.
 	 */
 	private function create( string $name, Type $type, string $value, string $label = 'Label' ): void {
-		$outcome = $this->store->create( new Draft( $name, $type, $value, Limits::fromArray( $type, array() ), $label, 'Description.' ), Actor::system( Route::Cli ) );
-		$this->assertTrue( $outcome->saved );
+		$this->createValue( $name, $type, $value, $label, array(), 'Description.', $this->store, Actor::system( Route::Cli ) );
 	}
 
 	/**

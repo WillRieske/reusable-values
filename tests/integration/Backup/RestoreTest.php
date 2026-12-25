@@ -15,26 +15,21 @@ use ReusableValues\Backup\Exporter;
 use ReusableValues\Backup\PreviewRow;
 use ReusableValues\Backup\RestoreItem;
 use ReusableValues\Backup\RestorePreview;
-use ReusableValues\ChangeLog;
 use ReusableValues\Core\ChangeType;
 use ReusableValues\Core\Limits;
-use ReusableValues\Core\Route;
 use ReusableValues\Core\Type;
 use ReusableValues\Core\Validator;
 use ReusableValues\Registry\Registration;
 use ReusableValues\Source\Sources;
 use ReusableValues\Source\ValueSource;
-use ReusableValues\Store\Actor;
-use ReusableValues\Store\Db;
 use ReusableValues\Store\DbError;
 use ReusableValues\Store\Draft;
-use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryEntry;
 use ReusableValues\Store\HistoryQuery;
 use ReusableValues\Store\Schema;
 use ReusableValues\Store\StoredValue;
 use ReusableValues\Store\ValueStore;
-use ReusableValues\Tests\Integration\IntegrationTestCase;
+use ReusableValues\Tests\Integration\Store\StoreTestCase;
 use ReusableValues\WpHtmlCleaner;
 
 // The tests make the database fail and change it directly, to see what the restore does then.
@@ -43,50 +38,9 @@ use ReusableValues\WpHtmlCleaner;
 /**
  * Builds a preview from a file, restores rows from it, and reads the values and the history afterwards.
  */
-final class RestoreTest extends IntegrationTestCase {
+final class RestoreTest extends StoreTestCase {
 
 	use BackupFixtures;
-
-	/**
-	 * The database.
-	 *
-	 * @var Db
-	 */
-	private Db $db;
-
-	/**
-	 * The history.
-	 *
-	 * @var History
-	 */
-	private History $history;
-
-	/**
-	 * The store under test.
-	 *
-	 * @var ValueStore
-	 */
-	private ValueStore $store;
-
-	/**
-	 * The person who restores.
-	 *
-	 * @var Actor
-	 */
-	private Actor $actor;
-
-	/**
-	 * Builds the objects and makes sure the tables exist.
-	 */
-	protected function setUp(): void {
-		parent::setUp();
-		global $wpdb;
-		$this->installTables();
-		$this->db      = new Db( $wpdb );
-		$this->history = new History( $this->db, new ChangeLog() );
-		$this->store   = new ValueStore( $this->db, $this->history, new Schema( $this->db ), new Validator( new WpHtmlCleaner() ) );
-		$this->actor   = new Actor( 7, 'Pat Example', Route::Admin );
-	}
 
 	/**
 	 * Removes the trigger a test may have left.
@@ -860,8 +814,7 @@ final class RestoreTest extends IntegrationTestCase {
 	 * @param string|array<int,string> $value What was typed.
 	 */
 	private function make( string $name, Type $type, string|array $value ): void {
-		$outcome = $this->store->create( new Draft( $name, $type, $value, Limits::fromArray( $type, array() ), 'A label', 'A description.' ), $this->actor );
-		$this->assertTrue( $outcome->saved, 'The test value could not be created.' );
+		$this->createValue( $name, $type, $value, 'A label', array(), 'A description.', $this->store, $this->actor );
 	}
 
 	/**

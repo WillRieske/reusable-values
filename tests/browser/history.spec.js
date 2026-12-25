@@ -8,8 +8,7 @@
 
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
-const { AxeBuilder } = require( '@axe-core/playwright' );
-const { test, expect, resetSite, openPlugin, settled, addValue, editValue } = require( './helpers' );
+const { test, expect, resetSite, openPlugin, settled, addValue, addPhone, editValue, expectAccessible } = require( './helpers' );
 
 const DOWNLOADS = path.join( __dirname, '..', '..', 'test-results', 'downloads' );
 
@@ -19,25 +18,12 @@ test.beforeEach( () => {
 } );
 
 /**
- * Fails when axe finds a serious or critical problem inside the page's content area.
- *
- * @param {import('@playwright/test').Page} page The page.
- */
-async function expectAccessible( page ) {
-	const results = await new AxeBuilder( { page } ).include( '#wpbody-content .wrap' ).analyze();
-	// A page that axe could not find its content in would pass with nothing checked.
-	expect( results.passes.length ).toBeGreaterThan( 0 );
-	const serious = results.violations.filter( ( violation ) => 'serious' === violation.impact || 'critical' === violation.impact );
-	expect( serious.map( ( violation ) => violation.id + ': ' + violation.help + ' (' + violation.nodes.map( ( node ) => node.target.join( ' ' ) ).join( '; ' ) + ')' ) ).toEqual( [] );
-}
-
-/**
  * Makes the two values the history tests use, and changes the phone number twice.
  *
  * @param {import('@playwright/test').Page} page The page.
  */
 async function makeHistory( page ) {
-	await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.' } );
+	await addPhone( page );
 	await addValue( page, { name: 'prep-hours', type: 'Whole number', value: '12', label: 'Prep hours', description: 'Hours of preparation.' } );
 	await editValue( page, 'phone', { value: '555 0150', reason: 'Second number' } );
 	await editValue( page, 'phone', { value: '555 0199', reason: 'Third number' } );

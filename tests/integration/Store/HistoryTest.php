@@ -15,50 +15,15 @@ use ReusableValues\Core\ChangeType;
 use ReusableValues\Core\Route;
 use ReusableValues\Store\Actor;
 use ReusableValues\Store\Change;
-use ReusableValues\Store\Db;
 use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryQuery;
 use ReusableValues\Store\ItemKey;
 use ReusableValues\Store\RestoreGroup;
-use ReusableValues\Tests\Integration\IntegrationTestCase;
 
 /**
  * Checks what is written, what is read back, and that it is announced only after it is saved.
  */
-final class HistoryTest extends IntegrationTestCase {
-
-	/**
-	 * The database.
-	 *
-	 * @var Db
-	 */
-	private Db $db;
-
-	/**
-	 * The change log the history reports to.
-	 *
-	 * @var ChangeLog
-	 */
-	private ChangeLog $log;
-
-	/**
-	 * The history under test.
-	 *
-	 * @var History
-	 */
-	private History $history;
-
-	/**
-	 * Builds the objects and makes sure the tables exist.
-	 */
-	protected function setUp(): void {
-		parent::setUp();
-		global $wpdb;
-		$this->installTables();
-		$this->db      = new Db( $wpdb );
-		$this->log     = new ChangeLog();
-		$this->history = new History( $this->db, $this->log );
-	}
+final class HistoryTest extends StoreTestCase {
 
 	// region append
 
@@ -587,7 +552,7 @@ final class HistoryTest extends IntegrationTestCase {
 	#[DataProvider( 'provide_filters' )]
 	public function test_page_filters( array $filter, array $expected ): void {
 		// Arrange.
-		$this->seed_four_entries();
+		$this->seedFourEntries();
 
 		// Act.
 		$entries = $this->history->page( new HistoryQuery( ...$filter ), 10 );
@@ -641,7 +606,7 @@ final class HistoryTest extends IntegrationTestCase {
 	 */
 	public function test_page_pages_by_id(): void {
 		// Arrange.
-		$this->seed_four_entries();
+		$this->seedFourEntries();
 
 		// Act.
 		$first  = $this->history->page( new HistoryQuery(), 3 );
@@ -781,7 +746,7 @@ final class HistoryTest extends IntegrationTestCase {
 	/**
 	 * Writes four entries and dates them: January to April 2026.
 	 */
-	private function seed_four_entries(): void {
+	private function seedFourEntries(): void {
 		global $wpdb;
 		$rows = array(
 			array( ItemKey::value( 'a' ), ChangeType::Create, new Actor( 1, 'One', Route::Admin ), '2026-01-10 12:00:00' ),

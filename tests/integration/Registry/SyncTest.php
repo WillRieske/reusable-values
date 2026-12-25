@@ -87,13 +87,6 @@ final class SyncTest extends IntegrationTestCase {
 	private string $fixture_target;
 
 	/**
-	 * The users made for real requests.
-	 *
-	 * @var list<int>
-	 */
-	private array $users = array();
-
-	/**
 	 * Builds the objects and makes sure the tables exist.
 	 */
 	protected function setUp(): void {
@@ -112,7 +105,7 @@ final class SyncTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * Removes the fixture, the users and the tables a test dropped.
+	 * Removes the fixture and puts back the tables a test dropped.
 	 */
 	protected function tearDown(): void {
 		$this->stopListening();
@@ -120,13 +113,6 @@ final class SyncTest extends IntegrationTestCase {
 			unlink( $this->fixture_target );
 		}
 		delete_option( self::OPTION );
-		if ( array() !== $this->users ) {
-			require_once ABSPATH . 'wp-admin/includes/user.php';
-			foreach ( $this->users as $id ) {
-				wp_delete_user( $id );
-			}
-			$this->users = array();
-		}
 		$this->installTables();
 		parent::tearDown();
 	}
@@ -475,27 +461,6 @@ final class SyncTest extends IntegrationTestCase {
 		}
 		copy( __DIR__ . '/../fixtures/register-values.php', $this->fixture_target );
 		update_option( self::OPTION, $registrations, false );
-	}
-
-	/**
-	 * Creates a user with a role, to be removed after the test.
-	 *
-	 * @param string $role The role.
-	 * @return int The user's ID.
-	 */
-	private function makeUser( string $role ): int {
-		$id = wp_insert_user(
-			array(
-				'user_login' => $role . '_' . wp_generate_password( 8, false ),
-				'user_pass'  => wp_generate_password(),
-				'user_email' => $role . '-' . wp_generate_password( 8, false ) . '@example.test',
-				'role'       => $role,
-			)
-		);
-		$this->assertIsInt( $id );
-		$this->users[] = $id;
-
-		return $id;
 	}
 
 	/**

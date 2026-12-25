@@ -9,6 +9,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { execFileSync } = require( 'node:child_process' );
+const { AxeBuilder } = require( '@axe-core/playwright' );
 const { test: base, expect, request } = require( '@playwright/test' );
 
 const ORIGIN = 'http://localhost:8095';
@@ -233,6 +234,29 @@ async function addValue( page, fields ) {
 }
 
 /**
+ * Adds the office phone number, the value most tests start from.
+ *
+ * @param {import('@playwright/test').Page} page      The page.
+ * @param {Object}                          overrides Fields that replace the defaults, such as {value: '...'}.
+ */
+async function addPhone( page, overrides = {} ) {
+	await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.', ...overrides } );
+}
+
+/**
+ * Fails when axe finds a serious or critical problem inside the page's content area.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ */
+async function expectAccessible( page ) {
+	const results = await new AxeBuilder( { page } ).include( '#wpbody-content .wrap' ).analyze();
+	// A page that axe could not find its content in would pass with nothing checked.
+	expect( results.passes.length ).toBeGreaterThan( 0 );
+	const serious = results.violations.filter( ( violation ) => 'serious' === violation.impact || 'critical' === violation.impact );
+	expect( serious.map( ( violation ) => violation.id + ': ' + violation.help + ' (' + violation.nodes.map( ( node ) => node.target.join( ' ' ) ).join( '; ' ) + ')' ) ).toEqual( [] );
+}
+
+/**
  * Types the value of the form, for the plain text inputs.
  *
  * @param {import('@playwright/test').Page} page   The page.
@@ -283,4 +307,4 @@ async function tabTo( page, id, most = 300 ) {
 	throw new Error( 'Tab never reached #' + id );
 }
 
-module.exports = { test, expect, wp, resetSite, seedSite, adminUrl, openPlugin, settled, addValue, editValue, fillValue, tabTo, ORIGIN };
+module.exports = { test, expect, wp, resetSite, seedSite, adminUrl, openPlugin, settled, addValue, addPhone, expectAccessible, editValue, fillValue, tabTo, ORIGIN };

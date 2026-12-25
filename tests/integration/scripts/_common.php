@@ -7,6 +7,8 @@
  * (seconds) makes the process sleep at the end of the request, in a `shutdown` action at
  * priority 1, which keeps its work visible as "just saved" for that long.
  *
+ * It also defines `reusable_values_slow_queries()`, which the scripts that race against each other call.
+ *
  * @package ReusableValues
  */
 
@@ -36,5 +38,22 @@ if ( $reusable_values_pause > 0 ) {
 			usleep( (int) ( $reusable_values_pause * 1000000 ) );
 		},
 		1
+	);
+}
+
+/**
+ * Slows the queries that matter (the locking reads and everything on the history table) by 100 milliseconds, so that overlapping requests really overlap.
+ */
+function reusable_values_slow_queries(): void {
+	global $wpdb;
+
+	add_filter(
+		'query',
+		static function ( $query ) use ( $wpdb ) {
+			if ( false !== stripos( (string) $query, 'FOR UPDATE' ) || false !== strpos( (string) $query, $wpdb->prefix . 'reusable_values_history' ) ) {
+				usleep( 100000 );
+			}
+			return $query;
+		}
 	);
 }

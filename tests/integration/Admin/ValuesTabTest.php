@@ -450,7 +450,7 @@ final class ValuesTabTest extends AdminTestCase {
 	public function test_the_server_refuses_to_delete_a_value_in_use(): void {
 		// Arrange.
 		$this->createValue( 'phone', Type::ShortText, '555 0100', 'Phone' );
-		$this->factory_page( 'Contact', '<p>Call [reusable_value name="phone"].</p>' );
+		$this->factoryPage( 'Contact', '<p>Call [reusable_value name="phone"].</p>' );
 		$post = $this->form(
 			'delete',
 			array(
@@ -1956,7 +1956,7 @@ final class ValuesTabTest extends AdminTestCase {
 	 * @param string $title   The title.
 	 * @param string $content The content.
 	 */
-	private function factory_page( string $title, string $content ): int {
+	private function factoryPage( string $title, string $content ): int {
 		$id = wp_insert_post(
 			array(
 				'post_type'    => 'page',

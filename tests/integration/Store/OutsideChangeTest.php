@@ -10,70 +10,19 @@ declare( strict_types=1 );
 namespace ReusableValues\Tests\Integration\Store;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use ReusableValues\ChangeLog;
 use ReusableValues\Core\ChangeType;
 use ReusableValues\Core\Fields;
 use ReusableValues\Core\Limits;
-use ReusableValues\Core\Route;
 use ReusableValues\Core\Type;
-use ReusableValues\Core\Validator;
-use ReusableValues\Store\Actor;
-use ReusableValues\Store\Db;
 use ReusableValues\Store\Draft;
-use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryEntry;
-use ReusableValues\Store\HistoryQuery;
-use ReusableValues\Store\Schema;
 use ReusableValues\Store\StoredValue;
 use ReusableValues\Store\ValueStore;
-use ReusableValues\Tests\Integration\IntegrationTestCase;
-use ReusableValues\WpHtmlCleaner;
 
 /**
  * Checks that direct changes are recorded once, with the user unknown, and that the plugin's own work never counts.
  */
-final class OutsideChangeTest extends IntegrationTestCase {
-
-	/**
-	 * The database.
-	 *
-	 * @var Db
-	 */
-	private Db $db;
-
-	/**
-	 * The history.
-	 *
-	 * @var History
-	 */
-	private History $history;
-
-	/**
-	 * The store under test.
-	 *
-	 * @var ValueStore
-	 */
-	private ValueStore $store;
-
-	/**
-	 * The person who makes the changes.
-	 *
-	 * @var Actor
-	 */
-	private Actor $actor;
-
-	/**
-	 * Builds the objects and makes sure the tables exist.
-	 */
-	protected function setUp(): void {
-		parent::setUp();
-		global $wpdb;
-		$this->installTables();
-		$this->db      = new Db( $wpdb );
-		$this->history = new History( $this->db, new ChangeLog() );
-		$this->store   = new ValueStore( $this->db, $this->history, new Schema( $this->db ), new Validator( new WpHtmlCleaner() ) );
-		$this->actor   = new Actor( 7, 'Pat Example', Route::Admin );
-	}
+final class OutsideChangeTest extends StoreTestCase {
 
 	// region recordOutsideChanges
 
@@ -222,7 +171,7 @@ final class OutsideChangeTest extends IntegrationTestCase {
 		// Act.
 		$this->create( 'phone' );
 		$steps[] = $this->store->recordOutsideChanges( $this->actor );
-		$this->store->update( $this->draft( 'phone', '777', 'Telephone' ), $version( $this->store ), $this->actor );
+		$this->store->update( $this->draft( 'phone', '777', label: 'Telephone' ), $version( $this->store ), $this->actor );
 		$steps[] = $this->store->recordOutsideChanges( $this->actor );
 		$this->store->restoreVersion( 'phone', $this->entriesOf( 'phone' )[4]->id, $version( $this->store ), $this->actor );
 		$steps[] = $this->store->recordOutsideChanges( $this->actor );
@@ -294,7 +243,7 @@ final class OutsideChangeTest extends IntegrationTestCase {
 		$wpdb->update( $this->db->table( 'values' ), array( 'value' => 'sneaky' ), array( 'name' => 'phone' ) );
 
 		// Act.
-		$outcome = $this->store->update( $this->draft( 'phone', '999', 'Phone' ), $opened, $this->actor );
+		$outcome = $this->store->update( $this->draft( 'phone', '999' ), $opened, $this->actor );
 
 		// Assert.
 		$this->assertFalse( $outcome->saved );
@@ -321,36 +270,5 @@ final class OutsideChangeTest extends IntegrationTestCase {
 			'label'       => array( 'label', 'Changed label' ),
 			'description' => array( 'description', 'Changed description.' ),
 		);
-	}
-
-	/**
-	 * Creates a short text value.
-	 *
-	 * @param string $name The name.
-	 */
-	private function create( string $name ): void {
-		$outcome = $this->store->create( $this->draft( $name, '555', 'Phone' ), $this->actor );
-		$this->assertTrue( $outcome->saved );
-	}
-
-	/**
-	 * Builds a short text draft.
-	 *
-	 * @param string $name  The name.
-	 * @param string $value The value.
-	 * @param string $label The label.
-	 */
-	private function draft( string $name, string $value, string $label ): Draft {
-		return new Draft( $name, Type::ShortText, $value, Limits::fromArray( Type::ShortText, array() ), $label, 'A phone number.' );
-	}
-
-	/**
-	 * Gives every entry of a value, oldest first.
-	 *
-	 * @param string $name The value.
-	 * @return list<HistoryEntry>
-	 */
-	private function entriesOf( string $name ): array {
-		return array_reverse( $this->history->page( new HistoryQuery( array( 'value' ), $name ), 500 ) );
 	}
 }

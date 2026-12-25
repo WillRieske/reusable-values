@@ -14,15 +14,7 @@ require __DIR__ . '/_common.php';
 
 global $wpdb;
 
-add_filter(
-	'query',
-	static function ( $query ) use ( $wpdb ) {
-		if ( false !== stripos( (string) $query, 'FOR UPDATE' ) || false !== strpos( (string) $query, $wpdb->prefix . 'reusable_values_history' ) ) {
-			usleep( 100000 );
-		}
-		return $query;
-	}
-);
+reusable_values_slow_queries();
 
 $reusable_values_db    = new \ReusableValues\Store\Db( $wpdb );
 $reusable_values_store = new \ReusableValues\Store\ValueStore(

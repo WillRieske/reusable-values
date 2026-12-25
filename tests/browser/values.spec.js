@@ -6,25 +6,11 @@
  */
 'use strict';
 
-const { AxeBuilder } = require( '@axe-core/playwright' );
-const { test, expect, resetSite, seedSite, openPlugin, settled, addValue, editValue, tabTo } = require( './helpers' );
+const { test, expect, resetSite, seedSite, openPlugin, settled, addPhone, editValue, tabTo, expectAccessible } = require( './helpers' );
 
 test.beforeEach( () => {
 	resetSite();
 } );
-
-/**
- * Fails when axe finds a serious or critical problem inside the page's content area.
- *
- * @param {import('@playwright/test').Page} page The page.
- */
-async function expectAccessible( page ) {
-	const results = await new AxeBuilder( { page } ).include( '#wpbody-content .wrap' ).analyze();
-	// A page that axe could not find its content in would pass with nothing checked.
-	expect( results.passes.length ).toBeGreaterThan( 0 );
-	const serious = results.violations.filter( ( violation ) => 'serious' === violation.impact || 'critical' === violation.impact );
-	expect( serious.map( ( violation ) => violation.id + ': ' + violation.help + ' (' + violation.nodes.map( ( node ) => node.target.join( ' ' ) ).join( '; ' ) + ')' ) ).toEqual( [] );
-}
 
 test.describe( 'Choosing a type', () => {
 	/**
@@ -269,7 +255,7 @@ test.describe( 'Adding and editing a value', () => {
 		const made = seedSite( 'page' );
 
 		// Act.
-		await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.' } );
+		await addPhone( page );
 
 		// Assert.
 		await openPlugin( page );
@@ -325,7 +311,7 @@ test.describe( 'The delete window', () => {
 	 * @param {import('@playwright/test').Page} page The page.
 	 */
 	async function openEdit( page ) {
-		await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.' } );
+		await addPhone( page );
 		await openPlugin( page, { edit: 'phone' } );
 		await expect( page.locator( '#rv-delete' ) ).toBeEnabled();
 	}
@@ -409,7 +395,7 @@ test.describe( 'The delete window', () => {
 	test( 'When a page uses the value, Delete should be disabled and the page should be listed', async ( { page } ) => {
 		// Arrange.
 		seedSite( 'page' );
-		await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.' } );
+		await addPhone( page );
 
 		// Act.
 		await openPlugin( page, { edit: 'phone' } );
@@ -429,7 +415,7 @@ test.describe( 'The delete window', () => {
 	 */
 	test( 'When the search succeeds, Try again should stay hidden', async ( { page } ) => {
 		// Arrange.
-		await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.' } );
+		await addPhone( page );
 
 		// Act.
 		await openPlugin( page, { edit: 'phone' } );
@@ -447,7 +433,7 @@ test.describe( 'The delete window', () => {
 	test( 'When the search fails, Try again should search again and then enable Delete', async ( { page, allowedProblems } ) => {
 		// Arrange. The first search is answered with a server error. The page's other requests go through.
 		allowedProblems.push( /^console error: Failed to load resource: the server responded with a status of 500 .* at .*admin-ajax\.php$/, /^error response: 500 .*admin-ajax\.php$/ );
-		await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.' } );
+		await addPhone( page );
 		let failures = 0;
 		await page.route( '**/admin-ajax.php', async ( route ) => {
 			const body = route.request().postData() || '';
@@ -508,7 +494,7 @@ test.describe( 'The help link and the copy button', () => {
 	 */
 	test( 'When Copy shortcode is chosen, the clipboard should hold the shortcode and Copied should be announced', async ( { page } ) => {
 		// Arrange.
-		await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.' } );
+		await addPhone( page );
 		await openPlugin( page );
 
 		// Act.
@@ -573,7 +559,7 @@ test.describe( 'Accessibility of the Values tab', () => {
 	test( 'When the list, the add form and the edit screen are opened, they should have no serious accessibility problem', async ( { page } ) => {
 		// Arrange.
 		seedSite( 'page' );
-		await addValue( page, { name: 'phone', type: 'Short text', value: '555 0100', label: 'Phone', description: 'The office phone number.' } );
+		await addPhone( page );
 
 		// Act and assert, screen by screen.
 		await openPlugin( page );

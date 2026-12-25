@@ -8,8 +8,7 @@
  */
 'use strict';
 
-const { AxeBuilder } = require( '@axe-core/playwright' );
-const { test, expect, resetSite, seedSite, openPlugin, settled } = require( './helpers' );
+const { test, expect, resetSite, seedSite, openPlugin, settled, expectAccessible } = require( './helpers' );
 
 test.beforeEach( () => {
 	resetSite();
@@ -155,9 +154,6 @@ test.describe( 'The Store tab', () => {
 		// Assert.
 		await expect( page.locator( 'table.rv-store' ) ).toContainText( 'Test widget' );
 		await expect( page.locator( 'table.rv-store' ) ).toContainText( 'Test gadget' );
-		const results = await new AxeBuilder( { page } ).include( '#wpbody-content .wrap' ).analyze();
-		expect( results.passes.length ).toBeGreaterThan( 0 );
-		const serious = results.violations.filter( ( violation ) => 'serious' === violation.impact || 'critical' === violation.impact );
-		expect( serious.map( ( violation ) => violation.id + ': ' + violation.help ) ).toEqual( [] );
+		await expectAccessible( page );
 	} );
 } );

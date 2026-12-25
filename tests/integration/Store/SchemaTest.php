@@ -9,14 +9,12 @@ declare( strict_types=1 );
 
 namespace ReusableValues\Tests\Integration\Store;
 
-use ReusableValues\Store\Db;
 use ReusableValues\Store\Schema;
-use ReusableValues\Tests\Integration\IntegrationTestCase;
 
 /**
  * Checks that the three tables are created, upgraded and trusted only when they are InnoDB.
  */
-final class SchemaTest extends IntegrationTestCase {
+final class SchemaTest extends StoreTestCase {
 
 	/**
 	 * The name of the activation action WordPress fires for this plugin.
@@ -27,23 +25,6 @@ final class SchemaTest extends IntegrationTestCase {
 	 * The three short names of the tables.
 	 */
 	private const TABLES = array( 'values', 'history', 'items' );
-
-	/**
-	 * The database under test.
-	 *
-	 * @var Db
-	 */
-	private Db $db;
-
-	/**
-	 * Makes sure the tables exist before each test.
-	 */
-	protected function setUp(): void {
-		parent::setUp();
-		global $wpdb;
-		$this->db = new Db( $wpdb );
-		$this->installTables();
-	}
 
 	/**
 	 * Puts back what a test dropped or changed.
@@ -62,7 +43,7 @@ final class SchemaTest extends IntegrationTestCase {
 	 */
 	public function test_install_creates_the_three_tables_as_innodb(): void {
 		// Arrange.
-		$this->drop_tables();
+		$this->dropTables();
 		delete_option( 'reusable_values_db_version' );
 		$schema = new Schema( $this->db );
 
@@ -72,7 +53,7 @@ final class SchemaTest extends IntegrationTestCase {
 		// Assert.
 		$this->assertTrue( $result );
 		foreach ( self::TABLES as $which ) {
-			$this->assertSame( 'InnoDB', $this->engine_of( $which ), "The {$which} table is not InnoDB." );
+			$this->assertSame( 'InnoDB', $this->engineOf( $which ), "The {$which} table is not InnoDB." );
 		}
 		$this->assertSame( 1, (int) get_option( 'reusable_values_db_version' ) );
 	}
@@ -117,7 +98,7 @@ final class SchemaTest extends IntegrationTestCase {
 
 		// Assert.
 		$this->assertTrue( $result );
-		$this->assertSame( 'InnoDB', $this->engine_of( 'items' ) );
+		$this->assertSame( 'InnoDB', $this->engineOf( 'items' ) );
 	}
 
 	// endregion install
@@ -298,7 +279,7 @@ final class SchemaTest extends IntegrationTestCase {
 	 */
 	public function test_install_if_needed_does_not_retry_a_failed_install_in_the_same_request(): void {
 		// Arrange.
-		$this->drop_tables();
+		$this->dropTables();
 		delete_option( 'reusable_values_db_version' );
 		$schema   = new Schema( $this->db );
 		$attempts = 0;
@@ -340,7 +321,7 @@ final class SchemaTest extends IntegrationTestCase {
 	 */
 	public function test_install_itself_always_tries_again(): void {
 		// Arrange.
-		$this->drop_tables();
+		$this->dropTables();
 		delete_option( 'reusable_values_db_version' );
 		$schema = new Schema( $this->db );
 		$refuse = static fn( mixed $query ): mixed => is_string( $query ) && 1 === preg_match( '/^\s*CREATE TABLE/i', $query ) ? 'SELECT * FROM rv_no_such_table' : $query;
@@ -370,7 +351,7 @@ final class SchemaTest extends IntegrationTestCase {
 	 */
 	public function test_activation_installs_and_grants_the_permission(): void {
 		// Arrange.
-		$this->drop_tables();
+		$this->dropTables();
 		$role = get_role( 'administrator' );
 		$this->assertNotNull( $role );
 		$role->remove_cap( 'manage_reusable_values' );
@@ -388,7 +369,7 @@ final class SchemaTest extends IntegrationTestCase {
 	/**
 	 * Drops all three tables.
 	 */
-	private function drop_tables(): void {
+	private function dropTables(): void {
 		foreach ( self::TABLES as $which ) {
 			$this->db->run( 'DROP TABLE IF EXISTS %i', $this->db->table( $which ) );
 		}
@@ -399,7 +380,7 @@ final class SchemaTest extends IntegrationTestCase {
 	 *
 	 * @param string $which The short table name.
 	 */
-	private function engine_of( string $which ): ?string {
+	private function engineOf( string $which ): ?string {
 		return $this->db->single( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $this->db->table( $which ) );
 	}
 }

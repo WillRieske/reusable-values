@@ -18,7 +18,6 @@ use ReusableValues\Core\Validator;
 use ReusableValues\Source\ValueSource;
 use ReusableValues\Store\Actor;
 use ReusableValues\Store\Db;
-use ReusableValues\Store\Draft;
 use ReusableValues\Store\History;
 use ReusableValues\Store\ItemKey;
 use ReusableValues\Store\Schema;
@@ -351,7 +350,6 @@ final class ValueSourceTest extends IntegrationTestCase {
 	 * @param string          $label The label.
 	 */
 	private function create( string $name, Type $type, string|array $value, string $label ): void {
-		$outcome = $this->store->create( new Draft( $name, $type, $value, Limits::fromArray( $type, array() ), $label, 'Description.' ), Actor::system( Route::Cli ) );
-		$this->assertTrue( $outcome->saved );
+		$this->createValue( $name, $type, $value, $label, array(), 'Description.', $this->store, Actor::system( Route::Cli ) );
 	}
 }

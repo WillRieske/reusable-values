@@ -10,25 +10,13 @@ declare( strict_types=1 );
 namespace ReusableValues\Tests\Integration\Admin;
 
 use ReusableValues\Admin\ValuesTab;
-use ReusableValues\Core\Limits;
-use ReusableValues\Core\Route;
-use ReusableValues\Core\Type;
 use ReusableValues\Plugin;
-use ReusableValues\Store\Actor;
-use ReusableValues\Store\Draft;
 use ReusableValues\Tests\Integration\IntegrationTestCase;
 
 /**
  * Sets the admin screen up like a real request: the admin functions loaded, the current screen set, and `wp_die()` and redirects turned into exceptions.
  */
 abstract class AdminTestCase extends IntegrationTestCase {
-
-	/**
-	 * Users made by {@see self::asRole()}, removed after each test.
-	 *
-	 * @var list<int>
-	 */
-	private array $role_users = array();
 
 	/**
 	 * Loads the admin functions, sets the screen, and turns dying and redirecting into exceptions.
@@ -56,13 +44,6 @@ abstract class AdminTestCase extends IntegrationTestCase {
 		remove_filter( 'wp_redirect', array( $this, 'redirectFilter' ) );
 		Plugin::registry()->clear();
 		Plugin::store()->forget();
-		if ( array() !== $this->role_users ) {
-			require_once ABSPATH . 'wp-admin/includes/user.php';
-			foreach ( $this->role_users as $id ) {
-				wp_delete_user( $id );
-			}
-			$this->role_users = array();
-		}
 		parent::tearDown();
 	}
 
@@ -182,44 +163,5 @@ abstract class AdminTestCase extends IntegrationTestCase {
 		$nodes = $path->query( $query );
 		$node  = false === $nodes ? null : $nodes->item( 0 );
 		return $node instanceof \DOMElement && $node->hasAttribute( $attribute ) ? $node->getAttribute( $attribute ) : null;
-	}
-
-	/**
-	 * Creates a value through the store, as the signed-in manager.
-	 *
-	 * @param string                   $name        The name.
-	 * @param Type                     $type        The type.
-	 * @param string|array<int,string> $value    What was typed.
-	 * @param string                   $label       The label.
-	 * @param array<string,int>        $limits      The limits.
-	 * @param string                   $description The description.
-	 */
-	protected function createValue( string $name, Type $type, string|array $value, string $label = 'A label', array $limits = array(), string $description = 'A description.' ): void {
-		$outcome = Plugin::store()->create(
-			new Draft( $name, $type, $value, Limits::fromArray( $type, $limits ), $label, $description ),
-			Actor::current( Route::Admin )
-		);
-		$this->assertTrue( $outcome->saved, 'The test value could not be created.' );
-	}
-
-	/**
-	 * Creates a user with a role and makes them the current user. The user is removed after the test.
-	 *
-	 * @param string $role The role, such as `editor`.
-	 */
-	protected function asRole( string $role ): int {
-		$id = wp_insert_user(
-			array(
-				'user_login' => $role . '_' . wp_generate_password( 8, false ),
-				'user_pass'  => wp_generate_password(),
-				'user_email' => $role . '-' . wp_generate_password( 8, false ) . '@example.test',
-				'role'       => $role,
-			)
-		);
-		$this->assertIsInt( $id );
-		$this->role_users[] = $id;
-		wp_set_current_user( $id );
-
-		return $id;
 	}
 }

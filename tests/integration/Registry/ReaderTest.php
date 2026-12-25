@@ -537,11 +537,7 @@ final class ReaderTest extends IntegrationTestCase {
 	 * @param array<string, mixed> $limits The limits.
 	 */
 	private function save( string $name, Type $type, string|array $input, array $limits = array() ): \ReusableValues\Store\StoredValue {
-		$outcome = $this->store->create( new Draft( $name, $type, $input, Limits::fromArray( $type, $limits ), 'Label', 'Description.' ), $this->actor );
-		$this->assertTrue( $outcome->saved, 'The test value was not saved.' );
-		$this->assertNotNull( $outcome->current );
-
-		return $outcome->current;
+		return $this->createValue( $name, $type, $input, 'Label', $limits, 'Description.', $this->store, $this->actor );
 	}
 
 	/**

@@ -29,10 +29,10 @@ final class LogEventsTest extends TestCase {
 	 */
 	public function test_every_event_written_is_listed(): void {
 		// Arrange.
-		$listed = self::listed_events();
+		$listed = self::listedEvents();
 
 		// Act.
-		$unlisted = array_values( array_diff( array_keys( self::written_events() ), $listed ) );
+		$unlisted = array_values( array_diff( array_keys( self::writtenEvents() ), $listed ) );
 
 		// Assert.
 		$this->assertNotEmpty( $listed, 'Log::EVENTS was not found or is empty, so the check proves nothing.' );
@@ -46,10 +46,10 @@ final class LogEventsTest extends TestCase {
 	 */
 	public function test_every_event_listed_is_written(): void {
 		// Arrange.
-		$written = array_keys( self::written_events() );
+		$written = array_keys( self::writtenEvents() );
 
 		// Act.
-		$unused = array_values( array_diff( self::listed_events(), $written ) );
+		$unused = array_values( array_diff( self::listedEvents(), $written ) );
 
 		// Assert.
 		$this->assertNotEmpty( $written, 'No Log::event() call was found, so the check proves nothing.' );
@@ -69,8 +69,8 @@ final class LogEventsTest extends TestCase {
 		$found = preg_match_all( "/^\\t\\t'([a-z_]+)'\\s*=>\\s*'([^'\\n]{10,})',\$/m", $source, $matches );
 
 		// Assert.
-		$this->assertNotEmpty( self::listed_events(), 'Log::EVENTS was not found or is empty, so the check proves nothing.' );
-		$this->assertSame( count( self::listed_events() ), $found, 'Each entry of Log::EVENTS must be one line: a name, =>, and its meaning in single quotes.' );
+		$this->assertNotEmpty( self::listedEvents(), 'Log::EVENTS was not found or is empty, so the check proves nothing.' );
+		$this->assertSame( count( self::listedEvents() ), $found, 'Each entry of Log::EVENTS must be one line: a name, =>, and its meaning in single quotes.' );
 	}
 
 	/**
@@ -84,7 +84,7 @@ final class LogEventsTest extends TestCase {
 		$literals = 0;
 
 		// Act.
-		foreach ( self::source_files() as $file ) {
+		foreach ( self::sourceFiles() as $file ) {
 			$source    = (string) file_get_contents( $file );
 			$calls    += preg_match_all( '/Log::event\(/', $source );
 			$literals += preg_match_all( "/Log::event\\(\\s*'[a-z_]+'/", $source );
@@ -102,7 +102,7 @@ final class LogEventsTest extends TestCase {
 	 *
 	 * @return list<string>
 	 */
-	private static function listed_events(): array {
+	private static function listedEvents(): array {
 		$source = (string) file_get_contents( self::SRC . '/Log.php' );
 		if ( 1 !== preg_match( '/const EVENTS\s*=\s*array\((.*?)\n\t\);/s', $source, $block ) ) {
 			return array();
@@ -117,9 +117,9 @@ final class LogEventsTest extends TestCase {
 	 *
 	 * @return array<string,list<string>>
 	 */
-	private static function written_events(): array {
+	private static function writtenEvents(): array {
 		$out = array();
-		foreach ( self::source_files() as $file ) {
+		foreach ( self::sourceFiles() as $file ) {
 			preg_match_all( "/Log::event\\(\\s*'([a-z_]+)'/", (string) file_get_contents( $file ), $found );
 			foreach ( $found[1] as $name ) {
 				$out[ $name ][] = basename( $file );
@@ -134,7 +134,7 @@ final class LogEventsTest extends TestCase {
 	 *
 	 * @return list<string>
 	 */
-	private static function source_files(): array {
+	private static function sourceFiles(): array {
 		$files = array();
 		foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( self::SRC, RecursiveDirectoryIterator::SKIP_DOTS ) ) as $file ) {
 			if ( 'php' === $file->getExtension() && 'Log.php' !== $file->getFilename() ) {

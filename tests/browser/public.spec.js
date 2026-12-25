@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const { test, expect, resetSite, seedSite, addValue } = require( './helpers' );
+const { test, expect, resetSite, seedSite, addPhone } = require( './helpers' );
 
 test.beforeEach( () => {
 	resetSite();
@@ -59,7 +59,7 @@ test.describe( 'A value on a public page, seen by a manager', () => {
 	test( 'When a value holds a shortcode, the page should show it as text', async ( { page } ) => {
 		// Arrange.
 		const made = seedSite( 'page' );
-		await addValue( page, { name: 'phone', type: 'Short text', value: '[year] and [gallery ids="1"]', label: 'Phone', description: 'The office phone number.' } );
+		await addPhone( page, { value: '[year] and [gallery ids="1"]' } );
 
 		// Act.
 		await page.goto( made.page_url );

@@ -10,7 +10,6 @@ declare( strict_types=1 );
 namespace ReusableValues\Tests\Integration\Store;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use ReusableValues\ChangeLog;
 use ReusableValues\Core\ChangeType;
 use ReusableValues\Core\Fields;
 use ReusableValues\Core\Limits;
@@ -21,9 +20,7 @@ use ReusableValues\Core\Validation;
 use ReusableValues\Core\Validator;
 use ReusableValues\Registry\Registration;
 use ReusableValues\Store\Actor;
-use ReusableValues\Store\Db;
 use ReusableValues\Store\Draft;
-use ReusableValues\Store\History;
 use ReusableValues\Store\HistoryEntry;
 use ReusableValues\Store\HistoryQuery;
 use ReusableValues\Store\ItemKey;
@@ -31,54 +28,12 @@ use ReusableValues\Store\Outcome;
 use ReusableValues\Store\Schema;
 use ReusableValues\Store\StoredValue;
 use ReusableValues\Store\ValueStore;
-use ReusableValues\Tests\Integration\IntegrationTestCase;
 use ReusableValues\WpHtmlCleaner;
 
 /**
  * Checks every write of the store: what it records, what it refuses, and that a failure leaves nothing behind.
  */
-final class ValueStoreTest extends IntegrationTestCase {
-
-	/**
-	 * The database.
-	 *
-	 * @var Db
-	 */
-	private Db $db;
-
-	/**
-	 * The history the store writes to.
-	 *
-	 * @var History
-	 */
-	private History $history;
-
-	/**
-	 * The store under test.
-	 *
-	 * @var ValueStore
-	 */
-	private ValueStore $store;
-
-	/**
-	 * The person who makes the changes.
-	 *
-	 * @var Actor
-	 */
-	private Actor $actor;
-
-	/**
-	 * Builds the objects and makes sure the tables exist.
-	 */
-	protected function setUp(): void {
-		parent::setUp();
-		global $wpdb;
-		$this->installTables();
-		$this->db      = new Db( $wpdb );
-		$this->history = new History( $this->db, new ChangeLog() );
-		$this->store   = new ValueStore( $this->db, $this->history, new Schema( $this->db ), new Validator( new WpHtmlCleaner() ) );
-		$this->actor   = new Actor( 7, 'Pat Example', Route::Admin );
-	}
+final class ValueStoreTest extends StoreTestCase {
 
 	/**
 	 * Removes the triggers a test may have left and puts the tables back.
@@ -1234,20 +1189,6 @@ final class ValueStoreTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * Builds a draft. A range takes its two texts as an array.
-	 *
-	 * @param string              $name        The name.
-	 * @param string|list<string> $value The value as typed.
-	 * @param Type                $type        The type.
-	 * @param Limits|null         $limits      The limits; none means the type's defaults.
-	 * @param string              $label       The label.
-	 * @param string              $description The description.
-	 */
-	private function draft( string $name = 'phone', string|array $value = '555', Type $type = Type::ShortText, ?Limits $limits = null, string $label = 'Phone', string $description = 'A phone number.' ): Draft {
-		return new Draft( $name, $type, $value, $limits ?? Limits::fromArray( $type, array() ), $label, $description );
-	}
-
-	/**
 	 * Builds a draft of formatted text, which may contain shortcodes.
 	 *
 	 * @param string $name  The name.
@@ -1275,16 +1216,6 @@ final class ValueStoreTest extends IntegrationTestCase {
 	 */
 	private function versionOf( string $name ): int {
 		return $this->store->find( $name )->version ?? 0;
-	}
-
-	/**
-	 * Gives every entry of a value, oldest first.
-	 *
-	 * @param string $name The value.
-	 * @return list<HistoryEntry>
-	 */
-	private function entriesOf( string $name ): array {
-		return array_reverse( $this->history->page( new HistoryQuery( array( 'value' ), $name ), 500 ) );
 	}
 
 	/**
