@@ -16,7 +16,9 @@ module.exports = defineConfig( {
 	fullyParallel: false,
 	retries: 0,
 	forbidOnly: true,
-	timeout: 60000,
+	// The limit is there to end a test that hangs, not to measure speed. It includes the reset of the site, and a test that
+	// normally takes 25 seconds has taken over 60 while another program used every processor.
+	timeout: 180000,
 	expect: { timeout: 10000 },
 	reporter: [ [ 'list' ], [ 'html', { open: 'never' } ] ],
 	use: {
