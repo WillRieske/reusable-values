@@ -8,7 +8,7 @@
 
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
-const { test, expect, resetSite, openPlugin, settled, addValue, addPhone, editValue, expectAccessible } = require( './helpers' );
+const { test, expect, resetSite, openPlugin, settled, addValue, addPhone, editValue, expectAccessible, expectButtonsInsideCells } = require( './helpers' );
 
 const DOWNLOADS = path.join( __dirname, '..', '..', 'test-results', 'downloads' );
 
@@ -267,6 +267,23 @@ test.describe( 'The backup file', () => {
 		await expect( page.locator( 'table.rv-backup-preview' ) ).toHaveCount( 0 );
 		await openPlugin( page, { edit: 'phone' } );
 		await expect( page.locator( '#rv-value' ) ).toHaveValue( '555 0199' );
+	} );
+} );
+
+test.describe( 'Layout of the history tables', () => {
+	/**
+	 * When the window is narrow or wide, the restore buttons should stay inside the History tab's table and the table on the value's own screen.
+	 */
+	test( 'When the window width changes, the restore buttons should stay inside their tables', async ( { page } ) => {
+		// Arrange.
+		await makeHistory( page );
+
+		// Act and assert, table by table.
+		await openPlugin( page, { tab: 'history' } );
+		await expectButtonsInsideCells( page, 'table.rv-history' );
+
+		await openPlugin( page, { edit: 'phone' } );
+		await expectButtonsInsideCells( page, 'table.rv-value-history' );
 	} );
 } );
 
