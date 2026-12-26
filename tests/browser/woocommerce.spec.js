@@ -44,8 +44,10 @@ test.describe( 'Products saved on the edit screen', () => {
 	test( 'When a new product is published and then repriced, the history should record the old and new price and the person', async ( { page } ) => {
 		// Arrange.
 		await page.goto( '/wp-admin/post-new.php?post_type=product' );
-		await page.locator( '#title' ).fill( 'Browser test widget' );
 		await page.locator( '#_regular_price' ).fill( '10' );
+		// The title comes last. When it loses the focus to another field, WordPress saves a draft in the background a moment later, and
+		// it ignores a click on Publish while that save runs. When it loses the focus to Publish itself, there is no such save.
+		await page.locator( '#title' ).fill( 'Browser test widget' );
 
 		// Act. Publish the new product.
 		await page.locator( '#publish' ).click();
