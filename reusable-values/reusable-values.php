@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Reusable Values
  * Description:       Text and numbers used in more than one place. Change them once and they change everywhere, with a permanent history.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Requires at least: 6.8
  * Requires PHP:      8.2
  * License:           GPL-2.0-or-later
@@ -17,7 +17,7 @@ declare( strict_types=1 );
 defined( 'ABSPATH' ) || exit;
 
 define( 'REUSABLE_VALUES_FILE', __FILE__ );
-define( 'REUSABLE_VALUES_VERSION', '0.1.0' );
+define( 'REUSABLE_VALUES_VERSION', '0.1.1' );
 
 // The plugin ships without Composer's autoloader: classes load from src/ by their namespace.
 spl_autoload_register(
