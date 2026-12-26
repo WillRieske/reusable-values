@@ -57,13 +57,13 @@ final class CatchUpTest extends WooCommerceTestCase {
 	private array $bulk = array();
 
 	/**
-	 * Builds the check.
+	 * Builds the check, with a time limit no test reaches, so that a slow computer cannot change how many calls a run takes.
 	 */
 	protected function setUp(): void {
 		parent::setUp();
 		global $wpdb;
 		$this->detector = new RouteDetector();
-		$this->catchUp  = new CatchUp( $this->db, $this->history, new WooCommerceSource( $this->db, $wpdb ), $this->detector );
+		$this->catchUp  = new CatchUp( $this->db, $this->history, new WooCommerceSource( $this->db, $wpdb ), $this->detector, 3600.0 );
 	}
 
 	/**
