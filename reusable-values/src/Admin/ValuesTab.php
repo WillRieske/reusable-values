@@ -342,7 +342,7 @@ final class ValuesTab implements Tab {
 		printf( '<label class="screen-reader-text" for="rv-search">%s</label>', esc_html__( 'Search values', 'reusable-values' ) );
 		printf( '<input type="search" id="rv-search" name="s" value="%s"> ', reusable_values_escape_text( $find ) );
 		printf( '<button type="submit" class="button">%s</button> ', esc_html__( 'Search values', 'reusable-values' ) );
-		printf( '<a class="button button-primary page-title-action" href="%s">%s</a>', esc_url( Page::url( array( 'add' => '1' ) ) ), esc_html__( 'Add value', 'reusable-values' ) );
+		printf( '<a class="button button-primary" href="%s">%s</a>', esc_url( Page::url( array( 'add' => '1' ) ) ), esc_html__( 'Add value', 'reusable-values' ) );
 		echo '</form>';
 
 		if ( array() === $all ) {
