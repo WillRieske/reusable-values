@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const { test, expect, resetSite, seedSite, openPlugin, settled, addPhone, editValue, tabTo, expectAccessible } = require( './helpers' );
+const { test, expect, resetSite, seedSite, openPlugin, settled, addPhone, editValue, tabTo, expectAccessible, expectButtonsInsideCells } = require( './helpers' );
 
 test.beforeEach( () => {
 	resetSite();
@@ -580,6 +580,26 @@ test.describe( 'Use by keyboard', () => {
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'The value was added.' );
 		await settled( page );
 		await expect( page.locator( 'tr[data-name="shop-note"]' ) ).toContainText( 'Open every day' );
+	} );
+} );
+
+test.describe( 'Layout of the Values tab', () => {
+	/**
+	 * When the Values tab is opened, Add value should sit level with Search values, and the copy buttons should stay inside the table.
+	 */
+	test( 'When the Values tab is opened, its buttons should line up and stay inside the table', async ( { page } ) => {
+		// Arrange.
+		await addPhone( page );
+
+		// Act.
+		await openPlugin( page );
+
+		// Assert.
+		const search = await page.getByRole( 'button', { name: 'Search values' } ).boundingBox();
+		const add = await page.getByRole( 'link', { name: 'Add value' } ).boundingBox();
+		expect( add.y ).toBeCloseTo( search.y, 0 );
+		expect( add.height ).toBeCloseTo( search.height, 0 );
+		await expectButtonsInsideCells( page, 'table.rv-values' );
 	} );
 } );
 

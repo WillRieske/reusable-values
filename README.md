@@ -41,6 +41,48 @@ plugin is activated, and a site plugin can give it to other roles.
 Deactivating or deleting the plugin keeps its three database tables, so the history cannot be lost by
 accident. The user guide says how to remove them on purpose.
 
+## How to use
+
+The pictures show a made-up shop. The [user guide](docs/user-guide.md) covers every screen in full.
+
+### 1. See your values
+
+Open **Reusable Values** in the admin menu. The **Values** tab lists each value with its type, who last
+changed it and when. A value tagged **Required** is one that a plugin's code depends on.
+
+![The Values tab: five values, each with its type, last change and a Copy shortcode button.](docs/images/values.png)
+
+### 2. Add a value
+
+Choose **Add value**, enter a name and a type, and choose **Show fields**. Fill in the fields marked with
+a red asterisk. Until they are all filled in, the text beside the **Add value** button names the ones still
+needed.
+
+![The Add a value form for a number range. Beside the disabled Add value button it says that the description is still needed.](docs/images/add-value.png)
+
+### 3. Put it on a page
+
+Choose **Copy shortcode** beside the value, then paste the shortcode where the value should appear.
+
+The block editor gives a pasted shortcode a block of its own, which splits a sentence in two. To put a value
+inside a sentence, type the shortcode there, or open the editor's **⋮** menu, choose **Code editor**, and
+paste it into the page's source, as shown here.
+
+![The code editor of a page, with shortcodes inside its paragraphs.](docs/images/page-source.png)
+
+Visitors see the values. When you change one, every page that shows it changes too.
+
+![The same page as visitors see it, with a number, a range, a phone number and an email link in place of the shortcodes.](docs/images/page-result.png)
+
+### 4. See what changed, and undo it
+
+The **History** tab lists every change, newest first: the old and new value, who made the change and how,
+and the reason they gave. Besides edits on this page, it records WooCommerce prices and coupons, restores
+from a backup file, updates by a plugin's code, and changes made directly in the database. To go back,
+choose **Restore this value** beside the entry that holds the value you want.
+
+![The History tab, with edits, restores, WooCommerce price and coupon changes, an update by plugin code and changes made outside the plugin.](docs/images/history.png)
+
 ## Shortcodes
 
 | Shortcode | Shows |

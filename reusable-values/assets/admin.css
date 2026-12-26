@@ -104,6 +104,16 @@
 	overflow-wrap: anywhere;
 }
 
+/* WordPress keeps a button's text on one line, which would push it out of a narrow table column. */
+.rv-admin .wp-list-table td .button {
+	max-width: 100%;
+	min-height: 0;
+	padding: 9px 5px;
+	line-height: 1.5;
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+
 .rv-admin .rv-fields {
 	display: grid;
 	grid-template-columns: max-content 1fr;

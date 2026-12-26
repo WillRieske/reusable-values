@@ -307,4 +307,22 @@ async function tabTo( page, id, most = 300 ) {
 	throw new Error( 'Tab never reached #' + id );
 }
 
-module.exports = { test, expect, wp, resetSite, seedSite, adminUrl, openPlugin, settled, addValue, addPhone, expectAccessible, editValue, fillValue, tabTo, ORIGIN };
+/**
+ * Checks, at common window widths, that no button in a table reaches past the edge of its cell.
+ *
+ * @param {import('@playwright/test').Page} page  The page.
+ * @param {string}                          table The table's CSS selector.
+ */
+async function expectButtonsInsideCells( page, table ) {
+	for ( const width of [ 800, 961, 1024, 1280, 1366, 1440, 1920 ] ) {
+		await page.setViewportSize( { width, height: 900 } );
+		const overhangs = await page.locator( table + ' td .button' ).evaluateAll( ( buttons ) => buttons.map(
+			( button ) => button.getBoundingClientRect().right - button.closest( 'td' ).getBoundingClientRect().right
+		) );
+		// A table without buttons would pass with nothing checked.
+		expect( overhangs.length ).toBeGreaterThan( 0 );
+		expect( Math.max( ...overhangs ), table + ' at a width of ' + width ).toBeLessThanOrEqual( 0 );
+	}
+}
+
+module.exports = { test, expect, wp, resetSite, seedSite, adminUrl, openPlugin, settled, addValue, addPhone, expectAccessible, expectButtonsInsideCells, editValue, fillValue, tabTo, ORIGIN };

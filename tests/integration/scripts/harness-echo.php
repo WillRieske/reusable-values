@@ -17,12 +17,13 @@ fwrite( STDOUT, 'env=' . getenv( 'HARNESS_VALUE' ) . "\n" );
 fwrite( STDOUT, "done\n" );
 
 if ( '' !== (string) getenv( 'HARNESS_TIMING' ) ) {
+	// hrtime() never goes backwards. The wall clock can, when the container's clock is corrected during the pause.
 	// Priority 2 runs after the pause that _common.php adds at priority 1.
-	fwrite( STDOUT, 'work=' . sprintf( '%.3f', microtime( true ) ) . "\n" );
+	fwrite( STDOUT, 'work=' . sprintf( '%.6f', hrtime( true ) / 1e9 ) . "\n" );
 	add_action(
 		'shutdown',
 		static function (): void {
-			fwrite( STDOUT, 'end=' . sprintf( '%.3f', microtime( true ) ) . "\n" );
+			fwrite( STDOUT, 'end=' . sprintf( '%.6f', hrtime( true ) / 1e9 ) . "\n" );
 		},
 		2
 	);
