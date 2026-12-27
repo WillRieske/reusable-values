@@ -24,6 +24,11 @@ use ReusableValues\WooCommerce\Recorder;
 final class RecorderConcurrencyTest extends WooCommerceTestCase {
 
 	/**
+	 * How long, in seconds, a lock is held that must outlast the whole request, even on a very busy computer. The test ends the holder itself, so this costs no time.
+	 */
+	private const OUTLASTS_REQUEST = 120.0;
+
+	/**
 	 * When eight requests save the same change at the same moment, the recorder should record it once.
 	 *
 	 * Method under test: {@see Recorder::finish()}
@@ -77,7 +82,7 @@ final class RecorderConcurrencyTest extends WooCommerceTestCase {
 	}
 
 	/**
-	 * When the item's lock is held for 8 seconds, the save should finish quickly, the request should end within 5.5 seconds, the log should name the reason and the history should have no entry.
+	 * When the item's lock is held longer than the request takes, the save should finish quickly, the request should end within 5.5 seconds, the log should name the reason and the history should have no entry.
 	 *
 	 * Method under test: {@see Recorder::finish()}
 	 */
@@ -87,7 +92,7 @@ final class RecorderConcurrencyTest extends WooCommerceTestCase {
 		$id   = $this->makeProduct();
 
 		// Act.
-		$result = $this->saveWhileLocked( $user, $id, 8.0 );
+		$result = $this->saveWhileLocked( $user, $id, self::OUTLASTS_REQUEST );
 
 		// Assert.
 		$this->assertLessThan( 2.0, (float) $result['acted_after'] );
@@ -105,7 +110,7 @@ final class RecorderConcurrencyTest extends WooCommerceTestCase {
 	}
 
 	/**
-	 * When three items' locks are held for 10 seconds, finish should return after about three seconds, log how many items are left, and record nothing.
+	 * When three items' locks are held longer than the request takes, finish should return after about three seconds, log how many items are left, and record nothing.
 	 *
 	 * Method under test: {@see Recorder::finish()}
 	 */
@@ -116,7 +121,7 @@ final class RecorderConcurrencyTest extends WooCommerceTestCase {
 		$start  = sys_get_temp_dir() . '/rv-woo-start-' . wp_generate_password( 8, false );
 		$action = $this->startAction( 'many', 'none', $user, array_merge( array( '20' ), array_map( 'strval', $ids ) ), array( 'START_FILE' => $start ) );
 		$this->waitForLine( $action, 'ready' );
-		$holders = $this->holdLocks( $ids, 10.0 );
+		$holders = $this->holdLocks( $ids, self::OUTLASTS_REQUEST );
 
 		// Act.
 		$this->release( $start );
